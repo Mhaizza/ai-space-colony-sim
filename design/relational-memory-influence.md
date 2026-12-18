@@ -1,8 +1,8 @@
 # Plan — Relational Memory Influence on Later Decisions (#170)
 
-**Version:** 0.1.0 (draft — options for Human choice; no option is approved yet)
+**Version:** 0.2.0 (Human chose Option A — person-match; see Changelog)
 **Phase:** Phase 3 — Stage 2 completion (parent epic #119, criterion 7)
-**Status:** Draft. Awaiting Human choice of influence surface (§5), then ChatGPT design review, then Human approval. No `prototype/src` change is made by this document.
+**Status:** Option A chosen by Human (2026-12-19, #170 thread). Awaiting ChatGPT design review, then Human approval of the design. Implementation (§8) starts only after both. No `prototype/src` change is made by this document.
 **Author:** Claude (Planner)
 **Tracks:** GitHub issue #170 (parent #119)
 **Authority (treated as authoritative):** ADR-16 Colonist Memory Architecture (`design/architecture-decision-set.md`, Accepted; pre-repository, no file under `ai-studio/adr/`); ADR-12 Relationship System (same document, Accepted); ADR-18 D6/D9 (`ai-studio/adr/0018-social-action-space.md`, Accepted 2026-07-09); ADR-20 D2/D7/D8 (`ai-studio/adr/0020-relationship-record-storage.md`, Accepted); `design/decision-loop.md` §6, §8, §9; `design/memory-system.md` Type 1; `design/stage-2-validation-plan.md` v0.3.1 §3 step 4 (the relational gap pin); `docs/ai-workflow/operating-model.md` (Decision Rules)
@@ -79,9 +79,9 @@ Implement A, then B, with an ADR revision for B first.
 
 **Option A.** It closes #119 criterion 7 with direct evidence, follows the only Accepted ADR text that names a decision surface for relational memory (ADR-18 D9), needs no save-format bump and no ADR, and is the smallest production change (one filter in `weights.ts`). Option B is recorded as a deferred design question (DQ-R1, §7) for a later card that can take its own ADR step, not dropped.
 
-**Human decision needed:** choose A, B or C.
+**Human decision (2026-12-19):** Option A — person-match. B is kept as deferred DQ-R1; C is not taken.
 
-## 6. Design details for Option A (applies only if A is chosen)
+## 6. Design details for Option A (chosen)
 
 1. **Match rule.** A relational entry contributes to a candidate if and only if `candidate.relatedColonistId !== undefined` and `entry.context.otherId === candidate.relatedColonistId`. The existing deprivation rule is unchanged. The early `return []` on missing `relatedNeed` is replaced by two independent filters.
 2. **Sign.** `positive` → `+influence(entry, tick)`; `negative` → `−influence(entry, tick)`. Multiple memories about the same person sum (they can cancel).
@@ -120,7 +120,7 @@ git diff --check
 
 | Decision | Rationale | Alternatives rejected |
 |---|---|---|
-| Recommend person-match (Option A) | Only Accepted ADR text naming a decision surface (ADR-18 D9); direct evidence for #119 criterion 7; no save/ADR gate | Drift-rate (B): needs ADR step, indirect evidence, broad re-baselining; Both (C): B's costs plus a blocked #170 |
+| Person-match (Option A) — Human-chosen 2026-12-19 | Only Accepted ADR text naming a decision surface (ADR-18 D9); direct evidence for #119 criterion 7; no save/ADR gate | Drift-rate (B): needs ADR step, indirect evidence, broad re-baselining; Both (C): B's costs plus a blocked #170 |
 | Signed `influence`, no new logged field | Existing shape and validator already accept it; avoids save-format bump | New `direction` field (save version 9, ADR step) |
 | Share the memory-family clamp and scale | Smallest change; decision-loop §6 bounds families, not memory types | Separate relational tilt scale/cap (new tuning, no evidence it is needed yet) |
 | Drift-rate recorded as DQ-R1, not dropped | ADR-16 allows it; it deserves its own ADR-gated card | Silently ignoring ADR-16's example |
@@ -130,8 +130,15 @@ git diff --check
 ## 11. Kanban Update
 
 **Card:** #170 — [Phase 3] Relational memory → later decisions (design first)
-**Status:** Review — Human choice of option required (A / B / C), then ChatGPT design review and Human approval before implementation
+**Status:** Review — Option A chosen by Human; ChatGPT design review required, then Human approval before implementation
 **Role:** Planner
 **Changed:** this document only (`design/relational-memory-influence.md`, new)
-**ADR / save-format trigger:** None under Option A. Option B or C requires an ADR step first (M10 write-path input change).
-**Exact Next Step:** Human picks an option on #170. If A: ChatGPT reviews this document; on approval, Claude/Cursor as Implementer executes §8.
+**ADR / save-format trigger:** None under the chosen Option A (B/C would have required an ADR step; not taken).
+**Exact Next Step:** ChatGPT (Reviewer) reviews this document v0.2.0. On Approved plus Human approval, Claude as Implementer executes §8 on a branch; push/PR only on Human's ask.
+
+---
+
+## Changelog
+
+- **0.2.0** — Recorded the Human's choice of Option A (person-match) in Status, §5, §6, §10 and §11. No design content changed from 0.1.0.
+- **0.1.0** — First draft: three options with trade-offs, recommendation A.
