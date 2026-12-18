@@ -1,15 +1,15 @@
 # Engineering Specification — Colonist AI Simulation
 
-**Version:** 0.3.0 (reconciled 2026-07-17 against ADR-20 and the merged Stage 2 implementation through PR #118; no architecture contradiction found, no new ADR required)
+**Version:** 0.4.0 (reconciled 2026-12-19 against ADR-21, ADR-22, ADR-24, ADR-25 and the merged Stage 2 implementation through PR #169 — Slices 5–9; no architecture contradiction found, no new ADR required; see Changelog)
 **Phase:** Phase 3 — Engineering Specification
-**Status:** Approved (engineering review 2026-07-10), reconciled 2026-07-17 to match accepted ADR-20 and the current Stage 2 implementation boundary
-**Authority (treated as authoritative):** design/ai-behavior-specification.md v0.2.0 (Approved — the behavioral contract this document decomposes); design/phase-2-architecture-freeze.md v1.0.0; ADR-17, ADR-18 (Accepted); ADR-01–ADR-16 (Accepted); design/decision-loop.md v0.1.0 and the frozen Phase 2 set (colonist-agent-model v0.2.0, needs-system v0.2.0, personality-traits v0.1.0, goal-system v0.1.0, memory-system v0.2.0); ai-studio/constitution/architecture-philosophy.md
+**Status:** Approved (engineering review 2026-07-10), reconciled 2026-07-17 (Issue #99) to match accepted ADR-20; v0.4.0 reconciliation (Issue #171) is a draft awaiting ChatGPT review and Human approval
+**Authority (treated as authoritative):** design/ai-behavior-specification.md v0.2.0 (Approved — the behavioral contract this document decomposes); design/phase-2-architecture-freeze.md v1.0.0; ADR-17, ADR-18, ADR-20 (Accepted); ADR-21 as amended by ADR-24, ADR-22 as amended by ADR-25, ADR-24, ADR-25 (all Accepted — the Stage 2 storage and save-format records under `ai-studio/adr/`); ADR-01–ADR-16 (Accepted); design/decision-loop.md v0.1.0 and the frozen Phase 2 set (colonist-agent-model v0.2.0, needs-system v0.2.0, personality-traits v0.1.0, goal-system v0.1.0, memory-system v0.2.0); the Stage 2 slice designs each ADR above names as Human-approved (design/social-offer-response-protocol.md v0.2.0, design/autonomous-three-colonist-runtime.md v0.1.0, design/comfort-assist-protocol.md v0.4.0, design/confrontation-conflict-protocol.md v0.2.0) and design/stage-2-validation-plan.md v0.3.1; ai-studio/constitution/architecture-philosophy.md
 **Scope:** The module decomposition, ownership map, interface contracts, ordering and event discipline, persistence boundaries, determinism requirements, debug surfaces, and prototype scope that make the approved behavioral architecture buildable.
 **This document is NOT implementation:** no code, no TypeScript, no pseudocode, no formulas, no data-structure definitions, no file layouts. Modules are named responsibilities with contracts; how each is realized is implementation work under these constraints.
 
 **Traceability rule:** every module and contract traces to its authorizing source in brackets.
 
-**Contradiction report:** none found. The full decomposition below was re-checked on 2026-07-17 against the freeze's 30 locked decisions, ADR-17, ADR-18, ADR-20, and the behavior specification's twelve invariants; no architecture contradiction appeared. ADR-20 resolved AQ-2 in favor of centralized per-pair M10 storage with directional perspectives, and the current implementation matches that decision. The remaining gap is implementation scope, not architecture: the prototype still runs one fully simulated colonist plus an identity-only roster, so explicit social offer/response handling and an autonomous three-colonist runtime remain future work under the existing architecture.
+**Contradiction report:** none found. The full decomposition below was re-checked on 2026-12-19 against the freeze's 30 locked decisions, ADR-17, ADR-18, ADR-20, ADR-21, ADR-22, ADR-24, ADR-25, and the behavior specification's twelve invariants, and cross-checked against `prototype/` on `main` (§15); no architecture contradiction appeared. ADR-21 placed social offer state in an M12-owned store, ADR-22 replaced the single simulated colonist and its identity-only roster with one canonically ordered per-colonist runtime collection and resolved EQ-3, and ADR-24/ADR-25 amended those two records for Comfort and Confrontation; the implementation matches all four. Every Stage 2 slice was an implementation expansion inside the existing twelve modules, three services, and seven-phase order — no module boundary, owner, or phase changed. What remains open is implementation scope, recorded in §10 rather than claimed complete: Assist is deferred (Issue #172), relational memory does not yet reach decision weights (Issue #170), and offer acceptance reads only the responder's relationship perspective.
 
 ---
 
@@ -47,11 +47,11 @@ The player-facing presentation layer (rendering, inspector UI, overlays, hover) 
 
 **M4 Snapshot Service** — Builds the fixed, per-decision world snapshot for one colonist: time references, effective policy (from M3), relevant module/resource conditions and survival conditions (from M2), and nearby colonists' locations plus Tier-1 behavioral states only (from M12's observable-state registry) [decision-loop §1b]. Enforces the perception contract structurally: spatial bounding, no colonist internals, no crisis-stage labels — **M4 is the only read path from world to colonist decision**, so the perception invariants are enforced at one choke point instead of by every consumer [locked #4, #21, #22; behavior-spec §3.2].
 
-**M5 Colonist State** — The container per colonist: stable identity (name, base traits, skills — immutable after arrival), long-term state (memory pool handle, relationship records handle, active trait modifiers), short-term state (five need levels, stress level, current behavioral state, goal stack with recorded motivations) [colonist-agent-model; locked #1]. M5 owns the *data residence and invariants* (what may change, when); the attached systems M6–M11 own the *rules* that change it. No system outside the colonist's own decision path writes M5's short-term state, and no other colonist ever reads it [locked #21; behavior-spec §3.3].
+**M5 Colonist State** — The container per colonist: stable identity (name, base traits, skills — immutable after arrival), long-term state (memory pool handle, relationship records handle, active trait modifiers), short-term state (five need levels, stress level, current behavioral state, goal stack with recorded motivations) [colonist-agent-model; locked #1]. M5 owns the *data residence and invariants* (what may change, when); the attached systems M6–M11 own the *rules* that change it. No system outside the colonist's own decision path writes M5's short-term state, and no other colonist ever reads it [locked #21; behavior-spec §3.3]. Stage 2 realizes M5 as one per-colonist runtime container per colonist inside a single canonically ordered collection — the only authoritative colonist list; there is no privileged "primary" colonist and no separate roster [ADR-22 D1]. Each container also holds the colonist's execution slots, its memory-formation baselines, and the time-bounded `In Conflict` display window [ADR-25 D1].
 
 **M6 Need System** — Applies monotone clock-rated decay per need at trait-modified rates; evaluates thresholds (low ×5, critical ×2 — biological only), the satisfaction-point hysteresis band, and condition-gated restoration against each need's closed input set; computes per-need monotone urgency with the Rest amplifier applied to existing urgency only [ADR-17 D2–D6, D9]. Emits threshold-crossing signals as re-decision triggers [locked #23 trigger 4].
 
-**M7 Stress System** — Accumulates from the six sources, dissipates through the four reliefs, scaled by Stress Response traits; maintains per-source attribution for every movement (the traceability requirement is a data obligation, not a UI one) [decision-loop §7; locked #27]; evaluates the behavioral threshold (Stressed state), task-acceptance suppression inputs, and capacity suppression [ADR-09]; feeds the memory-significance criterion [ADR-16].
+**M7 Stress System** — Accumulates from the six sources, dissipates through the four reliefs, scaled by Stress Response traits; maintains per-source attribution for every movement (the traceability requirement is a data obligation, not a UI one) [decision-loop §7; locked #27]; evaluates the behavioral threshold (Stressed state), task-acceptance suppression inputs, and capacity suppression [ADR-09]; feeds the memory-significance criterion [ADR-16]. Stage 2 realizes two channels for ADR-18 D8's social proximity sources: positive social proximity as a relief (accepted Comfort) [ADR-24 D3] and an acute hostile-proximity spike (Confrontation) [ADR-25 D2].
 
 **M8 Trait System** — Owns trait *definitions* (the behavioral contract per trait: category, modifier surfaces, expressions) and per-colonist trait state: base traits, active reversible modifiers, discovery states (Unknown/Observed/Confirmed) [ADR-10]. Serves trait weight contributions to M11 and rate/threshold modifiers to M6/M7, bounded per ADR-17 D7. The canonical trait list is content this module hosts, not defines (DQ-T1 → prototype) [behavior-spec §11].
 
@@ -61,9 +61,9 @@ The player-facing presentation layer (rendering, inspector UI, overlays, hover) 
 
 **M11 Decision System** — Runs the decision at each triggered decision point: candidate generation from the five closed sources; ADR-01 priority filtering with actionability, fall-through, and Blocked-state entry; weight composition (base + four families under the five constraints, with retained per-family contributions); seeded-stochastic selection with deterministic tie-break; goal commitment with motivation recording; goal-stack management (suspend/re-decide, blocked persistence, stale-queue abandonment); task resolution via eligibility ∩ availability with weighted task choice [decision-loop §2–§6, §10; goal-system; locked #15–17, #23–26; behavior-spec §3.6–3.11].
 
-**M12 Task & Execution System** — Owns the task-class registry (five classes; social class = ADR-18's six actions) [locked #26; ADR-18 D1], task availability facts (from M2), task requirements (the task side of the eligibility intersection [locked #2]), and execution: driving the committed task as one of the seven ambient states with textures [ADR-05; locked #29], publishing each colonist's **observable-state registry entry** (the Tier-1 facts M4 and the UI both read — one source for both, keeping agent and player knowledge symmetric by construction [locked #21]), running the social offer/response protocol and encounter conjunctions [ADR-18 D4–D5], detecting completion per goal category and mid-execution failure [decision-loop §10; behavior-spec §3.13].
+**M12 Task & Execution System** — Owns the task-class registry (five classes; social class = ADR-18's six actions) [locked #26; ADR-18 D1], task availability facts (from M2), task requirements (the task side of the eligibility intersection [locked #2]), and execution: driving the committed task as one of the seven ambient states with textures [ADR-05; locked #29], publishing each colonist's **observable-state registry entry** (the Tier-1 facts M4 and the UI both read — one source for both, keeping agent and player knowledge symmetric by construction [locked #21]), running the social offer/response protocol and encounter conjunctions [ADR-18 D4–D5], detecting completion per goal category and mid-execution failure [decision-loop §10; behavior-spec §3.13]. M12 owns the **social offer store**: one top-level store of pending and bounded resolved offers with a persisted monotonic id counter; pending offers are the only offer state any behavior reads, and resolved offers are kept for inspection and replay only, never as a decision input [ADR-21 D1–D4]. The offered actions are a closed set — Conversation, Shared Downtime, Comfort — with responder eligibility keyed by action (Comfort seeks the Stressed state) [ADR-24 D1–D2; ADR-18 D4]. Confrontation is encounter-only and never uses the offer store [ADR-18 D3; ADR-25].
 
-**S1 Seeded PRNG Service** — The only chance source in the simulation. Owns the save-seeded state, its serialization, and the draw discipline (§8). Consumers: M11 selection, M12 encounter triggering, and any future sanctioned stochastic point — each draw attributable [Principle 7; locked #24; behavior-spec §6].
+**S1 Seeded PRNG Service** — The only chance source in the simulation. Owns the save-seeded state, its serialization, and the draw discipline (§8). Consumers: M11 selection, M12 encounter triggering, and any future sanctioned stochastic point — each draw attributable [Principle 7; locked #24; behavior-spec §6]. Stream structure is settled: one shared attributed stream, draw order fixed by canonical colonist iteration; current draw sites are goal/task selection (M11), offer acceptance (M12), and the Confrontation trigger (M12) [ADR-22 D2; ADR-25 D5].
 
 **S2 Event & Record Service** — Owns the permanent world event log [ADR-14]; the decision log (significant decisions with decomposed causes, materiality-filtered memory attribution) [ADR-14; locked #28]; story-event detection (threshold crossings per ADR-08's four criteria, accumulation floor per cluster) [ADR-08]; crisis detection and stage labeling as a *player-signaling* layer reading M2's conditions — stages are outputs of S2, inputs to the UI and ADR-06's speed cap, and **never inputs to M4 snapshots** [ADR-15; locked #22].
 
@@ -79,6 +79,7 @@ One owner per datum; everything else reads through interfaces (§4). This table 
 | Module health, resources, conduits, survival conditions | M2 | S2 labels stages; M2 never stores labels |
 | Policies at all scopes; pending changes; permissions | M3 | M11 reads effective policy via M4 only |
 | Snapshot contents (transient, per decision) | M4 | Discarded after the decision; never persisted state |
+| Per-colonist runtime containers and their order | M5 (one canonically ordered collection) | The only authoritative colonist list; known-id universe for M10 and M12 validation [ADR-22 D1] |
 | Colonist identity, skills | M5 (immutable) | Policy owns permissions, tasks own requirements — never skills [locked #2] |
 | Need levels, thresholds-as-configured, urgency | M5 holds levels; M6 owns the rules | No direct level writes from anywhere [ADR-17 D2] |
 | Stress level + per-source attribution | M5 holds; M7 owns rules | |
@@ -88,6 +89,8 @@ One owner per datum; everything else reads through interfaces (§4). This table 
 | Affinity scores, relationship states, interaction history | **M10** | Stored once per materialized pair; colonist-facing reads remain owner-direction only [ADR-20] |
 | Goal stack, recorded motivations | M5 holds; M11 owns rules | |
 | Task classes, requirements, availability | M12 | |
+| Social offers (pending and bounded resolved) and the offer id counter | M12 | Not colonist-owned; resolved offers are never a decision input [ADR-21 D1, D4] |
+| `In Conflict` display window | M5 holds; M12 sets it when a Confrontation fires | Single-colonist value with no cross-colonist invariant [ADR-25 D1] |
 | Observable behavioral state (Tier-1 facts) | M12's registry | The single source for both M4 and UI [locked #21] |
 | Event log (permanent) | S2 | World-owned, unbounded retention [ADR-14; locked #5] |
 | Decision log + retained weight decompositions | S2 | Retention scope: engineering-deferred (§13) |
@@ -109,7 +112,7 @@ Contracts, not signatures. Each is named, directional, and constraint-bearing:
 10. **Commitment** (M11 → M12): adopted goal + resolved task; M12 executes. **Decision record** (M11 → S2): significant decisions with full decomposition [ADR-14].
 11. **Execution outcomes** (M12 → M2 world effects; → M6 satisfaction-condition facts; → M7 stress events; → M9 formation-significance events; → M10 affinity events; → S2 event log): consequences fan out to owners; each owner applies its own rules. Constraint: outcomes are facts; no outcome bypasses an owner's rules to write state directly.
 12. **Re-decision triggers** (M6, M12, M2-via-conditions → M11): the closed six-trigger list plus ADR-18's offer scoping; trigger delivery is the only way M11 re-enters [locked #23].
-13. **Social protocol** (M12 initiator-side ↔ M12 responder-side, consulting responder's M11-weighting): offers as interruption-class events to interruptible colonists only; responses as the responder's own weighted decision; encounter conjunction checks with S1 draws [ADR-18 D4–D5].
+13. **Social protocol** (M12 initiator-side ↔ M12 responder-side, consulting responder's M11-weighting): offers as interruption-class events to interruptible colonists only; responses as the responder's own weighted decision; encounter conjunction checks with S1 draws [ADR-18 D4–D5]. *Stage 2 realization:* responder eligibility is keyed by action (interruptible states for Conversation and Shared Downtime, the Stressed state for Comfort) [ADR-24 D2]; an offer is created at the initiator's Phase 5 commitment and resolved in Phase 6 no earlier than one tick later, with decline, cancellation, and expiry as recorded outcomes [ADR-21 D2; social-offer-response-protocol D3–D6]; acceptance is one attributed S1 draw against a provisional probability keyed only to the responder's directional relationship state toward the initiator (social-offer-response-protocol D5) — responder stress and traits do not yet enter it (§10, known gaps); acceptance gates the initiator's execution and does not commit the responder to a goal [autonomous-three-colonist-runtime D5]. Confrontation is the one encounter-only action: a Phase 4 condition conjunction with one attributed S1 draw per eligible pair, no goal and no offer [ADR-18 D3; confrontation-conflict-protocol D1–D4].
 14. **Read-only inspection** (all modules → S2/UI/debug): every module exposes its player-surface reads (per behavior-spec §10) and its debug reads (§9) without state effects.
 
 ## 5. Update Order
@@ -129,6 +132,8 @@ Constraints on the order, binding whatever the realization:
 - **Decisions read only snapshots built in phase 5 of the same step** — a colonist deciding never sees another colonist's same-step decision except through its already-executed observable consequences in a later step [locked #4: no live cross-agent references].
 - **The phase structure is normative in effect, not in mechanism**: engineering may batch, parallelize, or reorder computation freely provided observable behavior is identical to this sequence (the fixed-snapshot and determinism contracts make this checkable) [decision-loop B3; architecture-philosophy].
 
+*Stage 2 realization (three fully simulated colonists):* each per-colonist phase iterates the runtime collection in canonical order and completes for every colonist before the next phase begins (the phase-boundary rule). Before phase 5, the step builds **one Tier-1 observation basis** from every colonist's state as of the end of phase 4, and every deciding colonist's snapshot is built from that same basis, so no colonist sees another's same-step commitment. Phase 4 ends with Confrontation detection, which reads that fixed basis plus each colonist's own already-computed stress and never rebuilds the basis; phase 6 runs the offer lifecycle in ascending offer id first, then each colonist's execution and consequences in canonical order over live shared state — sanctioned, because all decisions finished before phase 6 began [autonomous-three-colonist-runtime D2–D3; ADR-22; confrontation-conflict-protocol D7].
+
 ## 6. Event Flow
 
 All events are condition-triggered [ADR-02; locked #23]. The flow discipline:
@@ -147,8 +152,9 @@ All events are condition-triggered [ADR-02; locked #23]. The flow discipline:
 - M1: clock value, speed state, active speed constraint.
 - M2: all module health, resources, conduit states, active conditions, maintenance accounting.
 - M3: all policies at all scopes, pending changes with their application conditions.
-- M5 (per colonist): identity and skills; need levels; stress level **with per-source attribution**; behavioral state; goal stack **with recorded motivations and suspension states**; active trait modifiers and discovery states; memory pool **with per-entry impact and formation data sufficient to recompute influence weights**.
+- M5 (per colonist, as the canonically ordered runtime collection [ADR-22 D1, D3]): identity and skills; need levels; stress level **with per-source attribution**; behavioral state; goal stack **with recorded motivations and suspension states**; active trait modifiers and discovery states; memory pool **with per-entry impact and formation data sufficient to recompute influence weights**; execution and suspended-execution slots; memory-formation baselines; the `In Conflict` display window [ADR-25 D1].
 - M10: all affinity scores, states, bounded histories, and pair-level interaction recency (ADR-20's centralized per-pair store).
+- M12: the social offer store — every pending offer, the bounded resolved window, and the persisted offer id counter, each offer with its stored respondable and expiry ticks [ADR-21 D1–D5; ADR-24 D3].
 - S1: **complete PRNG state** — mandatory; a save that cannot reproduce the next draw breaks replay [Principle 7].
 - S2: full event log; decision log with retained decompositions (scope per §13); story-accumulation and crisis-detection state.
 
@@ -156,17 +162,19 @@ All events are condition-triggered [ADR-02; locked #23]. The flow discipline:
 
 **Boundary rules:** saving is side-effect-free and possible at any phase boundary of §5; loading reconstructs to identical subsequent behavior (the replay guarantee is the acceptance test of the save format); no versioned migration may alter behavioral state semantics silently — a migration that changes behavior is a design change, not a data change.
 
+*Stage 2 realization (save format v8):* the save version is the first and only compatibility signal; any other version, older or newer, is rejected at the version gate before a field is read, and there is no migration framework — consistent with §10's "format permanence no" [ADR-20 D8; ADR-24 D3; ADR-25 D3]. Within the current version, load validates and never repairs: it rejects malformed shapes rather than sorting, renumbering, dropping, or filling in [ADR-21 D5; ADR-22 D4; ADR-24 D4; ADR-25 D4]. Versions to date: v2 relationship store, v3 roster, v4 social offer store, v5 runtime collection replacing the roster, v6 every collection entry fully simulated, v7 Comfort, v8 Confrontation and `In Conflict`. A save/load round trip is byte-identical as well as semantically identical (Issue #163, fixed by PR #169).
+
 ## 8. Determinism Requirements
 
 The behavior spec's replay contract [behavior-spec §6], stated as engineering obligations:
 
 1. **State + seed → identical behavior, indefinitely.** The acceptance test: two runs from the same save produce identical event logs and decision logs, bit-identical at the behavioral level.
-2. **Single chance authority:** all randomness draws through S1's save-seeded PRNG. Draw *discipline* is binding: the sequence of draws must be a pure function of simulation state — no draw may depend on frame rate, wall clock, camera, UI interaction, thread timing, or iteration over unordered collections. (Stream structure — one stream vs. per-colonist streams — is an engineering choice, §13; whichever is chosen must be documented and stable.)
+2. **Single chance authority:** all randomness draws through S1's save-seeded PRNG. Draw *discipline* is binding: the sequence of draws must be a pure function of simulation state — no draw may depend on frame rate, wall clock, camera, UI interaction, thread timing, or iteration over unordered collections. (Stream structure — one stream vs. per-colonist streams — was an engineering choice, §13; it is now settled as one shared attributed stream with canonical draw order [ADR-22 D2]. Its recorded cost: changing the colonist set shifts every later draw, so cross-run comparisons are valid only between runs with identical colonist sets.)
 3. **Fixed iteration orders everywhere behavior is touched:** colonist processing order, candidate enumeration order, trigger processing order, tie-breaks (DQ-D3) — all stable and serialization-independent.
 4. **Order-independent or order-fixed composition** [locked #25 constraint 4], extended to all phase-4/6 fan-outs: where application order could matter, it is fixed and documented.
 5. **Chance-free need and stress dynamics** [ADR-17 D2]: pure state evolution only.
 6. **No hidden inputs:** decisions read M4 snapshots and own-model state, nothing else [locked #4, #21]. Any new input path is an architecture change.
-7. **Speed-scaling invariance:** behavior at 2x/4x must be the same simulation faster — speed scales rates uniformly [ADR-02, ADR-06] and must not alter decision outcomes relative to 1x for the same in-game timeline (step-size effects on behavior are defects).
+7. **Speed-scaling invariance:** behavior at 2x/4x must be the same simulation faster — speed scales rates uniformly [ADR-02, ADR-06] and must not alter decision outcomes relative to 1x for the same in-game timeline (step-size effects on behavior are defects). The obligation stands; the Stage 2 prototype runner has no speed multiplier yet, so it is recorded as not applicable until one exists (stage-2-validation-plan §6).
 8. **Replay divergence is a highest-class defect** — it retroactively falsifies explanation surfaces [behavior-spec §6; Principle 6].
 
 ## 9. Debug / Inspection Interfaces
@@ -188,15 +196,31 @@ The prototype is the calibration instrument for every value this document and it
 | Stage | Scale | What it is for |
 |---|---|---|
 | 1 | **1 colonist** | The smallest meaningful end-to-end loop — the first implementation slice: clock → world → needs/stress → triggers → snapshot → decision → task → execution → consequences → logs, for one colonist. Proves the pipeline, the determinism obligations (§8), and the replay harness (EQ-8) before anything scales |
-| 2 | **3 colonists** | First social surface: pairwise relationships, Tier-1 mutual perception, the first Relational memories, and companionship execution consequences. The current implementation has reached this stage only partially: one colonist is fully simulated, while other colonists are still identity-only roster entries rather than independent runtimes |
+| 2 | **3 colonists** | First social surface: pairwise relationships, Tier-1 mutual perception, the first Relational memories, and companionship execution consequences. Reached in implementation (Slices 5–9, through PR #169): three fully simulated colonists with the social action set below; the known gaps are listed under the runtime boundary |
 | 3 | **8 colonists** | First colony texture: shift baseline readable against deviations, story-event accumulation per cluster [ADR-08], multi-pair social dynamics, early calibration passes on the value queue |
 | 4 | **24 colonists** | The validation target: every first-order target below must be validated at this scale and no smaller |
 
 Calibration recommendations from stages 1–3 are provisional; only stage 4 answers count against the deferred-question ledger, because the two scale-dependent assumptions (ambient legibility, pair-count efficiency) can invalidate earlier tunings [ADR-05; ADR-12; freeze §7].
 
-**Current Stage 2 runtime boundary (reconciled 2026-07-17):** the shipped prototype simulates exactly **one full ColonistState** (`clock → world → needs/stress → triggers → snapshot → decision → execution → consequences → logs`) plus an **identity-only roster** of other colonists used for relationship storage, snapshot visibility, inspector output, and companionship-target weighting. Relationships, relational memory formation, companionship effects, and the Shared Meal overlay are real. Explicit ADR-18 offer/response handling and independent needs/stress/memory/goal/execution state for roster members are **not** implemented yet.
+**Current Stage 2 runtime boundary (reconciled 2026-12-19, Issue #171):** the shipped prototype simulates **three independent colonists** — each with its own needs, stress, traits, memory pool, goals, and execution — held in one canonically ordered runtime collection, run through §5's unchanged seven phases with one fixed pre-decision observation basis per step [ADR-22; autonomous-three-colonist-runtime D1–D3]. Relationships (ADR-20's per-pair M10 store), relational memory formation, companionship consequences, and the Shared Meal overlay on eating remain real. The ADR-18 action set, as shipped:
 
-**Autonomous three-colonist runtime impact (identified by Issue #99, no new ADR required):** reaching the full Stage-2 three-colonist target requires broadening the singular `colonist` / `execution` / baseline slots into a stable, canonically ordered collection of per-colonist state, then running phases 3, 5, and 6 across that collection without changing §5's seven-phase semantics. This is an implementation expansion under the accepted architecture, not a module-boundary or authority change: M4 remains the only world-to-decision read path, M10 remains the sole relationship owner, M12 remains the task/execution owner, and same-tick decisions still must not observe each other through live state.
+| Action | Mode | Status on `main` | Authority |
+|---|---|---|---|
+| Conversation, Shared Downtime | Sought (offer/response) | Shipped — Slice 5 (#120, PR #127); real participants from Slice 6 (#128/#133, PRs #132, #134) | ADR-21; social-offer-response-protocol |
+| Shared Meal | Overlay on eating (no offer) | Shipped before this stage's offer work | ADR-18 D1 |
+| Comfort | Sought, targets the Stressed state | Shipped — Slice 7 (#151, PR #153) | ADR-24; comfort-assist-protocol v0.4.0 |
+| Confrontation, `In Conflict` | Encounter-only | Shipped — Slice 8 (#155, PR #159) | ADR-25; confrontation-conflict-protocol v0.2.0 |
+| Assist | Sought | **Deferred** — not admitted to any runtime or persisted union | Human ruling on PR #152; ADR-24; Issue #172 |
+
+Slice 9 (#160, PRs #162, #168) validated the set across slices; Issue #163 (save round trip not byte-stable) is fixed by PR #169. Save format is v8 (§7).
+
+**Known Stage 2 gaps (recorded, not claimed complete):**
+- **Assist** is deferred (Option A on Issue #160): Stage 2 has no work-progress quantity for Assist to share, and inventing one is an unauthorized M12 data-model decision (comfort-assist-protocol §5.2, §15). Admitting `assist` is its own architecture gate (Issue #172).
+- **Relational memory does not reach decision weights.** Relational memories form, but M9's match-and-tilt into M11 currently reads deprivation memories only, so interface 7's person match is unrealized; PR #168 pins the gap with a test and Issue #170 tracks the fix.
+- **Offer acceptance reads only the responder's relationship perspective.** Responders are fully simulated since Slice 6, but the acceptance probability is still keyed to directional relationship state alone; ADR-18 D8's stress-based acceptance suppression and trait differences do not yet enter it. This is weighting scope under interface 13, not an architecture change, and has no tracking issue yet.
+- **Speed-scaling invariance** (§8 item 7) is not yet testable: the runner has no speed multiplier (stage-2-validation-plan §6).
+
+**Autonomous three-colonist runtime (resolved — EQ-1):** the migration Issue #99 identified was carried out as planned, as an implementation expansion under the accepted architecture: ADR-22 recorded the collection's storage, ordering, PRNG, save, replay, and inspection decisions, and Slices 6a/6b shipped it (PRs #132, #134; hardened by PR #139). M4 remains the only world-to-decision read path, M10 the sole relationship owner, M12 the task, execution, and offer owner, and same-step decisions do not observe each other (§5's Stage 2 realization).
 
 **Must include (first-order validation targets, all validated at stage 4):**
 - The full decision pipeline (M4–M12) with all five needs, stress, traits (a provisional non-canonical trait set sufficient to exercise all four categories — DQ-T1 authoring happens here), memory, relationships, and the six social actions — because the calibration questions are interdependent [freeze §7: calibration interdependence] and cannot be answered on a partial pipeline.
@@ -218,7 +242,8 @@ This specification does not cover, and its approval authorizes no work on:
 - **UI/presentation design** — inspector layout, hover design, overlays, the stable-colony signal, player-facing vocabularies (DQ-N5, DQ-T5) [freeze §6 → UI design].
 - **Content authoring** — canonical traits (DQ-T1), concrete task lists (DQ-D4), station layouts, scenario design.
 - **ADR-19** (colonist arrival) — candidate ADR, not begun.
-- **Autonomous multi-colonist runtime beyond the current primary-colonist + identity-only roster boundary** — independent needs/stress/memory/goal/execution simulation for additional colonists remains future implementation work.
+- **Assist and any work-progress model it would need** — deferred by Human ruling (PR #152; Option A on Issue #160); admitting Assist is its own architecture gate (Issue #172). *(The v0.3.0 non-goal "autonomous multi-colonist runtime" is retired: it shipped under ADR-22, §10.)*
+- **Mid-run colonist arrival or departure** — waits on ADR-19, and reopens EQ-3's shared-stream decision when it lands [ADR-22 D2].
 - **Post-Phase-1-scope features** — larger colonies, multiple stations, colonist death/injury systems (health is not a need and not yet a system [needs-system]), modding, multiplayer, difficulty modes.
 - **Performance targets beyond determinism** — frame budgets and platform matters are implementation planning, constrained here only by "no behavioral effect."
 
@@ -228,7 +253,7 @@ Remaining engineering-facing risks only (behavioral risks stand in behavior-spec
 
 - **The choke-point modules become bottlenecks.** M4 (every decision) and S1 (every draw) are single points of correctness *by design* — the same centralization that enforces invariants concentrates performance and bug risk. *Mitigation: both have tiny, stable contracts; the replay harness catches correctness regressions; performance work may restructure internals freely under §5's behavior-identical rule.*
 - **Retention cost vs. decomposability** (carried from decision-loop Risk 2, now concrete): retaining full compositions for logged decisions at 24 colonists × re-decision frequency is the named trade. *Mitigation: the minimum binding scope is defined (§9); anything beyond it is optional.*
-- **Autonomous-runtime migration can accidentally introduce same-tick order bias.** Expanding from one simulated colonist to three independent simulated colonists is now an implementation problem, not an architecture question; the risk is silently letting a later colonist in phase 5 or 6 observe an earlier colonist's same-step decision or consequences through live state. *Mitigation: keep §5's seven-phase semantics binding, build snapshots before each colonist's decision from approved phase inputs only, and preserve fixed within-phase colonist ordering plus replay verification.*
+- **Same-step order bias across colonists.** With three independent simulated colonists shipped (§10), the standing risk is a later change silently letting a colonist in phase 5 observe another colonist's same-step decision through live state, or a phase-6 consequence feeding back into a same-step decision. *Mitigation: §5's phase-boundary rule and single pre-decision observation basis are binding; Slice 6 pinned them with regression tests (same-step commitment absent from another colonist's snapshot; colonist-id reordering leaves a third colonist's inputs unchanged) alongside multi-colonist replay verification — any change that breaks those tests is an architecture question, not a refactor.*
 - **The tick realization drifts from the phase semantics.** Batching/parallelization is sanctioned, but each optimization is a chance to violate fixed-snapshot or ordering guarantees subtly. *Mitigation: the replay harness as a standing CI-class test; §8's obligations are testable, and must be tested continuously, not at milestones.*
 - **Prototype scope creep toward product.** A full-pipeline, 24-colonist prototype with a real inspector will look like a game; pressure to polish rather than answer the calibration queue will follow. *Mitigation: §10's must-include list is the exit criterion — the prototype is done when the deferred-question ledger has recommendations, not when it is fun.*
 
@@ -236,18 +261,20 @@ Remaining engineering-facing risks only (behavioral risks stand in behavior-spec
 
 | # | Question | Blocking? |
 |---|---|---|
-| EQ-1 | Autonomous three-colonist runtime migration: stable per-colonist state containers, within-phase iteration order, and consequence-commit discipline under §5's unchanged seven-phase semantics | Before the Stage 2 completion slice that promotes roster colonists into independent simulated agents |
+| EQ-1 | Autonomous three-colonist runtime migration: stable per-colonist state containers, within-phase iteration order, and consequence-commit discipline under §5's unchanged seven-phase semantics | **Resolved** — ADR-22 (canonically ordered runtime collection) and autonomous-three-colonist-runtime D2–D3 (phase-boundary rule, single observation basis); shipped in Slices 6a/6b (PRs #132, #134) |
 | EQ-2 | Deterministic ordering criteria: tie-breaks (DQ-D3) and colonist/trigger iteration orders | Before first decision-pipeline implementation |
-| EQ-3 | PRNG stream structure (single vs. per-colonist streams) and draw-attribution scheme | Before first stochastic code; must be documented and stable |
+| EQ-3 | PRNG stream structure (single vs. per-colonist streams) and draw-attribution scheme | **Resolved** — one shared attributed stream, draw order fixed by canonical iteration, every draw attributed by purpose and colonist [ADR-22 D2]; Slice 8 added one more attributed draw site (Confrontation trigger) on the same stream [ADR-25 D5]. Revisit if ADR-19 introduces mid-run colonist arrival |
 | EQ-4 | Decomposition retention scope beyond the binding minimum (logged decisions) | Optimization-stage decision |
 | EQ-5 | Tick realization: step sizing, batching, parallelization under §5's behavior-identical rule | Implementation planning |
-| EQ-6 | Save format design and migration policy (behavior-preserving constraint binding) | Before first persistence code |
+| EQ-6 | Save format design and migration policy (behavior-preserving constraint binding) | **Resolved for the prototype** — save format v8; the version is the only compatibility signal, other versions are rejected outright, no migration framework, load validates and never repairs (§7) [ADR-20 D8; ADR-24 D3; ADR-25 D3]. **Open beyond the prototype:** a migration policy for saves that must outlive a format change, deliberately out of prototype scope (§10: format permanence no) |
 | EQ-7 | Trait discovery state location (agent-model DQ-4) | Irrelevant until multi-playthrough player state exists |
 | EQ-8 | Replay harness design (the standing determinism test) and debug tooling surface | With first pipeline code — not after |
 | EQ-9 | Snapshot assembly cost strategy (relevance filtering: "modules relevant to candidate goals" [decision-loop §1b]) | Implementation planning |
 | EQ-10 | Observable-state registry update semantics (when a state change becomes visible to same-step perceivers) under §5's ordering | Before M12 implementation |
 
 All *value* questions (rates, thresholds, magnitudes, bounds) remain with the prototype per ADR-17/18 and the freeze — none are engineering questions and none are repeated here.
+
+*v0.4.0 note:* only EQ-1, EQ-3, and EQ-6 were re-assessed in the Issue #171 reconciliation. EQ-2, EQ-4, EQ-5, and EQ-7–EQ-10 keep their v0.3.0 text and were not re-checked against the implementation in that revision.
 
 ## 14. Decision Log
 
@@ -266,7 +293,7 @@ All *value* questions (rates, thresholds, magnitudes, bounds) remain with the pr
 ## 15. Kanban Update
 
 **Card:** [Phase 3] Engineering Specification
-**Status:** Approved — engineering review 2026-07-10 approved with one clarification; reconciled 2026-07-17 against ADR-20 and the merged Stage 2 implementation boundary — v0.3.0
+**Status:** Approved — engineering review 2026-07-10 approved with one clarification; reconciled 2026-07-17 against ADR-20 and the merged Stage 2 implementation boundary — v0.3.0. v0.4.0 Stage 2 reconciliation (Issue #171) drafted 2026-12-19 — awaiting ChatGPT review and Human approval
 
 **Completed:**
 - ✅ design/engineering-specification.md — module decomposition (12 modules + 3 services, each traced to its authorizing sources); responsibilities; single-owner data ownership table; 14 directional interface contracts with binding constraints; fixed seven-phase update order (normative in effect, free in mechanism); condition-triggered event flow discipline; complete save/load boundary with replay-guarantee acceptance test; 8 determinism obligations; three-audience inspection interfaces with binding retention floor; prototype scope (full pipeline, 24 colonists, the complete calibration queue, exit criterion defined); non-goals; engineering risks; 10 deferred engineering questions (EQ-1–EQ-10)
@@ -289,9 +316,37 @@ All *value* questions (rates, thresholds, magnitudes, bounds) remain with the pr
 - Prototype planning against §10's scope and exit criterion
 - Replay harness and debug tooling design (EQ-8, specified as first-wave work)
 
-**Follow-up tasks:**
-- Implement the explicit ADR-18 offer/response protocol before promoting roster colonists into independent simulated agents
-- EQ-1/EQ-2/EQ-3/EQ-6/EQ-8 before their respective implementation waves
-- ADR-19 — Colonist Arrival System (candidate; prototype seeds colonists directly until then)
+**Stage 2 reconciliation applied (2026-12-19 — Issue #171, closes Issue #119 criterion 14; no architecture, module boundary, owner, or update-order change):**
+- Authority now lists ADR-20, ADR-21 (as amended by ADR-24), ADR-22 (as amended by ADR-25), ADR-24, ADR-25, and the Stage 2 slice designs those ADRs name as Human-approved
+- Replaced the 2026-07-17 runtime boundary (one simulated colonist plus an identity-only roster) with the shipped state: three fully simulated colonists in one canonically ordered collection, one pre-decision observation basis per step, the M12 social offer store, Comfort, Confrontation / `In Conflict`, save format v8 (§2, §3, §4 interface 13, §5, §7, §10)
+- EQ-1 and EQ-3 marked resolved, EQ-6 resolved for the prototype with the post-prototype migration policy left open (§13); the other EQs not re-assessed
+- Known gaps stated rather than claimed complete: Assist deferred (Issue #172), relational memory not read by decision weights (Issue #170), offer acceptance keyed to relationship state only, speed invariance untestable without a speed multiplier (§10)
+- Contradiction report re-run: none found
 
-**Not committed** per instruction.
+**Module ownership cross-check against `prototype/src` on `main` (e24592a):**
+
+| Module | Realized in | Finding |
+|---|---|---|
+| M4 Snapshot Service | `world/snapshot.ts`; the shared observation basis is assembled in `simulation/tick.ts` | Matches: observable facts per other colonist are id, ambient state, and module only — no stress, needs, goals, or stage labels |
+| M5 Colonist State | `colonist/colonist.ts`; per-colonist runtime container and collection rules in `simulation/tick.ts` | Matches ADR-22 D1 / ADR-25 D1; no roster or primary-colonist slot remains |
+| M10 Relationship System | `colonist/relationships.ts` | Matches ADR-20: one per-pair store; decision weights read the owner-direction perspective |
+| M12 Task & Execution (incl. social offer/encounter protocol) | `task/tasks.ts`, `task/execution.ts`, `task/socialOffers.ts`; Comfort participation basis and Confrontation detection as pure helpers in `simulation/comfortParticipation.ts` and `simulation/conflictDetection.ts` | Matches ADR-21/24/25; offer resolution reads pending offers only. Helper placement under `simulation/` is file layout, which this document does not prescribe |
+
+**Freeze and decision-set pointers (checked, not edited):** `design/phase-2-architecture-freeze.md` is the Phase 2 snapshot and correctly predates ADR-17+; it needs no pointer. `design/architecture-decision-set.md`'s Status Index stops at ADR-16 and `ai-studio/adr/README.md` has no index, so no single document lists ADR-17–ADR-25; a pointer from the decision set to `ai-studio/adr/` would help readers but is a change to an Accepted document outside this card — proposed as a follow-up.
+
+**Follow-up tasks:**
+- Issue #170 — relational memory into decision weights (closes Issue #119 criterion 7); revise §10's known-gaps list when it lands
+- Issue #172 — Assist architecture gate (blocked)
+- Candidate card (not filed) — responder stress/trait inputs to offer acceptance (ADR-18 D5/D8)
+- Candidate card (not filed) — status lines of `design/social-offer-response-protocol.md`, `design/autonomous-three-colonist-runtime.md`, and `design/comfort-assist-protocol.md` still read "Draft" although ADR-21/22/24 record them as Human-approved
+- Candidate card (not filed) — ADR index pointer in `design/architecture-decision-set.md` (above)
+- EQ-2/EQ-4/EQ-5/EQ-7–EQ-10 re-check against the implementation
+- ADR-19 — Colonist Arrival System (candidate; prototype seeds colonists directly until then; reopens EQ-3)
+
+**Not committed** per instruction (v0.3.0); v0.4.0 is drafted on a local branch for review.
+
+## Changelog
+
+- **0.4.0 (2026-12-19, Issue #171):** Stage 2 reconciliation against ADR-21/22/24/25 and `main` through PR #169 (Slices 5–9). Header, contradiction report, §2 (M5, M7, M12, S1), §3 (three ownership rows), §4 interface 13 (Stage 2 realization), §5 (Stage 2 realization), §7 (M5 and M12 save set; save format v8), §8 items 2 and 7, §10 (runtime boundary, action table, known gaps, EQ-1 resolution), §11, §12, §13 (EQ-1, EQ-3, EQ-6), §15. No architecture, module, owner, or phase change.
+- **0.3.0 (2026-07-17, Issue #99 / PR #123):** reconciled against ADR-20 and the Stage 2 implementation through PR #118.
+- **0.2.0 (2026-07-10):** engineering review approval with the staged-scale clarification (§10).
