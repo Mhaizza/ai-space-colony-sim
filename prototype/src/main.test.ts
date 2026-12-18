@@ -208,18 +208,17 @@ function continuationParity(state: SimulationState, splitAt: number, total: numb
 }
 
 /**
- * Plan §4 v0.3.1 — explicit assertion shape (literal `continued.save === uninterrupted.save` is
- * superseded for this slice by issue #163's encoding defect). Asserts summary equality,
- * decoded-state equality, and replay match. Does NOT assert byte-identical save strings.
+ * Plan §4 assertion shape: summary equality, decoded-state equality, replay match, and — restored
+ * now that issue #163's encoding defect is fixed — literal `continued.save === uninterrupted.save`.
  */
 function expectSameContinuedState(parity: ReturnType<typeof continuationParity>): void {
-  // Named deliberately: the plan's corrected shape, not a silent workaround.
   expect(parity.continued.summary).toEqual(parity.uninterrupted.summary);
   expect(deserialize(parity.continued.save)).toEqual(deserialize(parity.uninterrupted.save));
   expect(parity.continued.replay.kind).toBe("match");
   expect(parity.uninterrupted.replay.kind).toBe("match");
-  // Issue #163 means the encodings may differ even when the states match; that defect is pinned
-  // in its own describe below — these four continuation tests do not assert save-string equality.
+  // §4 v0.3.1 asked for this comparison to come back once #163 was fixed: the extra
+  // serialize/deserialize round trip at `splitAt` must not change a single byte of the save.
+  expect(parity.continued.save).toBe(parity.uninterrupted.save);
 }
 
 describe("Stage 2 Slice 9 — save/load continuation from a mid-action save (validation plan §4)", () => {
@@ -349,22 +348,21 @@ describe("Stage 2 Slice 9 — save/load continuation from a mid-action save (val
   });
 });
 
-describe("Stage 2 Slice 9 — issue #163: serialize() is not byte-stable across a MemoryEntry round trip", () => {
-  it("a save string differs across serialize→deserialize→serialize once a colonist holds memories", () => {
-    // Tracked as issue #163 against core/serialization.ts. serialize is JSON.stringify, so it
-    // records key insertion order; deserialize rebuilds a MemoryEntry with a different key order
-    // than memory.ts uses when forming one live. Two encodings of the same state therefore differ
-    // as strings while comparing equal as states. Pinned here — separately from the four §4
-    // continuation tests — so the encoding defect cannot drift silently. Fixing it is out of
-    // this test-only slice's scope (§12).
+describe("Stage 2 Slice 9 — issue #163: serialize() is byte-stable across a MemoryEntry round trip", () => {
+  it("a save string survives serialize→deserialize→serialize unchanged once a colonist holds memories", () => {
+    // Regression test for issue #163 (core/serialization.ts). serialize is JSON.stringify, so it
+    // records key insertion order; deserialize used to rebuild a MemoryEntry in a different key
+    // order than memory.ts uses when forming one live, so two encodings of the same state differed
+    // as strings while comparing equal as states. readMemory now rebuilds entries in memory.ts's
+    // formation order, so the round trip must reproduce the save byte for byte.
     const base = withIdleZeke(freeStartPair(7));
     const live = run(base, 5).finalState;
     expect(live.colonists.some((r) => r.colonist.memory.length > 0)).toBe(true);
 
-    const roundTripped = deserialize(serialize(live));
-    expect(roundTripped).toEqual(live); // identical state ...
-    expect(serialize(roundTripped)).not.toBe(serialize(live)); // ... non-identical encoding
-    expect(JSON.parse(serialize(roundTripped))).toEqual(JSON.parse(serialize(live)));
+    const save = serialize(live);
+    const roundTripped = deserialize(save);
+    expect(roundTripped).toEqual(live);
+    expect(serialize(roundTripped)).toBe(save);
   });
 });
 
@@ -390,6 +388,13 @@ describe("Stage 2 Slice 9 — multi-action fixed-seed replay integration (valida
     expect(verifyReplay(initial(), first.finalState).kind).toBe("match");
     // And through the save-level entry point a caller would actually use.
     expect(verifySaveReplay(serialize(first.finalState), SEED).kind).toBe("match");
+
+    // Issue #163 guard across every memory reader: this run's final state holds deprivation,
+    // condition and relational memories, and its save must survive a load round trip unchanged.
+    const memoryTypes = new Set(first.finalState.colonists.flatMap((r) => r.colonist.memory.map((m) => m.type)));
+    expect([...memoryTypes].sort()).toEqual(["condition", "deprivation", "relational"]);
+    const save = serialize(first.finalState);
+    expect(serialize(deserialize(save))).toBe(save);
   });
 
 /**
