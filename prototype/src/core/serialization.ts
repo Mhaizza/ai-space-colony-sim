@@ -209,24 +209,26 @@ function readMemory(raw: unknown, clockTick: number, field: string): MemoryPool 
     if (formedAtTick > clockTick) {
       fail(`"${field}[${i}].formedAtTick" (${formedAtTick}) postdates the saved clock tick (${clockTick})`);
     }
-    const base = {
-      id,
-      formedAtTick,
-      impact: expectUnitInterval(o.impact, `${field}[${i}].impact`),
-    };
+    const impact = expectUnitInterval(o.impact, `${field}[${i}].impact`);
+    // Issue #163: serialize() is JSON.stringify, which records key insertion order, so each
+    // entry is rebuilt in exactly memory.ts's formation order (id, type, context, formedAtTick,
+    // impact; context keys likewise). Any other order makes a loaded save re-serialize to a
+    // different string than the live state it came from, even though the states are equal.
     if (type === "deprivation") {
-      return { ...base, type, context: { needId: expectOneOf(context.needId, NEEDS, `${field}[${i}].context.needId`) } };
+      return { id, type, context: { needId: expectOneOf(context.needId, NEEDS, `${field}[${i}].context.needId`) }, formedAtTick, impact };
     }
     if (type === "condition") {
-      return { ...base, type, context: { direction: expectOneOf(context.direction, ["rising", "falling"] as const, `${field}[${i}].context.direction`) } };
+      return { id, type, context: { direction: expectOneOf(context.direction, ["rising", "falling"] as const, `${field}[${i}].context.direction`) }, formedAtTick, impact };
     }
     return {
-      ...base,
+      id,
       type,
       context: {
         otherId: expectString(context.otherId, `${field}[${i}].context.otherId`),
         direction: expectOneOf(context.direction, ["positive", "negative"] as const, `${field}[${i}].context.direction`),
       },
+      formedAtTick,
+      impact,
     };
   });
 }
