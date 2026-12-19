@@ -197,7 +197,7 @@ Stress is the colonist's load — an emergent condition, not a need (needs-syste
 
 **What memory keys on** *(DQ-M2, conceptual resolution)*: a memory's influence activates when the current decision context *matches* the memory's content. Three match dimensions, one per relevant memory type:
 
-- **Person-match** — the remembered colonist is involved in or near the candidate (Relational memories → affinity-adjacent weights)
+- **Person-match** — the remembered colonist is involved in or near the candidate (Relational memories → affinity-adjacent weights) *(implemented by #170 for social voluntary candidates — those carrying the related colonist — per ADR-18 D9; see `design/relational-memory-influence.md`)*
 - **Resource/need-kind match** — the candidate concerns the remembered scarcity's domain (Deprivation memories → security-leaning weights)
 - **Situation-kind match** — current conditions resemble the remembered event's conditions: workload pattern, crisis character, environment state (Crisis and Condition memories → stress accumulation, Safety inputs, trait-modifier expression)
 

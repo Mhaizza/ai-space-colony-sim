@@ -437,10 +437,9 @@ describe("Stage 2 Slice 9 — a formed memory flips which candidate a later deci
     expect(withHungerMemory.composedWeights.find((w) => w.key === lowA.key)!.memoryContributions.length).toBeGreaterThan(0);
   });
 
-  it("hand-authored relational memories are not read by the weight family at all — only deprivation memories tilt a candidate", () => {
-    // Unit-level pin of memoryContributions' type filter. The separately named real-tick gap pin
-    // below forms a relational memory the simulation actually produced; this one only proves the
-    // filter itself rejects the relational shape.
+  it("relational memories never tilt need-driven candidates — person-match needs a relatedColonistId (#170)", () => {
+    // lowA/lowB carry a relatedNeed but no relatedColonistId, so a relational memory has nothing
+    // to person-match against: only the deprivation dimension can reach them.
     const relationalPool: MemoryPool = [
       { id: 0, type: "relational", context: { otherId: "zeke", direction: "negative" }, formedAtTick: 0, impact: 1 },
     ];
@@ -459,27 +458,16 @@ describe("Stage 2 Slice 9 — a formed memory flips which candidate a later deci
   });
 });
 
-describe("Stage 2 Slice 9 — a relational memory formed via a real tick produces no candidate-selection change", () => {
-  // §3 step 4 / §10 gap pin: memoryContributions reads deprivation memories only. Form a real
-  // relational memory through the same atrophy path tick.test.ts already uses, then show that
-  // carrying it into a later decision changes neither the selected candidate nor any memory tilt.
+describe("#170 — relational memories tilt social candidates by person-match (ADR-18 D9)", () => {
+  // design/relational-memory-influence.md §6/§8. Replaces the Slice 9 real-tick gap pin
+  // ("a relational memory formed via a real tick produces no candidate-selection change",
+  // PR #162/#168) deliberately: that pin asserted the gap; this block asserts it is closed.
   //
-  // Copilot review (PR #162, post-merge): the original version of this pin used the hunger/rest
-  // lowNeed pair. Neither carries a relatedColonistId, so the pin would have kept passing even
-  // after relational-memory weighting was correctly added for social candidates — it never
-  // exercised the code path a real fix would extend, and so could not detect the gap closing.
-  // Use idleCandidate/socialCandidate instead (same shape the sibling "relationship state flips"
-  // describe above uses): socialCandidate's relatedColonistId is "zeke", the exact colonist the
-  // formed memory's otherId names. Both candidates share the same base weight and no other
-  // family applies here (no relationships store is passed), so composed weight is exactly tied
-  // and the single seeded draw decides alone — seed 10 lands at 0.50199, a hair past the 0.5
-  // split point, so social wins at baseline. A positive tilt on social (what a bonded memory
-  // would plausibly apply) could never flip this — social already wins outright, and growing its
-  // share further only reinforces that. Only a negative tilt on social large enough to drop its
-  // composed weight below idle's (roughly a 1% relative drop, given how thin this draw's margin
-  // is) would flip the winner to idle. Neither direction is what's being pinned, though: the
-  // assertions below show today's memoryContributions filter applies no tilt at all, in either
-  // direction, regardless of which one a future fix would need.
+  // Same fixture and seed as the old pin: idleCandidate and socialCandidate share a base weight,
+  // no other family applies, so composed weight is exactly tied at baseline and seed 10's draw
+  // (0.50199, a hair past the 0.5 split) lands on social. Candidates sort by key, so idle covers
+  // the lower share. A negative person-matched memory lowers social's share below the draw and
+  // idle wins — the flip the old pin said could not happen.
   const freeSnapshot: WorldSnapshot = buildSnapshot(advance(createClock(), 960), createDefaultPolicy(), createWorld());
   const idleCandidate: GoalCandidate = { source: "voluntary", tier: 5, key: "voluntary:idle", baseUrgency: 0.2 };
   const socialCandidate: GoalCandidate = {
@@ -488,6 +476,14 @@ describe("Stage 2 Slice 9 — a relational memory formed via a real tick produce
     key: "voluntary:social:conversation:zeke",
     baseUrgency: 0.2,
     relatedColonistId: "zeke",
+    relatedSocialTaskId: "conversation",
+  };
+  const otherSocialCandidate: GoalCandidate = {
+    source: "voluntary",
+    tier: 5,
+    key: "voluntary:social:conversation:ana",
+    baseUrgency: 0.2,
+    relatedColonistId: "ana",
     relatedSocialTaskId: "conversation",
   };
   const SIGNIFICANT_TICKS = 800; // atrophyPerTick 0.02 × 800 ≫ relationshipChangeSignificance 15
@@ -518,18 +514,31 @@ describe("Stage 2 Slice 9 — a relational memory formed via a real tick produce
     };
   }
 
-  it("a relational memory formed by real ticks does not flip which candidate a later decision selects", () => {
+  it("a positive memory raises, a negative one lowers, only the candidate naming the remembered colonist", () => {
+    const pool: MemoryPool = [
+      { id: 0, type: "relational", context: { otherId: "zeke", direction: "positive" }, formedAtTick: 0, impact: 0.4 },
+      { id: 1, type: "relational", context: { otherId: "ana", direction: "negative" }, formedAtTick: 0, impact: 0.4 },
+    ];
+    const zeke = memoryContributions(pool, socialCandidate, 0);
+    const ana = memoryContributions(pool, otherSocialCandidate, 0);
+    expect(zeke).toEqual([{ memoryId: 0, influence: 0.4 }]);
+    expect(ana).toEqual([{ memoryId: 1, influence: -0.4 }]);
+    expect(memoryContributions(pool, idleCandidate, 0)).toEqual([]);
+    expect(applyMemoryContributions(1, zeke)).toBeGreaterThan(1);
+    expect(applyMemoryContributions(1, ana)).toBeLessThan(1);
+  });
+
+  it("a relational memory formed by real ticks flips which candidate a later decision selects", () => {
     const formed = run(atrophyStateThatFormsRelationalMemory(), SIGNIFICANT_TICKS);
-    expect(formed.events.some((e) => e.kind === "memoryFormed" && e.memoryType === "relational")).toBe(true);
-    const relationalMemories = formed.finalState.colonists[0]!.colonist.memory.filter((e) => e.type === "relational");
+    const relationalMemories = formed.finalState.colonists[0]!.colonist.memory.filter(
+      (e) => e.type === "relational" && e.context.otherId === "zeke",
+    );
     expect(relationalMemories.length).toBeGreaterThan(0);
-    // The formed memory names the same colonist the live social candidate is related to.
-    expect(relationalMemories.some((entry) => entry.type === "relational" && entry.context.otherId === "zeke")).toBe(true);
+    expect(relationalMemories.every((e) => e.type === "relational" && e.context.direction === "negative")).toBe(true);
 
     const decisionTick = formed.finalState.clock.tick;
     const candidates = [idleCandidate, socialCandidate];
     const untraitedColonist = createColonist("c1", "Maya");
-
     const drawValue = next(createPrng(10)).value;
     expect(drawValue).toBeGreaterThan(0.5);
     expect(drawValue).toBeLessThan(0.502);
@@ -542,28 +551,19 @@ describe("Stage 2 Slice 9 — a relational memory formed via a real tick produce
       decisionTick,
       freeSnapshot,
     );
+    if (withoutMemory.kind !== "commit" || withRelationalMemory.kind !== "commit") throw new Error("expected commits");
 
-    expect(withoutMemory.kind).toBe("commit");
-    expect(withRelationalMemory.kind).toBe("commit");
-    if (withoutMemory.kind !== "commit" || withRelationalMemory.kind !== "commit") return;
-
-    // Composed weight is exactly tied — no family but the (empty) memory one is in play, so the
-    // outcome turns entirely on the razor-thin draw computed above.
-    const idleWeight = withoutMemory.composedWeights.find((w) => w.key === idleCandidate.key)!;
-    const socialWeight = withoutMemory.composedWeights.find((w) => w.key === socialCandidate.key)!;
-    expect(idleWeight.composed).toBe(socialWeight.composed);
-
-    // Same seed, same candidates, same draw — and the same winning key. The formed relational
-    // memory is present, names the candidate's own related colonist, and is still inside its
-    // influence window, but contributes nothing: `memoryContributions` is empty and the `memory`
-    // multiplier is 1 for every candidate below, which is what actually pins the gap (not the
-    // draw's margin — see the describe-level comment on why a tilt's direction matters here).
-    expect(withRelationalMemory.goal.key).toBe(withoutMemory.goal.key);
+    expect(withoutMemory.goal.key).toBe(socialCandidate.key);
+    expect(withRelationalMemory.goal.key).toBe(idleCandidate.key); // the flip
     expect(withRelationalMemory.draws.map((d) => d.value)).toEqual(withoutMemory.draws.map((d) => d.value));
-    for (const weight of withRelationalMemory.composedWeights) {
-      expect(weight.memoryContributions).toEqual([]);
-      expect(weight.memory).toBe(1);
-    }
+
+    const social = withRelationalMemory.composedWeights.find((w) => w.key === socialCandidate.key)!;
+    const idle = withRelationalMemory.composedWeights.find((w) => w.key === idleCandidate.key)!;
+    expect(social.memoryContributions.map((c) => c.memoryId)).toEqual(relationalMemories.map((e) => e.id));
+    expect(social.memoryContributions.every((c) => c.influence < 0)).toBe(true);
+    expect(social.memory).toBeLessThan(1);
+    expect(idle.memoryContributions).toEqual([]);
+    expect(idle.memory).toBe(1);
     expect(influence(relationalMemories[0]!, decisionTick)).toBeGreaterThan(0);
   });
 });

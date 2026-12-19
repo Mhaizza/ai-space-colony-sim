@@ -25,17 +25,23 @@ const FAMILY_TILT_CAP = WEIGHT_TUNING.familyTiltCap;
 
 // --- Memory family (decision-loop §8): read-only. Never forms, mutates, fades, or evicts. ---
 
-/** One matching memory's contribution — its raw influence at the query tick, named by id. */
+/**
+ * One matching memory's signed contribution at the query tick, named by id: `+influence` for
+ * Deprivation and positive Relational memories, `−influence` for negative Relational memories
+ * (#170, design/relational-memory-influence.md §6.2). The persisted shape is unchanged.
+ */
 export interface MemoryContribution {
   readonly memoryId: number;
   readonly influence: number;
 }
 
 /**
- * Matches Deprivation memories whose need matches the candidate's related need (decision-loop
- * §8's resource/need-kind match dimension). Stage 1 has no Relational or Crisis memories to
- * match against (M10/crisis system don't exist), so this is the full match set today; the
- * function signature does not change when those types gain formation triggers later.
+ * Matches memories to a candidate along decision-loop §8's match dimensions, in pool order:
+ * - resource/need-kind match — Deprivation memories whose need is the candidate's related need;
+ * - person-match (ADR-18 D9; #170) — Relational memories whose `otherId` is the candidate's
+ *   related colonist: the remembered supporter is sought (positive sign), the remembered
+ *   aggressor avoided (negative sign), in proportion to fading influence.
+ * Crisis memories have no formation trigger yet; Condition memories tilt no decision weight.
  * Read-only: calls memory.ts's pure `influence` query only — never a formation function.
  */
 export function memoryContributions(
@@ -43,10 +49,20 @@ export function memoryContributions(
   candidate: GoalCandidate,
   currentTick: number,
 ): readonly MemoryContribution[] {
-  if (candidate.relatedNeed === undefined) return [];
-  return memory
-    .filter((entry) => entry.type === "deprivation" && entry.context.needId === candidate.relatedNeed)
-    .map((entry) => ({ memoryId: entry.id, influence: influence(entry, currentTick) }));
+  const contributions: MemoryContribution[] = [];
+  for (const entry of memory) {
+    if (entry.type === "deprivation" && candidate.relatedNeed !== undefined && entry.context.needId === candidate.relatedNeed) {
+      contributions.push({ memoryId: entry.id, influence: influence(entry, currentTick) });
+    } else if (
+      entry.type === "relational" &&
+      candidate.relatedColonistId !== undefined &&
+      entry.context.otherId === candidate.relatedColonistId
+    ) {
+      const sign = entry.context.direction === "positive" ? 1 : -1;
+      contributions.push({ memoryId: entry.id, influence: sign * influence(entry, currentTick) });
+    }
+  }
+  return contributions;
 }
 
 /** Applies memory contributions as a bounded tilt: 1 + (summed influence × scale), clamped. */
