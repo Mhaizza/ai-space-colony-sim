@@ -681,6 +681,43 @@ describe("#170 — an interaction-formed relational memory changes a later choic
     });
   });
 
+  it("a negative memory whose influence has faded to zero still replays from a save as a match (no −0 in the log)", () => {
+    // ChatGPT implementation review of PR #175, P1: −1 × 0 is −0 in JavaScript, which JSON
+    // writes as 0, and the replay comparator uses Object.is — so a faded negative memory would
+    // make a same-build replay from a save report a false divergence. Inject a negative memory
+    // about c1 aged past full fade (recency 0 after 1/recencyDecayPerTick ticks) into c3's pool,
+    // replacing one entry so the pool stays at capacity, then let c3's decision at 2844 run.
+    const fadeTicks = Math.ceil(1 / MEMORY_TUNING.recencyDecayPerTick);
+    expect(fadeTicks).toBeLessThanOrEqual(2000);
+    const pool = ownerPool(beforeDecision);
+    const nextId = pool.reduce((max, m) => Math.max(max, m.id), -1) + 1;
+    const faded: MemoryEntry = {
+      id: nextId,
+      type: "relational",
+      context: { otherId: "c1", direction: "negative" },
+      formedAtTick: DECISION_TICK - 2000,
+      impact: 0.2,
+    };
+    const injected: SimulationState = {
+      ...beforeDecision,
+      colonists: beforeDecision.colonists.map((c) =>
+        c.colonist.identity.id !== "c3" ? c : { ...c, colonist: { ...c.colonist, memory: [...c.colonist.memory.slice(1), faded] } },
+      ),
+    };
+    const final = run(injected, 1).finalState;
+    // Memory ids are per colonist, so pick the contributions by id, value and the c1-naming key
+    // together: only c3's faded memory contributes a zero-magnitude entry to a ":c1" candidate.
+    const fadedContributions = final.decisionLog
+      .slice(beforeDecision.decisionLog.length)
+      .flatMap((r) => (r.outcome.kind === "commit" ? r.outcome.composedWeights : []))
+      .filter((w) => w.key.endsWith(":c1"))
+      .flatMap((w) => w.memoryContributions)
+      .filter((c) => c.memoryId === faded.id && c.influence === 0); // === matches both +0 and −0
+    expect(fadedContributions.length).toBeGreaterThan(0); // the faded memory still person-matches at the decision
+    for (const c of fadedContributions) expect(Object.is(c.influence, 0)).toBe(true); // +0, never −0
+    expect(verifyReplay(injected, deserialize(serialize(final))).kind).toBe("match");
+  });
+
   it("save/load after formation and before the decision keeps the memory and the choice byte-identical", () => {
     const span = DECISION_TICK - FORMED_AT;
     const uninterrupted = run(atFormation, span).finalState;

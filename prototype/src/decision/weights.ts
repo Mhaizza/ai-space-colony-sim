@@ -58,8 +58,11 @@ export function memoryContributions(
       candidate.relatedColonistId !== undefined &&
       entry.context.otherId === candidate.relatedColonistId
     ) {
-      const sign = entry.context.direction === "positive" ? 1 : -1;
-      contributions.push({ memoryId: entry.id, influence: sign * influence(entry, currentTick) });
+      // A fully faded memory contributes exactly +0: `-1 * 0` is −0, which JSON writes as 0 while a
+      // live replay keeps −0, and the replay comparator (Object.is) would report a false divergence.
+      const magnitude = influence(entry, currentTick);
+      const signed = magnitude === 0 ? 0 : entry.context.direction === "positive" ? magnitude : -magnitude;
+      contributions.push({ memoryId: entry.id, influence: signed });
     }
   }
   return contributions;
