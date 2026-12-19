@@ -2,7 +2,7 @@
 
 **Version:** 0.2.2 (closes ChatGPT design review round 2 — one remaining finding on #170's closing condition; see Changelog)
 **Phase:** Phase 3 — Stage 2 completion (parent epic #119, criterion 7)
-**Status:** Option A chosen by Human (2026-12-19, #170 thread). ChatGPT design review round 1 returned Revisions Required (P1 ×2, P2 ×1; Option A kept); v0.2.1 addressed them. Round 2 confirmed those and left one finding (#170's closing condition, §7 F2 / §8), addressed in v0.2.2. Awaiting ChatGPT re-review, then Human approval of the design. Implementation (§8) starts only after both. No `prototype/src` change is made by this document.
+**Status:** Human-approved 2026-12-19 (v0.2.2, #170 thread) and merged to `main` via PR #174 (`2b6e23d`). §8 implemented and merged via PR #175 (`3ea6ec1`); #170 closed 2026-12-19 and #119 item 7 ticked. This document made no `prototype/src` change.
 **Author:** Claude (Planner)
 **Tracks:** GitHub issue #170 (parent #119)
 **Authority (treated as authoritative):** ADR-16 Colonist Memory Architecture (`design/architecture-decision-set.md`, Accepted; pre-repository, no file under `ai-studio/adr/`); ADR-12 Relationship System (same document, Accepted); ADR-18 D6/D9 (`ai-studio/adr/0018-social-action-space.md`, Accepted 2026-07-09); ADR-20 D2/D7/D8 (`ai-studio/adr/0020-relationship-record-storage.md`, Accepted); `design/decision-loop.md` §6, §8, §9; `design/memory-system.md` Type 1; `design/stage-2-validation-plan.md` v0.3.1 §3 step 4 (the relational gap pin); `docs/ai-workflow/operating-model.md` (Decision Rules)
@@ -150,11 +150,11 @@ git diff --check
 ## 11. Kanban Update
 
 **Card:** #170 — [Phase 3] Relational memory → later decisions (design first)
-**Status:** Review — Option A chosen by Human; round 1 addressed in v0.2.1, round 2's remaining finding addressed in v0.2.2; ChatGPT re-review, then Human approval before implementation
+**Status:** Done — Human-approved v0.2.2 (2026-12-19) and merged via PR #174 (`2b6e23d`); implementation merged via PR #175 (`3ea6ec1`); #170 closed.
 **Role:** Planner
 **Changed:** this document only (`design/relational-memory-influence.md`, new)
 **ADR / save-format trigger:** None under the chosen Option A (B/C would have required an ADR step; not taken).
-**Exact Next Step:** ChatGPT (Reviewer) re-reviews this document v0.2.2 against round 2's remaining finding. On Approved plus Human approval, Claude as Implementer executes §8 on a branch; push/PR only on Human's ask.
+**Exact Next Step:** None — #170 is closed. Any change to this surface goes through a new card.
 
 ---
 
