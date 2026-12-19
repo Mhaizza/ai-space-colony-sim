@@ -1,8 +1,8 @@
 # Plan — Relational Memory Influence on Later Decisions (#170)
 
-**Version:** 0.2.0 (Human chose Option A — person-match; see Changelog)
+**Version:** 0.2.1 (closes ChatGPT design review round 1 — Revisions Required, 3 findings; see Changelog)
 **Phase:** Phase 3 — Stage 2 completion (parent epic #119, criterion 7)
-**Status:** Option A chosen by Human (2026-12-19, #170 thread). Awaiting ChatGPT design review, then Human approval of the design. Implementation (§8) starts only after both. No `prototype/src` change is made by this document.
+**Status:** Option A chosen by Human (2026-12-19, #170 thread). ChatGPT design review round 1 returned Revisions Required (P1 ×2, P2 ×1; Option A kept); this revision addresses them. Awaiting ChatGPT re-review, then Human approval of the design. Implementation (§8) starts only after both. No `prototype/src` change is made by this document.
 **Author:** Claude (Planner)
 **Tracks:** GitHub issue #170 (parent #119)
 **Authority (treated as authoritative):** ADR-16 Colonist Memory Architecture (`design/architecture-decision-set.md`, Accepted; pre-repository, no file under `ai-studio/adr/`); ADR-12 Relationship System (same document, Accepted); ADR-18 D6/D9 (`ai-studio/adr/0018-social-action-space.md`, Accepted 2026-07-09); ADR-20 D2/D7/D8 (`ai-studio/adr/0020-relationship-record-storage.md`, Accepted); `design/decision-loop.md` §6, §8, §9; `design/memory-system.md` Type 1; `design/stage-2-validation-plan.md` v0.3.1 §3 step 4 (the relational gap pin); `docs/ai-workflow/operating-model.md` (Decision Rules)
@@ -49,8 +49,8 @@ Reading: the conflict is between two design docs, not between two ADRs. ADR-18 D
 
 | Dimension | Assessment |
 |---|---|
-| Determinism / replay | Pure read inside an existing pure function; iteration in pool order; no PRNG use. Replay unaffected in kind. |
-| Save format / ADR | No new field, no new union member, no validation change → no save version bump. Persisted `influence` becomes signed for relational entries — the existing validator already accepts it. No ADR needed: ADR-18 D9 already authorizes the surface. Reviewer should confirm the "signed influence" reading is not a replay-contract change (it is not a shape change). |
+| Determinism / replay | Pure read inside an existing pure function; iteration in pool order; no PRNG use. Same-build replay (engineering-specification §8.1, the actual contract) is unaffected in kind. Cross-build: decisions deliberately change, so a pre-#170 save that holds a relational memory replays differently on the new build — see §6.9. |
+| Save format / ADR | No new field, no new union member, no validation change. Persisted `influence` becomes signed for relational entries — the existing validator already accepts it, and no reader assumes it is non-negative (checked, §6.9). Readability of old saves and cross-build replay are treated separately in §6.9; the conclusion there is no save version bump and no ADR, with the cross-build behavior change stated explicitly. ADR-18 D9 already authorizes the surface. |
 | Test impact | Two gap pins flip to positive tests (deliberately, named, not deleted). New unit tests in `weights.test.ts`. One real-run scenario. Risk of incidental changes in fixed-seed tests where a run forms a relational memory **and** later picks among social candidates naming that colonist — full suite must be run; any changed expectation is reported, not silently updated. |
 | Spec alignment | Matches decision-loop §8 and ADR-18 D9 word for word ("supporter sought, aggressor avoided, bound-never-veto"). Needs a wording revision to `memory-system.md` Type 1 (person-match is the decision-weight surface; drift-rate stays a deferred question). |
 | Reach | Only social voluntary candidates (tier 5). Tiers 1–4 untouched. |
@@ -77,7 +77,7 @@ Implement A, then B, with an ADR revision for B first.
 
 ## 5. Recommendation
 
-**Option A.** It closes #119 criterion 7 with direct evidence, follows the only Accepted ADR text that names a decision surface for relational memory (ADR-18 D9), needs no save-format bump and no ADR, and is the smallest production change (one filter in `weights.ts`). Option B is recorded as a deferred design question (DQ-R1, §7) for a later card that can take its own ADR step, not dropped.
+**Option A.** It gives direct evidence for the "affect later decisions" half of #119 criterion 7 (the "form from interaction consequences" half is handled in §7 F2), follows the only Accepted ADR text that names a decision surface for relational memory (ADR-18 D9), needs no save-format bump and no ADR, and is the smallest production change (one filter in `weights.ts`). Option B is recorded as a deferred design question (DQ-R1, §7) for a later card that can take its own ADR step, not dropped.
 
 **Human decision (2026-12-19):** Option A — person-match. B is kept as deferred DQ-R1; C is not taken.
 
@@ -89,21 +89,37 @@ Implement A, then B, with an ADR revision for B first.
 4. **No new decay or tuning.** ADR-16's recency × impact via `influence()` is the only decay.
 5. **Logging.** `memoryContributions` entries keep `{ memoryId, influence }`; `influence` is signed. No new field.
 6. **Independence from the relationship family.** The relationship family (affinity) and the memory family (relational memory) both read the same pair. This is intended by decision-loop §6/§9 (separate, bounded families): affinity is the current state, the memory is the remembered event that fades. Each stays independently bounded.
-7. **Explanation.** `decide.ts` motivation already prints the memory multiplier; materiality (DQ-M3) is unchanged.
+7. **Explanation.** `decide.ts` motivation already prints the memory multiplier; materiality (DQ-M3) is unchanged. `MemoryContribution`'s doc comment changes from "raw influence" to "signed contribution: +influence for positive relational and all deprivation entries, −influence for negative relational entries".
 8. **Doc revisions with the implementation PR:** `memory-system.md` Type 1 ("What they tilt": person-match decision weights per ADR-18 D9; drift-rate surface deferred as DQ-R1); `decision-loop.md` §8 one-line note that person-match is now implemented for social voluntary candidates; `stage-2-validation-plan.md` note that the §3 step 4 gap pin was deliberately flipped by #170.
+
+9. **Old saves vs replay — two separate questions** *(review round 1, P1-2)*.
+   - **Can the new build read a v8 save?** Yes. Shape is unchanged; `core/serialization.ts` validates `memoryContributions[].influence` with `expectNumber` (any finite number). Saves never store derived weights as inputs — decisions are recomputed from the saved memory pool (engineering-specification §7: "formation data sufficient to recompute influence weights").
+   - **Does replay give the same result?** *Same build:* yes — this is the contract. engineering-specification §8.1: "two runs from the same save produce identical event logs and decision logs"; `replay/replay.ts` replays through the current build's `run()`. Every replay/continuation test in §8 runs both sides on the same (new) build. *Cross build:* no, and deliberately. A save produced by a pre-#170 build whose colonist holds a relational memory and later chooses among social candidates naming that colonist will diverge when `verifySaveReplay` replays it on the new build (the retained decision log came from the old rule), and `continueRun` will pick differently than the old build would have.
+   - **Is there a cross-build guarantee to break?** No. engineering-specification §10 lists "save-format stability guarantees (replay determinism yes, format permanence no)" as explicitly not prototype scope; `deserialize` accepts exactly one version and has no migration path; the repo holds no committed save fixtures. §7's "a migration that changes behavior is a design change, not a data change" is satisfied by this design doc itself being the design change; no migration is written.
+   - **Does any reader assume `influence ≥ 0`?** Checked on `e24592a`: production readers of `memoryContributions` are `core/serialization.ts` (finite-number check only) and nothing else — `inspection/inspector.ts`, `records/logs.ts`, `replay/replay.ts` (deep equality) and `decide.ts` (prints the multiplier, not the entries) do not read the sign. No tool under `tools/` reads decision logs. Tests: `weights.test.ts` "a matching Deprivation memory produces a nonzero contribution" asserts `> 0` for a deprivation entry only (still true); "a candidate with no relatedNeed (e.g. shiftAssignment) never matches any memory" stays true for `shiftAssignment` but its title must be reworded, since a social candidate without `relatedNeed` will now match.
+   - **Conclusion:** no save version bump and no ADR. The implementation PR states the cross-build behavior change in its Risks section and in `stage-2-validation-plan.md`'s note. If the reviewer or Human prefers loud rejection of pre-#170 saves over silent reinterpretation, the alternative is a version-only bump to v9 — that is a save-format change and takes an ADR step first (operating-model Decision Rules), so it is listed as a rejected alternative in §10, not chosen silently.
 
 ## 7. Findings and open questions
 
 - **F1 — Atrophy-driven avoidance.** In current tuning most real relational memories are negative and come from atrophy. Under A, a colonist who drifted apart from X is tilted (boundedly, fading) away from social candidates with X. ADR-12 names atrophy "extended avoidance … negative drift", so this is within authority, but it can reinforce isolation. Not a blocker; the fade and the 0.57 floor bound it. Flag for calibration.
-- **F2 — "Form from interaction consequences".** #119 criterion 7's first half wants memories formed by interactions. Comfort and Confrontation do not reach significance on provisional tuning; Conversation/Shared Downtime might over a long run but this is unmeasured. Recommendation: the implementation step measures it on one fixed-seed multi-colonist run and reports; if it does not happen, #119 criterion 7 is ticked for "affect later decisions" with the formation half stated as atrophy-driven plus a separate calibration card. No retuning in #170 (out of scope per the issue).
+- **F2 — "Form from interaction consequences"** *(review round 1, P1-1)*. #119 criterion 7 has two halves and both must be shown before it is ticked: (a) relational memories **form from real interaction consequences**, and (b) they **affect later decisions**. Atrophy (`extendedAvoidance`) is not an interaction, so atrophy-formed memories prove (b) only. Comfort and Confrontation do not reach significance on provisional tuning; Conversation/Shared Downtime might over a long run but this is unmeasured. Rule for #170:
+  1. The implementation step measures, on one fixed-seed multi-colonist run and on a hand-built pair that repeatedly converses, whether an interaction (Conversation, Shared Downtime, Comfort, Confrontation, Shared Meal) forms a relational memory under current tuning. Result reported with numbers either way.
+  2. If an interaction-formed memory exists **and** the §8 counterfactual test shows it (or an equivalent one) changing a later decision, criterion 7 may be proposed for ticking.
+  3. Otherwise #170 reports criterion 7 as **partially met** — (b) proven, (a) not — and the checkbox **stays unticked**. A separate calibration card (draft only, created on Human's ask) covers making interaction deltas reach ADR-16 significance. No retuning happens in #170 (out of scope per the issue).
+  4. #170 can still close on its own acceptance criteria (influence surface implemented and tested); closing #170 does not by itself tick #119 item 7.
 - **DQ-R1 — Drift-rate surface (Option B).** Deferred to its own card with an ADR step.
 
 ## 8. Implementation scope after approval (Option A)
 
 - `prototype/src/decision/weights.ts` — `memoryContributions` match rule and sign (§6.1–6.2); doc comment updated.
-- `prototype/src/decision/weights.test.ts` — positive memory raises a matching social candidate; negative lowers it; non-matching colonist ignored; candidate without `relatedColonistId` ignored; clamp respected; deprivation behavior unchanged.
+- `prototype/src/decision/weights.test.ts` — positive memory raises a matching social candidate; negative lowers it; non-matching colonist ignored; candidate without `relatedColonistId` ignored; clamp respected; deprivation behavior unchanged; signed `influence` values asserted (`< 0` for negative relational). Reword the "no relatedNeed never matches any memory" test title (§6.9).
 - `prototype/src/decision/decide.test.ts` — the unit pin becomes "relational memories tilt only the social candidate naming the remembered colonist"; the real-tick pin is replaced by a positive flip test using the same atrophy fixture and seed 10. Expected: idle and social are tied, draw 0.50199 lands social at baseline; the formed negative memory (impact ≈ 0.15, recency ≈ 0.97 → multiplier ≈ 0.93) drops social's share to ≈ 0.48, so idle wins. Comment records the flip as deliberate (#170).
-- One fixed-seed real-run scenario (likely `tick.test.ts` or `main.test.ts`) where a relational memory formed earlier in the run changes a later decision-log selection, with replay match and save/load continuation byte-identical (`continued.save === uninterrupted.save`, possible again since #163).
+- **Counterfactual real-run test** *(review round 1, P2-3)* — proves the memory itself caused the change, not anything else:
+  1. Run a fixed-seed multi-colonist state with `run()` until a relational memory about colonist X has formed (tick F) and before the next decision where the owner chooses among candidates that include a social candidate naming X (tick D > F). Call the state at a tick T, F ≤ T < D, **S**.
+  2. Build **S′** = S with exactly one change: the matching relational memory entry (otherId = X) removed from the owner's pool. Everything else identical — relationship store and affinity, `relationshipAffinityBaselines`, other memories (keep at least one non-matching memory in the pool so the filter, not an empty pool, is what is tested), needs, stress, clock, PRNG state, colonist order.
+  3. Run both S and S′ to tick D. Assert: same candidate list in the same order and the same composed weights for every non-X candidate; the same PRNG draw value; **a different winner**; S's decision-log record for the X candidate contains `memoryContributions` with that entry's `memoryId` and the expected sign (negative for a negative memory, positive for a positive one); S′'s record has no contribution for that id.
+  4. **Save/load at T:** `serialize(S)` → `deserialize` → run to D; assert the decision record, the final save string (`continued.save === uninterrupted.save`, possible since #163) and `continueRun(...).replay` all match the uninterrupted run. T sits after formation and before the decision, so the memory must survive the round trip to cause the change.
+  5. Fixture choice: hand-built magnitudes first (precedent: `stage-2-validation-plan.md` §15); seed search only as a documented fallback. If (a) of F2 is met, prefer an interaction-formed memory here; otherwise an atrophy-formed one, labelled as proving the decision half only.
 - Doc revisions in §6.8.
 - No changes to `core/serialization.ts`, `replay/replay.ts`, `colonist/memory.ts`, `colonist/relationships.ts`, or tuning.
 
@@ -121,7 +137,9 @@ git diff --check
 | Decision | Rationale | Alternatives rejected |
 |---|---|---|
 | Person-match (Option A) — Human-chosen 2026-12-19 | Only Accepted ADR text naming a decision surface (ADR-18 D9); direct evidence for #119 criterion 7; no save/ADR gate | Drift-rate (B): needs ADR step, indirect evidence, broad re-baselining; Both (C): B's costs plus a blocked #170 |
-| Signed `influence`, no new logged field | Existing shape and validator already accept it; avoids save-format bump | New `direction` field (save version 9, ADR step) |
+| Signed `influence`, no new logged field | Existing shape and validator already accept it; no reader assumes non-negative (§6.9) | New `direction` field (save version 9, ADR step) |
+| Keep save version 8; state the cross-build behavior change explicitly | Replay contract is same-build (engineering-spec §8.1); format permanence is not prototype scope (engineering-spec §10); no committed saves exist | Version-only bump to v9 to reject pre-#170 saves loudly (save-format change → ADR step; available if reviewer/Human prefers) |
+| #119 item 7 ticked only with both halves proven | Criterion names formation from interactions and later-decision effect; atrophy proves only the second | Ticking on atrophy evidence alone (review round 1 P1-1) |
 | Share the memory-family clamp and scale | Smallest change; decision-loop §6 bounds families, not memory types | Separate relational tilt scale/cap (new tuning, no evidence it is needed yet) |
 | Drift-rate recorded as DQ-R1, not dropped | ADR-16 allows it; it deserves its own ADR-gated card | Silently ignoring ADR-16's example |
 
@@ -130,15 +148,16 @@ git diff --check
 ## 11. Kanban Update
 
 **Card:** #170 — [Phase 3] Relational memory → later decisions (design first)
-**Status:** Review — Option A chosen by Human; ChatGPT design review required, then Human approval before implementation
+**Status:** Review — Option A chosen by Human; ChatGPT round 1 Revisions Required addressed in v0.2.1; ChatGPT re-review, then Human approval before implementation
 **Role:** Planner
 **Changed:** this document only (`design/relational-memory-influence.md`, new)
 **ADR / save-format trigger:** None under the chosen Option A (B/C would have required an ADR step; not taken).
-**Exact Next Step:** ChatGPT (Reviewer) reviews this document v0.2.0. On Approved plus Human approval, Claude as Implementer executes §8 on a branch; push/PR only on Human's ask.
+**Exact Next Step:** ChatGPT (Reviewer) re-reviews this document v0.2.1 against round 1's three findings. On Approved plus Human approval, Claude as Implementer executes §8 on a branch; push/PR only on Human's ask.
 
 ---
 
 ## Changelog
 
+- **0.2.1** — Closed ChatGPT design review round 1 (Revisions Required; Option A kept): **P1-1** §7 F2 rewritten — #119 item 7 needs both interaction-formed memories and a later-decision effect; atrophy-only evidence reports partial and leaves the box unticked, with calibration split out; §1/§5 wording no longer claims #170 closes item 7 by itself. **P1-2** new §6.9 separates reading v8 saves (yes) from same-build replay (contract, holds) and cross-build replay (diverges by design; no guarantee exists in prototype scope); checked that no reader assumes non-negative `influence`; v9 version-only bump listed as a rejected alternative. **P2-3** §8 adds a counterfactual real-run test (same state, affinity, candidates, order and draw; only the matching memory removed; winner and logged id/sign checked) and save/load at a tick after formation and before the decision. §4 Option A rows and §10 updated to match.
 - **0.2.0** — Recorded the Human's choice of Option A (person-match) in Status, §5, §6, §10 and §11. No design content changed from 0.1.0.
 - **0.1.0** — First draft: three options with trade-offs, recommendation A.
