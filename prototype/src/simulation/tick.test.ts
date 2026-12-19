@@ -15,7 +15,7 @@ import { CONFLICT_TUNING, MEMORY_TUNING, SOCIAL_OFFER_TUNING, STRESS_TUNING, TAS
 import { createColonist, withCurrentGoal, withNeeds, withStress, withSuspendedGoal } from "../colonist/colonist.js";
 import type { TraitId } from "../colonist/traits.js";
 import { createNeeds } from "../colonist/needs.js";
-import { createFreshMemoryBaselines, tick, validateSimulationState, type ColonistRuntime, type SimulationState } from "./tick.js";
+import { createFreshMemoryBaselines, tick, validateSimulationState, type ColonistRuntime, type SimulationState, type TickEvent } from "./tick.js";
 import { run } from "./run.js";
 import { verifyReplay } from "../replay/replay.js";
 import { commitGoal, suspendGoal } from "../decision/goals.js";
@@ -571,6 +571,123 @@ describe("social offer/response protocol (Stage 2 Slice 5 — design D1–D9, AD
     expect(offer.reason).toBe("timeout");
     expect(result.state.colonists[0]!.colonist.suspendedGoal).toBeNull(); // the goal must not later resume into direct execution
     expect(result.state.relationships.pairs).toEqual({}); // expiry applies no relationship effect
+  });
+
+  // Issue #176 finding F1. A low Purpose need makes a tier-4 candidate that always outranks the
+  // tier-5 offer-backed goal (Phase 4 interrupts it) and is always blocked (Purpose has no
+  // serving task), so Phase 5 suspends the goal and then decides among tier-5 candidates again.
+  // When that decision re-commits the same intent, the still-pending offer is reused and the
+  // initiator holds the offer's goal key in BOTH slots. If Phase 6 then abandons the offer's goal
+  // (expiry, double-booking), it must clear both slots; clearing only the current one strands the
+  // suspended copy with no pending offer, which validateSimulationState rejects.
+  function lowPurposeOfferState(seed: number, offerOverrides: Partial<SocialOffer>): SimulationState {
+    const base = pendingOfferState(seed, offerOverrides);
+    const c1 = base.colonists[0]!.colonist;
+    return withRuntime(base, {
+      colonist: withNeeds(c1, { ...c1.needs, purpose: { level: 0.2, ticksBelowLow: 10 } } as ColonistRuntime["colonist"]["needs"]),
+    });
+  }
+
+  /** Adds yara holding an earlier (lower-id) pending sharedDowntime offer to zeke, so c1's offer (id 1) is double-booked. */
+  function withEarlierOfferToZeke(state: SimulationState): SimulationState {
+    const yaraGoal = commitGoal(
+      {
+        source: "voluntary",
+        tier: 5,
+        key: "voluntary:social:sharedDowntime:zeke",
+        baseUrgency: 0.2,
+        relatedColonistId: "zeke",
+        relatedSocialTaskId: "sharedDowntime",
+      },
+      "test fixture earlier offer",
+      freeStart,
+    );
+    const withYara = withOthers(state, [{ id: "yara", name: "Yara", skills: [], baseTraits: [] }]);
+    const yaraOffer: SocialOffer = {
+      id: 0,
+      initiatorId: "yara",
+      responderId: "zeke",
+      action: "sharedDowntime", // a different action, so its derived goal key differs from c1's
+      createdAtTick: freeStart,
+      respondableAtTick: freeStart + 6,
+      expiresAtTick: freeStart + 12,
+      status: "pending",
+      resolvedAtTick: null,
+      reason: null,
+    };
+    return {
+      ...withYara,
+      colonists: withYara.colonists.map((rt) =>
+        rt.colonist.identity.id === "yara" ? { ...rt, colonist: withCurrentGoal(rt.colonist, yaraGoal) } : rt,
+      ),
+      socialOffers: { offers: [yaraOffer, ...state.socialOffers.offers], nextOfferSequence: 2 },
+    };
+  }
+
+  /** The F1 path: Phase 4 interrupts the offer's goal, and Phase 5 re-commits the very same key. */
+  function expectSameKeyRecommitted(events: readonly TickEvent[]): void {
+    const key = "voluntary:social:conversation:zeke";
+    expect(events).toContainEqual({ kind: "higherPriorityCondition", interruptedGoalKey: key, interruptedTier: 5 });
+    expect(events.some((e) => e.kind === "decision" && e.outcome.kind === "commit" && e.outcome.goal.key === key)).toBe(true);
+  }
+
+  it("F1: offer expiry the same tick the interrupted goal is re-committed clears both slots instead of crashing", () => {
+    // Seed 1: the Phase 5 decision re-commits conversation:zeke after the interruption.
+    const state = lowPurposeOfferState(1, { expiresAtTick: freeStart + 1 });
+
+    const result = tick(state, 1);
+
+    expectSameKeyRecommitted(result.events);
+    const offer = result.state.socialOffers.offers[0]!;
+    expect(offer.status).toBe("expired");
+    expect(offer.reason).toBe("timeout");
+    expect(result.state.colonists[0]!.colonist.currentGoal).toBeNull();
+    expect(result.state.colonists[0]!.colonist.suspendedGoal).toBeNull();
+    expect(result.state.colonists[0]!.suspendedExecution).toBeNull();
+  });
+
+  it("F1: a double-booking cancellation the same tick the interrupted goal is re-committed clears both slots instead of crashing", () => {
+    // Seed 6: same re-commit, but c1's offer (id 1) loses to yara's earlier offer to zeke.
+    const state = withEarlierOfferToZeke(lowPurposeOfferState(6, { id: 1 }));
+
+    const result = tick(state, 1);
+
+    expectSameKeyRecommitted(result.events);
+    const offer = result.state.socialOffers.offers.find((o) => o.id === 1)!;
+    expect(offer.status).toBe("cancelled");
+    expect(offer.reason).toBe("responderUnavailable");
+    expect(result.state.colonists[0]!.colonist.currentGoal).toBeNull();
+    expect(result.state.colonists[0]!.colonist.suspendedGoal).toBeNull();
+  });
+
+  /** c1 is mid-conversation with zeke (its offer was accepted earlier), with a low Purpose need and no pending offer of its own. */
+  function lowPurposeConversationInProgress(seed: number): SimulationState {
+    const base = lowPurposeOfferState(seed, {});
+    const c1 = base.colonists[0]!;
+    return {
+      ...withRuntime(base, { execution: beginExecution(taskDefinition("conversation"), c1.colonist.currentGoal!, freeStart - 2) }),
+      socialOffers: { offers: [], nextOfferSequence: 1 },
+    };
+  }
+
+  it("F1 guard: a cancelled re-commit leaves a suspended goal that has a parked execution in place", () => {
+    // Seed 6: the interruption parks c1's in-progress conversation with its goal, the decision
+    // re-commits conversation:zeke as a NEW offer, and yara's earlier offer to zeke
+    // double-books it. Only the new current copy is the cancelled offer's goal; the parked one
+    // belongs to the earlier, accepted offer and must stay suspended together with its execution.
+    const state = withEarlierOfferToZeke(lowPurposeConversationInProgress(6));
+
+    const result = tick(state, 1);
+
+    expectSameKeyRecommitted(result.events);
+    const offer = result.state.socialOffers.offers.find((o) => o.initiatorId === "c1")!;
+    expect(offer.status).toBe("cancelled");
+    expect(offer.reason).toBe("responderUnavailable");
+    const c1 = result.state.colonists[0]!;
+    expect(c1.colonist.currentGoal).toBeNull();
+    expect(c1.colonist.suspendedGoal?.key).toBe("voluntary:social:conversation:zeke");
+    expect(c1.suspendedExecution?.taskId).toBe("conversation");
+    expect(c1.suspendedExecution?.status).toBe("interrupted");
   });
 
   it("identical seed and state reproduce the same offer-response sequence (Issue #120 determinism criterion)", () => {
