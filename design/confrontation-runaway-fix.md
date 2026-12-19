@@ -1,8 +1,8 @@
 # Design — Confrontation Runaway Fix (#176)
 
-**Version:** 0.2.2 (closes ChatGPT design review round 2 — one new P1 on the cool-off anchor; see Changelog)
+**Version:** 0.2.3 (closes ChatGPT design review round 3 — P1 ×1, P2 ×1; see Changelog)
 **Phase:** Phase 3 — Stage 3 prerequisite (blocks #177's multi-day measurements)
-**Status:** Option C chosen by Human (2026-12-19, #176 thread), to ship as C1 then C2. ChatGPT design review round 1 (PR #178 at `a1136be`) returned Revisions Required (P1 ×2, P2 ×1; Option C kept); v0.2.1 addressed them. Round 2 (at `afa1ef7`) closed those and found one new P1 (refractory and cool-off counted from different ticks); v0.2.2 addresses it. Awaiting ChatGPT re-review, then Human approval of the design. C1 implementation (§9) starts only after both and after finding F1 is fixed; C2 also waits for ADR-26 Accepted. No `prototype/src` change is made by this document.
+**Status:** Option C chosen by Human (2026-12-19, #176 thread), to ship as C1 then C2. ChatGPT design review round 1 (PR #178 at `a1136be`) returned Revisions Required (P1 ×2, P2 ×1; Option C kept); v0.2.1 addressed them. Round 2 (at `afa1ef7`) closed those and found one new P1 (refractory and cool-off counted from different ticks); v0.2.2 addressed it. Round 3 (at `64cc672`) closed that in §6.3 and found a stale §9 instruction (P1) and an under-specified test (f) / M4b (P2); v0.2.3 addresses them. Awaiting ChatGPT re-review, then Human approval of the design. C1 implementation (§9) starts only after both and after finding F1 is fixed; C2 also waits for ADR-26 Accepted. No `prototype/src` change is made by this document.
 **Author:** Claude (Planner)
 **Tracks:** GitHub issue #176 (found by the Stage 3 spike; #177 waits on it)
 **Authority (treated as authoritative):** ADR-18 D3/D4/D6/D8 and its Revisit Trigger (`ai-studio/adr/0018-social-action-space.md`, Accepted); ADR-20 D4/D7 (`ai-studio/adr/0020-relationship-record-storage.md`, Accepted); ADR-25 (`ai-studio/adr/0025-conflict-runtime-state-and-save-format-v8.md`, Accepted); `design/confrontation-conflict-protocol.md` v0.2.0 D1–D10 (Human-approved); `design/engineering-specification.md` v0.4.0 §10 ("conflict as punctuation" is a binding calibration target); `design/relational-memory-influence.md` v0.2.2 (person-match, #170)
@@ -181,11 +181,19 @@ Provisional starting values (calibration, not architecture): G = 1 day (1,440 ti
 - **What can still touch a cooling pair:** offers to a Hostile partner are still created and are declined at the response step (`relationshipGate`, `responderNotInterruptible`, `acceptanceDraw`), each applying decline friction (−0.5 both directions, ADR-18 D6 decline row) and moving `lastInteractionTick`. v0.2.1 wrongly said only the tipping decline could happen. Declines do not enter history (below the significance threshold), so they no longer move the anchor; they only push affinity down by 0.5 each, which costs 25 ticks of cooling (0.5 / r). Measured (C2 toggles, 3 colonists, seeds 1 and 3, 14 days): 0–1 `relationshipGate` declines per day colony-wide, 0–12 declines of any reason per day colony-wide (`spike/declines.ts`).
 - **Trigger:** any materialized pair with a direction below −40 whose `clock.tick − coolOffAnchor ≥ coolOffDelayTicks` (Q). Covers both routes into Hostility: Confrontation-made (anchor = the Confrontation) and decline-made with no Confrontation (anchor = the last significant entry, or `lastInteractionTick` if there is none).
 - Rule: each direction below −40 moves up by `coolOffPerTick × elapsed` (r), capped at −40. It never moves a direction above −40 and never touches a direction already at or above −40.
-- **Guarantee, stated narrowly:** a pair that confronted at T, and then receives k declines while cooling, reaches ≥ −40 in both directions by T + Q + (60 + 0.5k) / r. With v0.2.2 values (Q = 720, r = 0.02, W = 4,320) that is ≤ T + W for k ≤ 24. Beyond 24 declines on that one pair inside W the pair can still be Hostile when W ends and may confront again — accepted, not hidden: it is measured (M4b) and tested (f).
+- **Guarantee, stated narrowly:** a pair that confronted at T, and then receives k declines while cooling, reaches ≥ −40 in both directions by T + Q + (60 + 0.5k) / r. With v0.2.2 values (Q = 720, r = 0.02, W = 4,320) that is ≤ T + W for k ≤ 24. Beyond 24 declines on that one pair inside W the pair can still be Hostile when W ends and may confront again — accepted, not hidden: it is measured (M4b-1) and tested (f). The bound is a guarantee, not a failure threshold: more than 24 declines can still recover in time when the pair starts above −100 (test f′).
 - **Ordering constraint (constants test):** `W ≥ Q + 60 / r + declineMargin`, with `declineMargin = 600` ticks (24 declines) in v0.2.2.
 - Consequence: emitted as an M10 fact-only consequence (new kind `"coolOff"`, alongside `"atrophy"`). Per-tick deltas are tiny, so it never enters history by itself.
 - **No memory from cool-off (review round 2):** cool-off is time passing, not an interaction, so it must never form a relational memory (a positive memory of a former aggressor would be wrong, and #170 only counts interaction-formed memories). Rule: in the relational-formation phase a `"coolOff"` consequence moves the owner's per-partner baseline by its own delta and is never passed to `considerRelationalFormation`. Atrophy keeps today's behavior (it can form memories; #170 already rates those as partial evidence). ADR-26 states this.
-- **Tests (C2):** (a) Confrontation-made Fractured pair at −100 → reaches −40 by T + Q + 3,000 and is not eligible before T + W; (b) decline-made Hostile pair with no Confrontation in history → cools from its anchor; (c) a decline during cooling does not move the anchor and delays recovery by exactly 25 ticks; (d) a direction at or above −40 is never moved; (e) the ordering constraint above; (f) a pair given 25+ declines during cooling is still Hostile at T + W and is evaluated for eligibility normally (no hidden extension); (g) a full cool-off from −100 to −40 forms no relational memory for either side, and a real interaction after it still forms one from the shifted baseline.
+- **Tests (C2):**
+  - (a) Confrontation-made Fractured pair at −100 → reaches −40 by T + Q + 3,000 and is not eligible before T + W.
+  - (b) Decline-made Hostile pair with **empty history** → cools from `lastInteractionTick`; a decline on it restarts Q (its anchor is `lastInteractionTick`, which declines move — documented, no W is involved for a pair that never confronted).
+  - (c) Pair **with an existing `directConflict` history entry** at T: a decline during cooling does not move the anchor (still T) and delays its arrival at −40 by exactly 25 ticks. Fixture keeps every value strictly between −100 and −40 so neither the floor clamp nor the −40 cap hides the delay.
+  - (d) A direction at or above −40 is never moved.
+  - (e) The ordering constraint above.
+  - (f) **Continuous failure, deterministic and non-clamped.** Pair at −88/−88, Confrontation at T → −100/−100 (exactly the floor, no clamping beyond it). Declines at T + Q + 100·i for i = 1…30 (30 declines, both directions −0.5). Affinity is then −100 + 0.02·(t − T − Q) − 0.5·n(t), which only rises (+1.5 net per 100 ticks), so no value is ever clamped and the pair never touches −40. At T + W it is −100 + 72 − 15 = **−43** in both directions: still Hostile, and the refractory has ended, so detection evaluates it normally (eligible if the module and stress conjuncts hold). Test asserts: no tick in (T, T + W] has either direction ≥ −40, and the pair is eligible at T + W.
+  - (f′) **More than 24 declines does not mean failure.** Same schedule (30 declines) but the pair starts at −78/−78 → −90 at T. It reaches −40 at T + Q + (50 + 15) / 0.02 = T + 3,970 ≤ T + W. Test asserts recovery by T + W. This pins that "≤ 24" is the guarantee bound from −100, not a failure threshold.
+  - (g) A full cool-off from −100 to −40 forms no relational memory for either side, and a real interaction after it still forms one from the shifted baseline.
 
 ### 6.4 ADR determination
 
@@ -236,7 +244,7 @@ The same spike shows the only negative relational memories under C1 are atrophy-
 - **F3 — Stress saturation (RC2)** should get its own Stage 3 issue (Purpose has no serving task; Social reaches 0). Out of #176's scope.
 - **F4 — Persisted `lastConflictTick` instead of history-derived.** Cleaner semantics, costs an ADR-20 shape amendment and save v9. Needed only if the §6.2 guard test ever fails.
 - **F5 — Avoidance behavior** (ADR-18 "Avoidance") stays unimplemented; candidate for Stage 3 texture.
-- **F6 — Offers are still created toward Hostile/Fractured partners** and declined at the response gate with friction (§6.3). This is current ADR-18 D4/D6 behavior, not changed here. It slows cooling and keeps pushing Hostile pairs down; if M4b shows it matters, the follow-up is to drop such candidates at creation (an ADR-18 "Avoidance" weight), not to change the cool-off.
+- **F6 — Offers are still created toward Hostile/Fractured partners** and declined at the response gate with friction (§6.3). This is current ADR-18 D4/D6 behavior, not changed here. It slows cooling and keeps pushing Hostile pairs down; if M4b-1 shows it matters, the follow-up is to drop such candidates at creation (an ADR-18 "Avoidance" weight), not to change the cool-off.
 
 ## 8. Acceptance criteria and metrics
 
@@ -262,7 +270,8 @@ Risk on Gate C1: the C1 rate rises every day at 8 colonists (§3.1), so M1a may 
 |---|---|---|
 | M1 | Confrontations per colonist per day, mean over days 3–14 | ≤ 0.25 (§3.1: C2 measured 0.13–0.26 over days 3–12; tune W/Q/r within C2 if needed) |
 | M4 | A pair below −40 with no new history entry for Q + 60 / r ticks and no declines (both routes) | at ≥ −40 in both directions (unit tests §6.3 a–c) |
-| M4b | Confrontations that fire on a pair still below −40 from its previous episode (the §6.3 k > 24 case) | reported; expected 0 in the harness seeds; any occurrence is listed with its decline count |
+| M4b-1 | Confrontations on a pair that has stayed below −40 in at least one direction continuously since its previous Confrontation (continuous failure to recover, the §6.3 (f) case) | reported with the pair's decline count since that Confrontation; expected 0 in the harness seeds |
+| M4b-2 | Confrontations on a pair that got back to ≥ −40 in both directions after its previous Confrontation and later became Hostile again (a new episode) | reported; normal behavior, counted in M1, not a failure |
 | M4c | Relational memories formed on a tick where the only consequence for that pair is `"coolOff"` | never (test §6.3 g) |
 | M5 | Pairs at −100 on day 14 | 0 (C1 reports the count only) |
 | M1a, M2, M3, M6–M9 | as above | still met with the cool-off on |
@@ -270,7 +279,13 @@ Risk on Gate C1: the C1 rate rises every day at 8 colonists (§3.1), so M1a may 
 ## 9. Implementation scope after approval
 
 - **PR C1 (no ADR):** `colonist/relationships.ts` (atrophy grace + floor, tuning moved to `config/tuning.ts`), `simulation/conflictDetection.ts` (refractory eligibility from history), `simulation/tick.ts` (pass tick into atrophy), protocol design v0.3.0 (D4 sentence), the §6.2 guard test, tests per §6.6 including #170's replacement evidence, metrics per Gate C1. Requires F1 fixed first.
-- **PR C2 (after ADR-26 Accepted):** M10 cool-off step keyed to `lastInteractionTick` + consequence kind, the §6.3 ordering-constraint constants test, tests §6.3 a–e, metrics per Gate C2.
+- **PR C2 (after ADR-26 Accepted):**
+  - M10 cool-off step in Phase 3 after atrophy, canonical pair order, keyed to `coolOffAnchor(pair)` exactly as §6.3 defines it: the tick of the newest pair-history entry (any change source), or `lastInteractionTick` when the history is empty. Not `lastInteractionTick` alone.
+  - New fact-only consequence kind `"coolOff"`.
+  - Relational-formation phase in `simulation/tick.ts`: a `"coolOff"` consequence shifts the owner's per-partner baseline by its own delta and is never passed to `considerRelationalFormation`.
+  - Constants test `W ≥ Q + 60 / r + declineMargin` (declineMargin = 600).
+  - Tests §6.3 (a)–(g), including (f′).
+  - Metrics per Gate C2 (M1, M4, M4b-1, M4b-2, M4c, M5).
 
 ## 10. Required validation commands
 
@@ -289,6 +304,7 @@ git diff --check
 | Option C (C1 then C2) — Human-chosen 2026-12-19 | Only variant where each conflict episode ends | A (still daily noise), B (absorbing Hostility drifts upward) |
 | Derive refractory and cool-off timing from persisted history | No save bump, no ADR-25 change | New persisted field (F4) |
 | Cool-off keyed to `lastInteractionTick`, W ≥ Q + 60 / r (v0.2.1) | Covers decline-made Hostility; a pair has cooled before it is eligible again | Keying to `directConflict` history (v0.2.0: misses decline-made pairs; W < recovery time) |
+| §9 C2 scope restated from §6.3; test (f) given a fixed non-clamped schedule; M4b split into continuous failure vs new episode (v0.2.3) | Round 3: §9 still said `lastInteractionTick`; "> 24 declines" is not the same as failed recovery | Leave §9 pointing at §6.3 only |
 | Cool-off anchored on the newest history entry; guarantee narrowed by decline count; cool-off forms no memory (v0.2.2) | Same tick as W after a Confrontation; declines cannot move it; no positive memory of an aggressor from time alone | Keep `lastInteractionTick` and narrow only the wording (v0.2.1 anchor drifts with declines); extend W on every interaction (needs persisted chain state) |
 | Gate #177 on C1 "no runaway", punctuation on C2 (v0.2.1) | §3.1: C1 alone rises at 8 colonists | Gating #177 on M1 after C1 (data does not support it) |
 | Keep stress saturation out of scope | Separate Stage 3 calibration question | Folding need recalibration into #176 |
@@ -296,14 +312,20 @@ git diff --check
 ## 12. Kanban Update
 
 **Card:** #176 Confrontation runaway (design first)
-**Status:** Review — v0.2.2 closes ChatGPT round 2; ChatGPT re-review required, then Human approval.
+**Status:** Review — v0.2.3 closes ChatGPT round 3; ChatGPT re-review required, then Human approval.
 **Completed:** Root cause (RC1–RC4) traced in code and ADRs; counterfactual spikes at 3 and 8 colonists; options A/B/C with data; ADR determination; metrics.
 **Changed Files:** none in the repo (draft in project files).
 **Risks:** F1 crash blocks implementation; §6.6 re-pins touch #170's evidence test.
 **Follow-up Tasks:** ChatGPT design review of v0.2.0 → Human approval → F1 issue and fix → C1 implementation → ADR-26 draft and acceptance → C2 implementation.
-**Exact Next Step:** ChatGPT (Reviewer) re-reviews this document v0.2.2. Push/PR/issue changes only on the Human's ask.
+**Exact Next Step:** ChatGPT (Reviewer) re-reviews this document v0.2.3. Push/PR/issue changes only on the Human's ask.
 
 ## Changelog
+
+**v0.2.3** — closes ChatGPT design review round 3 (PR #178 at `64cc672`, Revisions Required, P1 ×1, P2 ×1):
+- P1 (§9 stale): the C2 bullet now uses `coolOffAnchor(pair)` as §6.3 defines it, lists tests (a)–(g) and the relational baseline-shift requirement.
+- P2 (test f, M4b): (f) has a fixed, deterministic, non-clamped schedule (−100 at T, 30 declines every 100 ticks from T + Q, −43 at T + W); new (f′) shows 30 declines from −90 still recovers; M4b split into M4b-1 (continuous failure) and M4b-2 (new episode after recovery).
+- Clarification: (c) applies to a pair with an existing `directConflict` history entry; (b) states that an empty-history pair's anchor does move with declines.
+- Unchanged: §6.3 anchor, 600-tick margin, ≤ 24 guarantee, no-memory rule, Option C, G/F/W/Q/r, C1 → C2, F1 prerequisite, ADR-26 gate, save v8.
 
 **v0.2.2** — closes ChatGPT design review round 2 (PR #178 at `afa1ef7`, Revisions Required, one new P1):
 - P1 (W and cooling counted from different ticks): cool-off now anchors on the newest pair-history entry, which within W of a Confrontation is that Confrontation (the §6.2 guard keeps it so); declines no longer move the anchor. Corrected v0.2.1's claim that only the tipping decline can reach a Hostile pair. Guarantee narrowed to "≤ 24 declines during cooling", W constraint gains a 600-tick decline margin, tests (c) and (f) added, M4 split into M4/M4b.
