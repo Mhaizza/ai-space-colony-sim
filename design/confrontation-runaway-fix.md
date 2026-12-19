@@ -1,8 +1,8 @@
 # Design — Confrontation Runaway Fix (#176)
 
-**Version:** 0.2.0 (Human chose Option C — see Changelog)
+**Version:** 0.2.1 (closes ChatGPT design review round 1 — P1 ×2, P2 ×1; see Changelog)
 **Phase:** Phase 3 — Stage 3 prerequisite (blocks #177's multi-day measurements)
-**Status:** Option C chosen by Human (2026-12-19, #176 thread), to ship as C1 then C2. Awaiting ChatGPT design review, then Human approval of the design. C1 implementation (§9) starts only after both and after finding F1 is fixed; C2 also waits for ADR-26 Accepted. No `prototype/src` change is made by this document.
+**Status:** Option C chosen by Human (2026-12-19, #176 thread), to ship as C1 then C2. ChatGPT design review round 1 (PR #178 at `a1136be`) returned Revisions Required (P1 ×2, P2 ×1; Option C kept); v0.2.1 addresses them. Awaiting ChatGPT re-review, then Human approval of the design. C1 implementation (§9) starts only after both and after finding F1 is fixed; C2 also waits for ADR-26 Accepted. No `prototype/src` change is made by this document.
 **Author:** Claude (Planner)
 **Tracks:** GitHub issue #176 (found by the Stage 3 spike; #177 waits on it)
 **Authority (treated as authoritative):** ADR-18 D3/D4/D6/D8 and its Revisit Trigger (`ai-studio/adr/0018-social-action-space.md`, Accepted); ADR-20 D4/D7 (`ai-studio/adr/0020-relationship-record-storage.md`, Accepted); ADR-25 (`ai-studio/adr/0025-conflict-runtime-state-and-save-format-v8.md`, Accepted); `design/confrontation-conflict-protocol.md` v0.2.0 D1–D10 (Human-approved); `design/engineering-specification.md` v0.4.0 §10 ("conflict as punctuation" is a binding calibration target); `design/relational-memory-influence.md` v0.2.2 (person-match, #170)
@@ -57,7 +57,7 @@ RC1 makes every pair Hostile within ~2 days → RC2 removes the stress gate → 
 
 ## 3. Evidence — counterfactual spikes
 
-Scratch copy of `main` with three toggles (`spike/experiments.ts`): per-pair refractory window **W**, atrophy grace **G** since `lastInteractionTick` plus an atrophy floor **F**, and a cool-off drift **r** toward −40 that starts **Q** ticks after the pair's last Confrontation. Day = 1,440 ticks.
+Scratch copy of `main` with three toggles (`spike/experiments.ts`): per-pair refractory window **W**, atrophy grace **G** since `lastInteractionTick` plus an atrophy floor **F**, and a cool-off drift **r** toward −40 that starts **Q** ticks after the pair's last Confrontation (v0.1.0 exploration; §3.1 reruns with the v0.2.1 rules and values). Day = 1,440 ticks.
 
 **8 colonists, 7 days, seeds 1–3 (confrontations per colonist per day on day 7; pairs Hostile+ on day 7; lowest affinity):**
 
@@ -88,6 +88,31 @@ Colony-wide under C that is 0–3 Confrontations per day among 8 people, none be
 
 Reading: A caps the rate but leaves the colony permanently hostile (daily noise, not punctuation). B removes the cause of mass hostility, but any pair that does become Hostile then confronts once per window forever (RC4 untouched). C is the only variant where a conflict is an episode with an end.
 
+### 3.1 v0.2.1 rerun — C1 and C2 at the same W (review P2)
+
+The tables above mix two changes (B used W = 1 day, C used W = 2 days plus cool-off). This rerun separates them: both arms use the v0.2.1 values (G = 1 day, F = −40, **W = 3 days**), and C2 adds the cool-off with the v0.2.1 trigger (Q = 0.5 day after the pair's last interaction, r = 0.02/tick, cap −40; §6.3). Raw outputs: `spike/out/r1-*`.
+
+**3 colonists, 14 days, seeds 1, 3, 17:**
+
+| Arm | Confrontations in 14 days (per seed) | Conf/col/day, days 3–14 | Lowest affinity on day 14 |
+|---|---|---|---|
+| C1 | 2, 3, 2 | 0.06–0.08 | −66, −82, −68 (still falling) |
+| C2 | 2, 3, 3 | 0.06–0.08 | −42, −42, −53 (held near Tense) |
+
+**8 colonists, 12 days, seeds 1–2:**
+
+| Arm | Conf/col/day, mean days 3–12 | Conf/col/day, days 10–12 | Worst single day | Hostile+ pairs, day 12 | Lowest affinity, day 12 | Trend |
+|---|---|---|---|---|---|---|
+| C1 | 0.25–0.34 | 0.50–0.54 | 0.88 | 13–14/28 | −78 | rising every day; no pair recovers |
+| C2 | 0.13–0.26 | 0.17–0.33 | 0.63 | 1–3/28 | −53 | flat; pairs return to −40 between episodes |
+
+Reading (this corrects v0.2.0's claim that C1 "already stops the runaway for Stage 3"):
+- **C1 removes the runaway** — from 300+ to under 1 Confrontation per colonist per day on every day, none before day 6 — and at 3 colonists it already sits at 0.06–0.08.
+- **C1 alone does not hold at 8 colonists.** Declines keep tipping Tense pairs into Hostile, nothing brings them back, so the Hostile count and the rate both climb every day (0.5 per colonist per day by days 10–12, lowest affinity still falling). The punctuation target (M1) is a C2 result, not a C1 result.
+- **C2 keeps it flat:** 1–3 Hostile pairs, pairs back at −40 between episodes. Seed 2 at 0.26 is just over the proposed 0.25; that is a calibration question for C2 (F2), not a reason to change the structure.
+
+This is why §8 lets #177's measurement harness start after C1 on a "no runaway" gate, and puts the punctuation and recovery criteria on C2.
+
 Side finding during the spikes — see F1 (§7): with conflicts reduced, seed 2 (3 colonists) hits a pre-existing invariant crash on day 6–7. It is not caused by these toggles; it is exposed by them.
 
 ## 4. Options
@@ -111,7 +136,7 @@ Side finding during the spikes — see F1 (§7): with conflicts reduced, seed 2 
 
 ### Option C — Option B + a cool-off path out of Hostile (chosen)
 
-- **Change 3 (RC4):** a pair whose last Confrontation is at least **Q** ticks ago, and that is below −40 in a direction, drifts back up toward −40 at **r** per tick in that direction, until it reaches −40 (Tense). It never drifts above −40: a cooled pair is still Tense, and real repair above that still needs the positive interactions ADR-18 D6 names (which become reachable again once both directions are above −40). W is set longer than Q so a pair cools off before it is eligible again.
+- **Change 3 (RC4):** a pair whose last Confrontation is at least **Q** ticks ago, and that is below −40 in a direction, drifts back up toward −40 at **r** per tick in that direction, until it reaches −40 (Tense). It never drifts above −40: a cooled pair is still Tense, and real repair above that still needs the positive interactions ADR-18 D6 names (which become reachable again once both directions are above −40). W is set so that W ≥ Q + 60 / r, so a pair has cooled back to −40 before it is eligible again (§6.3).
 - **Fixes:** RC1, RC3, RC4.
 - **Result:** at 3 colonists, 1–2 confrontations in 14 days per seed, each followed by recovery within a day or two; 0 pairs Hostile at day 14. At 8 colonists over 12 days, 0.11–0.14 confrontations per colonist per day (days 3–12), Hostile pairs flat at 1–3 of 28.
 - **Authority:** the cool-off is a new upward affinity movement that ADR-12/ADR-18 D6 do not list. ADR-18's Revisit Trigger says "a new affinity source … → a new ADR against this one". So **Option C needs an ADR** (proposed ADR-26, §6.4). Save can stay v8 (all state is derived, §6.2).
@@ -128,9 +153,9 @@ Side finding during the spikes — see F1 (§7): with conflicts reduced, seed 2 
 
 ## 5. Recommendation and Human choice
 
-**Chosen by Human 2026-12-19: Option C.** The recommendation was Option C, shipped as C1 (atrophy alignment + refractory, no ADR) then C2 (cool-off, ADR-26).** C1 alone already stops the runaway for Stage 3's first measurements; C2 removes the slow upward drift that B shows over longer runs.
+**Chosen by Human 2026-12-19: Option C.** The recommendation was Option C, shipped as C1 (atrophy alignment + refractory, no ADR) then C2 (cool-off, ADR-26).** C1 removes the runaway; C2 is what holds the rate at punctuation level at 8 colonists (§3.1).
 
-Provisional starting values (calibration, not architecture): G = 1 day (1,440 ticks), F = −40, W = 2 days (2,880), Q = 0.5 day (720), r = 0.02/tick. These are the values the spikes used.
+Provisional starting values (calibration, not architecture): G = 1 day (1,440 ticks), F = −40, **W = 3 days (4,320)**, Q = 0.5 day (720), r = 0.02/tick. v0.2.1 raises W from 2 days: from the lowest score (−100) a pair needs Q + (−40 − (−100)) / r = 720 + 3,000 = 3,720 ticks to cool back to −40, so W must be at least that (§6.3, review P1-1). The §3.1 rerun uses these values.
 
 ## 6. Design details
 
@@ -143,17 +168,21 @@ Provisional starting values (calibration, not architecture): G = 1 day (1,440 ti
 
 ### 6.2 Refractory window (C1, RC3) — derived, not persisted
 
-- Rule: a pair is not conjunction-eligible while `clock.tick − lastConfrontationTick(pair) < confrontationRefractoryTicks`. Ineligible pairs consume zero `confrontationTrigger` draws (protocol D4 unchanged in spirit).
-- `lastConfrontationTick(pair)` = the newest entry in the pair's persisted bounded history (ADR-20 D6) whose `changeSource` is `"directConflict"`. A Confrontation's delta (−12) is above the significance threshold (5), so it always enters history.
-- Eviction: history keeps the newest 12 significant entries. A `directConflict` entry can be evicted only by 12 later significant interactions on the same pair; then the window is treated as elapsed. For a Hostile pair nothing else is significant today (declines are −0.5; companionship deltas are per-tick and small), so in practice the newest conflict is always present. Accepted as a documented limit; the alternative is a persisted `lastConflictTick` field (ADR-20 shape amendment + save v9), listed as F4.
+- Rule: a pair is not conjunction-eligible while `clock.tick − lastConfrontationTick(pair) < confrontationRefractoryTicks` (W). Ineligible pairs consume zero `confrontationTrigger` draws (protocol D4 draw discipline kept).
+- `lastConfrontationTick(pair)` = the newest entry in the pair's persisted bounded history (ADR-20 D6) whose `changeSource` is `"directConflict"`. A Confrontation's delta (|−12|) is above the history significance threshold (`significantChangeThreshold` = 5), so it always enters history.
+- **M2 is a hard invariant: the same pair never fires twice within W.** It holds because the `directConflict` entry cannot be evicted inside W: eviction needs 12 later significant entries on the same pair, a pair cannot have another `directConflict` inside W (that is the rule itself), and no other source can write a significant entry today — every other per-application delta is below 5 (decline −0.5; conversation +0.05, shared downtime +0.03, shared meal +0.03, comfort +0.04 per tick; atrophy and cool-off never write history).
+- **Guard test (required in C1):** a constants test asserts that every non-`directConflict` per-application affinity delta in tuning is below `significantChangeThreshold`. If a future change breaks it, the guard fails and the Human chooses between a persisted `lastConflictTick` (F4: ADR-20 shape amendment, save v9) or a looser M2. The invariant is never silently weakened.
 - Detection reads history from the same fixed relationship store it already reads for D1a, so no observability or phase change.
 
 ### 6.3 Cool-off drift (C2, RC4)
 
 - Phase: Phase 3, inside M10's existing continuous-state step, in canonical pair order, after atrophy (same ordering ADR-20 already fixes for atrophy).
-- Rule: for each pair with a `directConflict` in history, if `clock.tick − lastConfrontationTick ≥ coolOffDelayTicks`, each direction below −40 moves up by `coolOffPerTick × elapsed`, capped at −40.
+- **Trigger (v0.2.1, review P1-1):** any materialized pair with a direction below −40 whose `clock.tick − lastInteractionTick ≥ coolOffDelayTicks` (Q). v0.2.0 keyed this to a `directConflict` in history, which left a pair that became Hostile through declines and never confronted without any way back. `lastInteractionTick` is updated by every interaction (ADR-20), and for a pair below −40 the only interactions that can still happen are Confrontations and the decline that tipped it, so "Q since the last interaction" means "Q since the last negative event" for both routes into Hostility.
+- Rule: each direction below −40 moves up by `coolOffPerTick × elapsed` (r), capped at −40. It never moves a direction above −40 and never touches a direction already at or above −40.
+- **Guarantee:** a pair whose last interaction was at tick T reaches ≥ −40 in both directions by T + Q + 60 / r (= T + 3,720 with v0.2.1 values) unless a new interaction happens first; a new interaction restarts the clock from that tick.
+- **Ordering constraint (constants test):** `W ≥ Q + (−40 − (−100)) / r`. With it, a pair that confronted at T is not eligible again before T + W, by which time it has cooled to −40 (Tense) and fails the relationship conjunct anyway; another Confrontation needs a new negative event first. v0.2.0's values (W = 2,880 < 3,720) broke this; v0.2.1 uses W = 4,320.
 - Consequence: emitted as an M10 fact-only consequence (new kind `"coolOff"`, alongside `"atrophy"`), so relational memory formation sees it the same way it sees atrophy. Per-tick deltas are tiny, so it never enters history by itself.
-- Constraint: `confrontationRefractoryTicks > coolOffDelayTicks` (a constants test), so a pair cannot be re-eligible before it starts cooling.
+- **Tests (C2):** (a) Confrontation-made Fractured pair at −100 → reaches −40 by T + Q + 3,000 and is not eligible before then; (b) decline-made Hostile pair with no Confrontation in history → cools the same way; (c) a new interaction during cooling restarts the clock; (d) a direction at or above −40 is never moved; (e) the ordering constraint above.
 
 ### 6.4 ADR determination
 
@@ -172,41 +201,70 @@ Provisional starting values (calibration, not architecture): G = 1 day (1,440 ti
 
 ### 6.6 Tests that will change (known today)
 
-Atrophy currently starts one tick after the first interaction, and several tests rely on that to form a relational memory within 800 ticks:
+**Atrophy-based tests (C1 changes when atrophy starts):**
 - `decision/decide.test.ts` #170 real-tick pin "a relational memory formed by real ticks flips which candidate a later decision selects" (`atrophyStateThatFormsRelationalMemory`, 800 ticks).
 - `replay/replay.test.ts` "replay stays deterministic once cumulative atrophy actually forms a Relational memory".
 - `simulation/tick.test.ts` "a real run path forms a Relational memory once cumulative atrophy drift becomes significant", and the atrophy-exclusion tests.
 - `colonist/relationships.test.ts` atrophy eligibility tests.
 
-These need new fixtures (start past the grace window, or use a Confrontation as the negative source). The #170 evidence itself (person-match) is unaffected; only how the test produces its memory changes. This is a P1 review point: the re-pinned #170 test must still show a natural run, not a hand-authored memory.
+These need new fixtures that start past the grace window G; they are mechanism tests, not #170's acceptance evidence.
+
+**#170's acceptance evidence (review P1-2):** `main.test.ts` "#170 — an interaction-formed relational memory changes a later choice in a real run" (default roster, seed 2) relies on c3 forming a negative memory about c1 at tick 2,827 from Confrontations at 2,825 and 2,827 — the same pair twice within 2 ticks. C1's refractory window forbids that, and with W in place one Confrontation (|−12|) is below `relationshipChangeSignificance` (15), so **no Confrontation-only memory can form under C1 with current tuning**. The test cannot be re-pinned by moving ticks; it needs a replacement scenario.
+
+Requirements for the replacement (the same bar #170 was closed on, `design/relational-memory-influence.md` §7 F2 / §8):
+1. The memory forms inside `run()` from a real interaction: the formation tick carries an interaction on that pair, and the interaction deltas inside the formation window reach the significance threshold on their own (no atrophy or cool-off share).
+2. Counterfactual: removing exactly that one memory, one tick before the later decision, flips that decision; every other decision-log row is identical.
+3. Save/load: save after formation and before the decision, load, continue — byte-identical to the uninterrupted run.
+4. Nothing hand-authored: default roster, default tuning, seed found by search.
+
+Search order, done inside C1 before it can merge:
+- (a) A **positive** interaction-formed memory (Conversation / Shared Downtime / Comfort / Shared Meal) that flips a later choice toward the remembered colonist ("the remembered supporter is sought", ADR-18 D9). Feasibility seen in the spike (`spike/memsearch.ts`, C1 toggles, default roster, seeds 1–8, 5 days): seed 3 forms a positive relational memory c1→c2 at tick 2,128; the flip is not yet checked.
+- (b) A **negative** memory where Confrontation plus declines inside the window reach 15.
+- (c) If seeds 1–50 give neither: stop and bring it to the Human (options: raise `directConflictAffinityDelta` to ≥ 15, which is calibration; or re-scope). C1 does not merge with #170's evidence weakened or hand-authored.
+
+The same spike shows the only negative relational memories under C1 are atrophy-formed (pairs exactly 751 ticks apart), which #170 already ruled partial evidence — so (a) is the expected route.
+
+**Other tests to check, expected unaffected:** `main.test.ts` "one continuous fixed-seed run exercises … Confrontation" starts from a hand-authored Hostile pair with no Confrontation history, so its first Confrontation is still allowed; it stays in the C1 test run as a regression check.
 
 ## 7. Findings and open questions
 
 - **F1 — Pre-existing crash exposed by fewer conflicts (separate bug, blocks implementation).** With a 1-day refractory window, seed 2 at 3 colonists throws `Invalid SimulationState: suspendedGoal and suspendedExecution must both be null or both be present` at tick 9,604. State before the crash: colonist-1 holds the same goal key (`voluntary:social:sharedDowntime:colonist-3`) as both current and suspended goal; colonist-2's suspended goal is backed by offer 82, which expires at 9,604; `abandonInitiatorGoal` clears only the current slot when the keys match (`else if`), so the suspended copy loses its offer and fails validation. Not reproduced on `main` for seeds 1–8 and 17 over 7 days (there, permanent conflict keeps colonists out of offers). Any option above will make this reachable, so it needs its own issue and fix before or with C1. Repro script: `spike/crash.ts`.
 - **F2 — Values for G, F, W, Q, r** are provisional calibration (§5). The Human may prefer a different F (e.g. −10, which in spikes produced no conflict at all in 7 days at 3 colonists — too quiet).
 - **F3 — Stress saturation (RC2)** should get its own Stage 3 issue (Purpose has no serving task; Social reaches 0). Out of #176's scope.
-- **F4 — Persisted `lastConflictTick` instead of history-derived.** Cleaner semantics, costs an ADR-20 shape amendment and save v9. Recommended only if the reviewer rejects the eviction limit in 6.2.
+- **F4 — Persisted `lastConflictTick` instead of history-derived.** Cleaner semantics, costs an ADR-20 shape amendment and save v9. Needed only if the §6.2 guard test ever fails.
 - **F5 — Avoidance behavior** (ADR-18 "Avoidance") stays unimplemented; candidate for Stage 3 texture.
 
 ## 8. Acceptance criteria and metrics
 
-Measured with the Stage 3 Slice 1 harness (#177) or the spike scripts, seeds 1, 2, 3, 17; 3 and 8 colonists; 14 days. Thresholds are proposals for the Human to confirm.
+Measured with the Stage 3 Slice 1 harness (#177) or the spike scripts, seeds 1, 2, 3, 17; 3 and 8 colonists; 14 days. Thresholds are proposals for the Human to confirm. v0.2.1 splits them by gate (review P2).
+
+**Gate C1 — "no runaway"; lets #177's measurement harness start:**
 
 | # | Metric | Target |
 |---|---|---|
-| M1 | Confrontations per colonist per day, mean over days 3–14 | ≤ 0.25 (one every 4 days or rarer) |
-| M2 | Same pair firing twice within W ticks | never (hard invariant, unit test) |
+| M1a | Confrontations per colonist on any single day, days 1–14 | ≤ 1 (§3.1: C1 worst day 0.88 at 8 colonists, day 12, still rising — see risk below) |
+| M2 | Same pair firing twice within W ticks | never — hard invariant (§6.2), unit test plus the guard test |
 | M3 | A pair entering Hostile with no negative event (decline or Confrontation) since it was last above −40 | never (atrophy alone cannot make Hostility) |
-| M4 | (C2) A Hostile/Fractured pair with no Confrontation for Q + 3 days | back at ≥ −40 |
-| M5 | Pairs at −100 on day 14 | 0 with C2; reported with C1 |
 | M6 | Conflict still happens | ≥ 1 Confrontation across the 4 seeds at 8 colonists within 14 days |
-| M7 | Determinism | same seed bit-identical, replay passes, input-order independent (existing spike checks) |
-| M8 | Regression | full `npm --prefix prototype test` green after the §6.6 re-pins |
+| M7 | Determinism | same seed bit-identical, replay passes, input-order independent |
+| M8 | Regression | full `npm --prefix prototype test` green after the §6.6 re-pins, with #170's replacement evidence meeting all four requirements |
+| M9 | F1 | the exposed crash is fixed first, and seed 2 at 3 colonists runs 14 days under C1 without it |
+
+Risk on Gate C1: the C1 rate rises every day at 8 colonists (§3.1), so M1a may fail on days 13–14. If it does, #177 waits for C2. Conflict-rate numbers that #177 measures before C2 are labelled "pre-cool-off" and are not used for calibration.
+
+**Gate C2 — punctuation and recovery; after ADR-26 Accepted:**
+
+| # | Metric | Target |
+|---|---|---|
+| M1 | Confrontations per colonist per day, mean over days 3–14 | ≤ 0.25 (§3.1: C2 measured 0.13–0.26 over days 3–12; tune W/Q/r within C2 if needed) |
+| M4 | Every pair below −40 with no interaction for Q + 60 / r ticks (both routes: Confrontation-made and decline-made) | at ≥ −40 in both directions (unit tests §6.3 a–c, plus harness check) |
+| M5 | Pairs at −100 on day 14 | 0 (C1 reports the count only) |
+| M1a, M2, M3, M6–M9 | as above | still met with the cool-off on |
 
 ## 9. Implementation scope after approval
 
-- **PR C1 (no ADR):** `colonist/relationships.ts` (atrophy grace + floor, tuning moved to `config/tuning.ts`), `simulation/conflictDetection.ts` (refractory eligibility from history), `simulation/tick.ts` (pass tick into atrophy), protocol design v0.3.0 (D4 sentence), tests per §6.6 and §8. Requires F1 fixed first.
-- **PR C2 (after ADR-26 Accepted):** M10 cool-off step + consequence kind, constants test W > Q, tests for M4/M5.
+- **PR C1 (no ADR):** `colonist/relationships.ts` (atrophy grace + floor, tuning moved to `config/tuning.ts`), `simulation/conflictDetection.ts` (refractory eligibility from history), `simulation/tick.ts` (pass tick into atrophy), protocol design v0.3.0 (D4 sentence), the §6.2 guard test, tests per §6.6 including #170's replacement evidence, metrics per Gate C1. Requires F1 fixed first.
+- **PR C2 (after ADR-26 Accepted):** M10 cool-off step keyed to `lastInteractionTick` + consequence kind, the §6.3 ordering-constraint constants test, tests §6.3 a–e, metrics per Gate C2.
 
 ## 10. Required validation commands
 
@@ -224,19 +282,27 @@ git diff --check
 | Treat #176 as four stacked causes, not one bad constant | Spikes show each cause alone is survivable and any single fix leaves a failure mode | Retune p/thresholds only |
 | Option C (C1 then C2) — Human-chosen 2026-12-19 | Only variant where each conflict episode ends | A (still daily noise), B (absorbing Hostility drifts upward) |
 | Derive refractory and cool-off timing from persisted history | No save bump, no ADR-25 change | New persisted field (F4) |
+| Cool-off keyed to `lastInteractionTick`, W ≥ Q + 60 / r (v0.2.1) | Covers decline-made Hostility; a pair has cooled before it is eligible again | Keying to `directConflict` history (v0.2.0: misses decline-made pairs; W < recovery time) |
+| Gate #177 on C1 "no runaway", punctuation on C2 (v0.2.1) | §3.1: C1 alone rises at 8 colonists | Gating #177 on M1 after C1 (data does not support it) |
 | Keep stress saturation out of scope | Separate Stage 3 calibration question | Folding need recalibration into #176 |
 
 ## 12. Kanban Update
 
 **Card:** #176 Confrontation runaway (design first)
-**Status:** Review — Option C chosen by Human; ChatGPT design review required, then Human approval.
+**Status:** Review — v0.2.1 closes ChatGPT round 1; ChatGPT re-review required, then Human approval.
 **Completed:** Root cause (RC1–RC4) traced in code and ADRs; counterfactual spikes at 3 and 8 colonists; options A/B/C with data; ADR determination; metrics.
 **Changed Files:** none in the repo (draft in project files).
 **Risks:** F1 crash blocks implementation; §6.6 re-pins touch #170's evidence test.
 **Follow-up Tasks:** ChatGPT design review of v0.2.0 → Human approval → F1 issue and fix → C1 implementation → ADR-26 draft and acceptance → C2 implementation.
-**Exact Next Step:** ChatGPT (Reviewer) reviews this document v0.2.0. Push/PR/issue changes only on the Human's ask.
+**Exact Next Step:** ChatGPT (Reviewer) re-reviews this document v0.2.1. Push/PR/issue changes only on the Human's ask.
 
 ## Changelog
+
+**v0.2.1** — closes ChatGPT design review round 1 (PR #178 at `a1136be`, Revisions Required):
+- P1-1 (cool-off timing and coverage): W raised to 3 days so W ≥ Q + 60 / r (3,720); the cool-off trigger moves from "a `directConflict` in history" to "Q since `lastInteractionTick`" so decline-made Hostile pairs also recover; guarantee and tests a–e stated in §6.3; M4 rewritten to match.
+- P1-2 (#170 evidence): §6.6 now names `main.test.ts`'s #170 acceptance test, explains why C1 makes a Confrontation-only memory impossible with current tuning, and sets the replacement requirements, search order and stop condition; C1 cannot merge without it.
+- P2 (C1 vs C2, M2): new §3.1 rerun with both arms at W = 3 days — it shows C1 alone does not hold the rate at 8 colonists, correcting v0.2.0; §8 split into Gate C1 ("no runaway", M1a, lets #177's harness start) and Gate C2 (M1 punctuation, M4, M5); M2 made a hard invariant with a guard test (§6.2).
+- Unchanged: Option C, C1 → C2 order, F1 fixed before C1, ADR-26 Accepted before C2.
 
 **v0.2.0** — Recorded the Human's choice of Option C (C1 then C2) in Status, §4, §5, §11 and §12. Filled the 8-colonist 12-day results in §3. No design content changed from 0.1.0.
 
