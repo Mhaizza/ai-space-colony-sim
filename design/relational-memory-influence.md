@@ -1,8 +1,8 @@
 # Plan — Relational Memory Influence on Later Decisions (#170)
 
-**Version:** 0.2.1 (closes ChatGPT design review round 1 — Revisions Required, 3 findings; see Changelog)
+**Version:** 0.2.2 (closes ChatGPT design review round 2 — one remaining finding on #170's closing condition; see Changelog)
 **Phase:** Phase 3 — Stage 2 completion (parent epic #119, criterion 7)
-**Status:** Option A chosen by Human (2026-12-19, #170 thread). ChatGPT design review round 1 returned Revisions Required (P1 ×2, P2 ×1; Option A kept); this revision addresses them. Awaiting ChatGPT re-review, then Human approval of the design. Implementation (§8) starts only after both. No `prototype/src` change is made by this document.
+**Status:** Option A chosen by Human (2026-12-19, #170 thread). ChatGPT design review round 1 returned Revisions Required (P1 ×2, P2 ×1; Option A kept); v0.2.1 addressed them. Round 2 confirmed those and left one finding (#170's closing condition, §7 F2 / §8), addressed in v0.2.2. Awaiting ChatGPT re-review, then Human approval of the design. Implementation (§8) starts only after both. No `prototype/src` change is made by this document.
 **Author:** Claude (Planner)
 **Tracks:** GitHub issue #170 (parent #119)
 **Authority (treated as authoritative):** ADR-16 Colonist Memory Architecture (`design/architecture-decision-set.md`, Accepted; pre-repository, no file under `ai-studio/adr/`); ADR-12 Relationship System (same document, Accepted); ADR-18 D6/D9 (`ai-studio/adr/0018-social-action-space.md`, Accepted 2026-07-09); ADR-20 D2/D7/D8 (`ai-studio/adr/0020-relationship-record-storage.md`, Accepted); `design/decision-loop.md` §6, §8, §9; `design/memory-system.md` Type 1; `design/stage-2-validation-plan.md` v0.3.1 §3 step 4 (the relational gap pin); `docs/ai-workflow/operating-model.md` (Decision Rules)
@@ -104,9 +104,9 @@ Implement A, then B, with an ADR revision for B first.
 - **F1 — Atrophy-driven avoidance.** In current tuning most real relational memories are negative and come from atrophy. Under A, a colonist who drifted apart from X is tilted (boundedly, fading) away from social candidates with X. ADR-12 names atrophy "extended avoidance … negative drift", so this is within authority, but it can reinforce isolation. Not a blocker; the fade and the 0.57 floor bound it. Flag for calibration.
 - **F2 — "Form from interaction consequences"** *(review round 1, P1-1)*. #119 criterion 7 has two halves and both must be shown before it is ticked: (a) relational memories **form from real interaction consequences**, and (b) they **affect later decisions**. Atrophy (`extendedAvoidance`) is not an interaction, so atrophy-formed memories prove (b) only. Comfort and Confrontation do not reach significance on provisional tuning; Conversation/Shared Downtime might over a long run but this is unmeasured. Rule for #170:
   1. The implementation step measures, on one fixed-seed multi-colonist run and on a hand-built pair that repeatedly converses, whether an interaction (Conversation, Shared Downtime, Comfort, Confrontation, Shared Meal) forms a relational memory under current tuning. Result reported with numbers either way.
-  2. If an interaction-formed memory exists **and** the §8 counterfactual test shows it (or an equivalent one) changing a later decision, criterion 7 may be proposed for ticking.
-  3. Otherwise #170 reports criterion 7 as **partially met** — (b) proven, (a) not — and the checkbox **stays unticked**. A separate calibration card (draft only, created on Human's ask) covers making interaction deltas reach ADR-16 significance. No retuning happens in #170 (out of scope per the issue).
-  4. #170 can still close on its own acceptance criteria (influence surface implemented and tested); closing #170 does not by itself tick #119 item 7.
+  2. If, under current tuning, a real interaction forms the memory **and** that same memory changes a later choice in the §8 counterfactual run (interaction → memory → later choice, all through `run()`), #170's real-run acceptance criterion is met and #119 item 7 may be proposed for ticking.
+  3. If no such evidence exists, the atrophy-formed counterfactual is reported as **partial evidence** — it proves (b) only. Then **#170 stays open** and **#119 item 7 stays unticked**. #170's In Scope still asks for a real run where an interaction-formed memory changes a later decision, and atrophy is not an interaction.
+  4. #170 closes on partial evidence only if the Human explicitly approves narrowing #170's scope and the remaining part (interaction-formed memory reaching significance, then changing a later choice) is split into its own named follow-up card. Until that approval, nothing is closed or ticked. No retuning happens in #170 in either case (out of scope per the issue); the follow-up card is where calibration would live, drafted only on the Human's ask.
 - **DQ-R1 — Drift-rate surface (Option B).** Deferred to its own card with an ADR step.
 
 ## 8. Implementation scope after approval (Option A)
@@ -119,7 +119,8 @@ Implement A, then B, with an ADR revision for B first.
   2. Build **S′** = S with exactly one change: the matching relational memory entry (otherId = X) removed from the owner's pool. Everything else identical — relationship store and affinity, `relationshipAffinityBaselines`, other memories (keep at least one non-matching memory in the pool so the filter, not an empty pool, is what is tested), needs, stress, clock, PRNG state, colonist order.
   3. Run both S and S′ to tick D. Assert: same candidate list in the same order and the same composed weights for every non-X candidate; the same PRNG draw value; **a different winner**; S's decision-log record for the X candidate contains `memoryContributions` with that entry's `memoryId` and the expected sign (negative for a negative memory, positive for a positive one); S′'s record has no contribution for that id.
   4. **Save/load at T:** `serialize(S)` → `deserialize` → run to D; assert the decision record, the final save string (`continued.save === uninterrupted.save`, possible since #163) and `continueRun(...).replay` all match the uninterrupted run. T sits after formation and before the decision, so the memory must survive the round trip to cause the change.
-  5. Fixture choice: hand-built magnitudes first (precedent: `stage-2-validation-plan.md` §15); seed search only as a documented fallback. If (a) of F2 is met, prefer an interaction-formed memory here; otherwise an atrophy-formed one, labelled as proving the decision half only.
+  5. Fixture choice: hand-built starting state first (precedent: `stage-2-validation-plan.md` §15); seed search only as a documented fallback. A hand-built starting state may set colonist positions, needs, period and starting affinity, but the memory used for #170's acceptance must be formed **inside `run()` by a real interaction's consequence** — never by calling `applyInteraction` or `considerRelationalFormation` directly in the fixture, and never by a hand-authored `MemoryEntry`.
+  6. **Evidence gate** *(review round 2)*. The implementation PR reports which case applies, with numbers: (i) interaction-formed memory → later choice changed under current tuning: §8 complete, #170 can move to review for closing; or (ii) no interaction under current tuning reaches significance: the atrophy-formed counterfactual ships as partial evidence, the PR says so, #170 stays open and #119 item 7 stays unticked until the Human rules per §7 F2 step 4. Tuning is not changed to make case (i) happen.
 - Doc revisions in §6.8.
 - No changes to `core/serialization.ts`, `replay/replay.ts`, `colonist/memory.ts`, `colonist/relationships.ts`, or tuning.
 
@@ -140,6 +141,7 @@ git diff --check
 | Signed `influence`, no new logged field | Existing shape and validator already accept it; no reader assumes non-negative (§6.9) | New `direction` field (save version 9, ADR step) |
 | Keep save version 8; state the cross-build behavior change explicitly | Replay contract is same-build (engineering-spec §8.1); format permanence is not prototype scope (engineering-spec §10); no committed saves exist | Version-only bump to v9 to reject pre-#170 saves loudly (save-format change → ADR step; available if reviewer/Human prefers) |
 | #119 item 7 ticked only with both halves proven | Criterion names formation from interactions and later-decision effect; atrophy proves only the second | Ticking on atrophy evidence alone (review round 1 P1-1) |
+| #170 stays open on atrophy-only evidence unless the Human narrows its scope | #170's own In Scope asks for an interaction-formed memory changing a later choice in a real run | Closing #170 on its other criteria while that In Scope item is unmet (review round 2) |
 | Share the memory-family clamp and scale | Smallest change; decision-loop §6 bounds families, not memory types | Separate relational tilt scale/cap (new tuning, no evidence it is needed yet) |
 | Drift-rate recorded as DQ-R1, not dropped | ADR-16 allows it; it deserves its own ADR-gated card | Silently ignoring ADR-16's example |
 
@@ -148,16 +150,17 @@ git diff --check
 ## 11. Kanban Update
 
 **Card:** #170 — [Phase 3] Relational memory → later decisions (design first)
-**Status:** Review — Option A chosen by Human; ChatGPT round 1 Revisions Required addressed in v0.2.1; ChatGPT re-review, then Human approval before implementation
+**Status:** Review — Option A chosen by Human; round 1 addressed in v0.2.1, round 2's remaining finding addressed in v0.2.2; ChatGPT re-review, then Human approval before implementation
 **Role:** Planner
 **Changed:** this document only (`design/relational-memory-influence.md`, new)
 **ADR / save-format trigger:** None under the chosen Option A (B/C would have required an ADR step; not taken).
-**Exact Next Step:** ChatGPT (Reviewer) re-reviews this document v0.2.1 against round 1's three findings. On Approved plus Human approval, Claude as Implementer executes §8 on a branch; push/PR only on Human's ask.
+**Exact Next Step:** ChatGPT (Reviewer) re-reviews this document v0.2.2 against round 2's remaining finding. On Approved plus Human approval, Claude as Implementer executes §8 on a branch; push/PR only on Human's ask.
 
 ---
 
 ## Changelog
 
+- **0.2.2** — Closed ChatGPT design review round 2 (one remaining finding; round 1's three confirmed fixed): §7 F2 steps 2–4 now match #170's In Scope — atrophy-only evidence is partial, #170 stays open and #119 item 7 stays unticked unless the Human explicitly narrows #170 and splits the rest into its own card; no tuning in #170. §8 step 5 requires the acceptance memory to be formed inside `run()` by a real interaction (no direct `applyInteraction`/`considerRelationalFormation` calls or hand-authored entries); new §8 step 6 evidence gate. §10 adds the matching decision row.
 - **0.2.1** — Closed ChatGPT design review round 1 (Revisions Required; Option A kept): **P1-1** §7 F2 rewritten — #119 item 7 needs both interaction-formed memories and a later-decision effect; atrophy-only evidence reports partial and leaves the box unticked, with calibration split out; §1/§5 wording no longer claims #170 closes item 7 by itself. **P1-2** new §6.9 separates reading v8 saves (yes) from same-build replay (contract, holds) and cross-build replay (diverges by design; no guarantee exists in prototype scope); checked that no reader assumes non-negative `influence`; v9 version-only bump listed as a rejected alternative. **P2-3** §8 adds a counterfactual real-run test (same state, affinity, candidates, order and draw; only the matching memory removed; winner and logged id/sign checked) and save/load at a tick after formation and before the decision. §4 Option A rows and §10 updated to match.
 - **0.2.0** — Recorded the Human's choice of Option A (person-match) in Status, §5, §6, §10 and §11. No design content changed from 0.1.0.
 - **0.1.0** — First draft: three options with trade-offs, recommendation A.
