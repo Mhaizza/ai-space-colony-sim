@@ -16,8 +16,9 @@ import { beginExecution } from "./task/execution.js";
 import { taskDefinition } from "./task/tasks.js";
 import { createDefaultPolicy } from "./world/policy.js";
 import { createWorld } from "./world/world.js";
-import { CONFLICT_TUNING, TASK_TUNING } from "./config/tuning.js";
+import { CONFLICT_TUNING, MEMORY_TUNING, TASK_TUNING } from "./config/tuning.js";
 import { createFreshMemoryBaselines, tick, type ColonistRuntime, type SimulationState } from "./simulation/tick.js";
+import type { MemoryEntry } from "./colonist/memory.js";
 import { verifyReplay } from "./replay/replay.js";
 import { createDecisionLog, createEventLog } from "./records/logs.js";
 
@@ -590,5 +591,147 @@ describe("Stage 2 Slice 9 — multi-action fixed-seed replay integration (valida
 
     expect(events.some((e) => e.kind === "executionBegun" && e.taskId === "assist")).toBe(false);
     expect([...acceptedById.values()] as string[]).not.toContain("assist");
+  });
+});
+
+describe("#170 — an interaction-formed relational memory changes a later choice in a real run", () => {
+  // design/relational-memory-influence.md §7 F2 / §8 (counterfactual + save/load). Default
+  // three-colonist roster, seed 2, current tuning — nothing hand-authored and no tuning change.
+  // Found by searching ordinary default-roster runs (plan §8 step 5's documented fallback; an
+  // ordinary run is the strongest evidence #170 asks for). In this run c3 forms a negative
+  // relational memory about c1 at tick 2827 from repeated Confrontations. One tick before c3's
+  // free-time decision at 2844, removing exactly that one memory (nothing else) flips c3's choice
+  // from idle to comforting c1: the remembered aggressor is avoided (ADR-18 D9).
+  const roster = [
+    { id: "c2", name: "Zeke", skills: [] as string[], baseTraits: [] as const },
+    { id: "c3", name: "Ana", skills: [] as string[], baseTraits: [] as const },
+  ];
+  const PREVIOUS_FORMATION = 2825; // c3's earlier memory about c1 — the baseline the next one is measured from
+  const FORMED_AT = 2827;
+  const DECISION_TICK = 2844;
+  const initial = createInitialState(2, "c1", "Maya", [], [], roster);
+  const atFormation = run(initial, FORMED_AT).finalState;
+  const beforeDecision = run(atFormation, DECISION_TICK - 1 - FORMED_AT).finalState;
+
+  const isTarget = (m: MemoryEntry): boolean => m.type === "relational" && m.context.otherId === "c1" && m.formedAtTick === FORMED_AT;
+  const ownerPool = (state: SimulationState): readonly MemoryEntry[] =>
+    state.colonists.find((c) => c.colonist.identity.id === "c3")!.colonist.memory;
+  const target = ownerPool(beforeDecision).find(isTarget)!;
+  const withoutTarget: SimulationState = {
+    ...beforeDecision,
+    colonists: beforeDecision.colonists.map((c) =>
+      c.colonist.identity.id !== "c3" ? c : { ...c, colonist: { ...c.colonist, memory: c.colonist.memory.filter((m) => m.id !== target.id) } },
+    ),
+  };
+  const withMemory = run(beforeDecision, 1).finalState;
+  const withoutMemory = run(withoutTarget, 1).finalState;
+
+  it("the memory is relational, negative, about c1, and formed by Confrontations alone", () => {
+    expect(ownerPool(atFormation).filter(isTarget)).toHaveLength(1);
+    expect(target).toBeDefined();
+    if (target.type !== "relational") throw new Error("expected a relational memory");
+    expect(target.context.direction).toBe("negative");
+    // The baseline this memory is measured from was reset by c3's previous memory about c1.
+    expect(
+      ownerPool(atFormation).some((m) => m.type === "relational" && m.context.otherId === "c1" && m.formedAtTick === PREVIOUS_FORMATION),
+    ).toBe(true);
+    // Confrontations between c1 and c3 inside that window move affinity by at least the
+    // significance threshold on their own — the memory needs no atrophy to form.
+    const confrontations = atFormation.eventLog.filter(
+      (r) =>
+        r.tick > PREVIOUS_FORMATION &&
+        r.tick <= FORMED_AT &&
+        r.event.kind === "confrontationOccurred" &&
+        [r.event.colonistAId, r.event.colonistBId].sort().join() === "c1,c3",
+    );
+    expect(confrontations.length * Math.abs(CONFLICT_TUNING.directConflictAffinityDelta)).toBeGreaterThanOrEqual(
+      MEMORY_TUNING.relationshipChangeSignificance,
+    );
+    expect(confrontations.some((r) => r.tick === FORMED_AT)).toBe(true);
+  });
+
+  it("removing only that memory flips c3's later choice; everything else in the decision is identical", () => {
+    const start = beforeDecision.decisionLog.length;
+    const a = withMemory.decisionLog.slice(start);
+    const b = withoutMemory.decisionLog.slice(start);
+    expect(a.map((r) => r.tick)).toEqual(b.map((r) => r.tick));
+    const diverging = a.map((r, i) => [r, b[i]!] as const).filter(([ra, rb]) => JSON.stringify(ra) !== JSON.stringify(rb));
+    expect(diverging).toHaveLength(1); // only c3's decision differs
+    const [ra, rb] = diverging[0]!;
+    expect(ra.tick).toBe(DECISION_TICK);
+    if (ra.outcome.kind !== "commit" || rb.outcome.kind !== "commit") throw new Error("expected commits");
+    expect(ra.outcome.goal.key).toBe("voluntary:idle");
+    expect(rb.outcome.goal.key).toBe("voluntary:social:comfort:c1"); // the flip
+    // Same candidates in the same order, same draw.
+    expect(ra.outcome.composedWeights.map((w) => w.key)).toEqual(rb.outcome.composedWeights.map((w) => w.key));
+    expect(ra.outcome.draws.map((d) => d.value)).toEqual(rb.outcome.draws.map((d) => d.value));
+    // Only candidates naming c1 carry the removed memory, with a negative sign; every other
+    // candidate composes to exactly the same weight in both runs.
+    ra.outcome.composedWeights.forEach((wa, i) => {
+      const wb = rb.outcome.kind === "commit" ? rb.outcome.composedWeights[i]! : wa;
+      const hit = wa.memoryContributions.find((c) => c.memoryId === target.id);
+      expect(wb.memoryContributions.some((c) => c.memoryId === target.id)).toBe(false);
+      if (wa.key.endsWith(":c1")) {
+        expect(hit?.influence).toBeLessThan(0);
+        expect(wa.composed).toBeLessThan(wb.composed);
+      } else {
+        expect(hit).toBeUndefined();
+        expect(wa.composed).toBe(wb.composed);
+      }
+    });
+  });
+
+  it("a negative memory whose influence has faded to zero still replays from a save as a match (no −0 in the log)", () => {
+    // ChatGPT implementation review of PR #175, P1: −1 × 0 is −0 in JavaScript, which JSON
+    // writes as 0, and the replay comparator uses Object.is — so a faded negative memory would
+    // make a same-build replay from a save report a false divergence. Inject a negative memory
+    // about c1 aged past full fade (recency 0 after 1/recencyDecayPerTick ticks) into c3's pool,
+    // replacing one entry so the pool stays at capacity, then let c3's decision at 2844 run.
+    const fadeTicks = Math.ceil(1 / MEMORY_TUNING.recencyDecayPerTick);
+    expect(fadeTicks).toBeLessThanOrEqual(2000);
+    const pool = ownerPool(beforeDecision);
+    const nextId = pool.reduce((max, m) => Math.max(max, m.id), -1) + 1;
+    const faded: MemoryEntry = {
+      id: nextId,
+      type: "relational",
+      context: { otherId: "c1", direction: "negative" },
+      formedAtTick: DECISION_TICK - 2000,
+      impact: 0.2,
+    };
+    const injected: SimulationState = {
+      ...beforeDecision,
+      colonists: beforeDecision.colonists.map((c) =>
+        c.colonist.identity.id !== "c3" ? c : { ...c, colonist: { ...c.colonist, memory: [...c.colonist.memory.slice(1), faded] } },
+      ),
+    };
+    const final = run(injected, 1).finalState;
+    // Memory ids are per colonist, so pick the contributions by id, value and the c1-naming key
+    // together: only c3's faded memory contributes a zero-magnitude entry to a ":c1" candidate.
+    const fadedContributions = final.decisionLog
+      .slice(beforeDecision.decisionLog.length)
+      .flatMap((r) => (r.outcome.kind === "commit" ? r.outcome.composedWeights : []))
+      .filter((w) => w.key.endsWith(":c1"))
+      .flatMap((w) => w.memoryContributions)
+      .filter((c) => c.memoryId === faded.id && c.influence === 0); // === matches both +0 and −0
+    expect(fadedContributions.length).toBeGreaterThan(0); // the faded memory still person-matches at the decision
+    for (const c of fadedContributions) expect(Object.is(c.influence, 0)).toBe(true); // +0, never −0
+    expect(verifyReplay(injected, deserialize(serialize(final))).kind).toBe("match");
+  });
+
+  it("save/load after formation and before the decision keeps the memory and the choice byte-identical", () => {
+    const span = DECISION_TICK - FORMED_AT;
+    const uninterrupted = run(atFormation, span).finalState;
+    const continued = continueRun(serialize(atFormation), span);
+    expect(continued.save).toBe(serialize(uninterrupted));
+    expect(continued.replay.kind).toBe("match");
+    // The continued run ends in exactly the state the in-memory run reached, which holds c3's
+    // memory-tilted choice (idle) at the decision tick.
+    expect(continued.save).toBe(serialize(withMemory));
+    const reloaded = deserialize(continued.save);
+    const start = beforeDecision.decisionLog.length;
+    const flipped = withMemory.decisionLog.slice(start).find((r, i) => JSON.stringify(r) !== JSON.stringify(withoutMemory.decisionLog[start + i]))!;
+    const reloadedRecord = reloaded.decisionLog.find((r) => r.seq === flipped.seq)!;
+    expect(reloadedRecord).toEqual(flipped);
+    expect(reloadedRecord.outcome.kind === "commit" && reloadedRecord.outcome.goal.key).toBe("voluntary:idle");
   });
 });

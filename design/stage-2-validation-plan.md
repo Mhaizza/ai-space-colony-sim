@@ -182,6 +182,10 @@ git diff --check
 
 ---
 
+## Post-merge note — #170 (relational memory → decisions)
+
+The §3 step 4 / §10 relational-memory **gap pin** ("a relational memory formed via a real tick produces no candidate-selection change", PR #162/#168) was deliberately replaced by #170, which implements decision-loop §8 person-match (`design/relational-memory-influence.md`). The pin's describe block in `decision/decide.test.ts` now asserts the flip; `main.test.ts` adds an ordinary-run counterfactual in which an interaction-formed (repeated Confrontation) relational memory changes a later choice, with save/load continuation byte-identical. Finding 4 (whether Confrontation's provisional delta clears ADR-16 significance): one Confrontation does not, but repeated Confrontations between the same pair inside a short window do, through the cumulative per-partner baseline. Cross-build note: a save made before #170 that holds a relational memory replays differently on a post-#170 build (same-build replay is the contract; see that plan's §6.9).
+
 ## Changelog
 
 **v0.3.1 — revision 4, correcting an inverted consequence claim found during implementation (Issue #160 T4 / PR #162), plus three findings from Codex's review of this correction PR (#164):**
