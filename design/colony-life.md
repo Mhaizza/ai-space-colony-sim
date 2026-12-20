@@ -400,7 +400,7 @@ This document mentions colonist isolation as something a player might notice and
 ## Kanban Update
 
 **Card:** [Phase 1] Write design/colony-life.md
-**Status:** Complete — Human Review Required (Tier 3 document)
+**Status:** Complete — merged to `main` 2026-07-09 (`29f3f20`, direct commit, no PR). No separate Human review record found; later documents cite it as authority (`design/colonist-agent-model.md` v0.2.0, `design/needs-system.md` v0.2.0).
 
 **Completed:**
 - ✅ design/colony-life.md — written within approved scope boundary

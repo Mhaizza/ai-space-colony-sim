@@ -320,7 +320,7 @@ This document holds the numbers gate, but the composition structure exerts gravi
 ## 16. Kanban Update
 
 **Card:** [Phase 2] Design Decision Loop
-**Status:** Review — Human Approval Required (Tier 3 design document; capstone of the Phase 2 conceptual set)
+**Status:** Merged to `main` 2026-07-09 (`ed11938`, direct commit, no PR) and frozen with the Phase 2 set by `design/phase-2-architecture-freeze.md` v1.0.0. No separate Human approval record found; later approved documents treat it as approved (`design/ai-behavior-specification.md` v0.2.0, Approved 2026-07-10, counts it among "the six approved Phase 2 documents").
 
 **Completed:**
 - ✅ design/decision-loop.md — complete conceptual decision loop within the card scope (ai-studio/meetings/2026-07-09-decision-loop-scope.md); all three assigned ownerships delivered (task resolution §5, stress dynamics §7, weight composition §6); both gates (ADR-17 numeric, ADR-18 social) held throughout
