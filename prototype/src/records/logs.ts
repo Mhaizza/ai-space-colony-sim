@@ -91,6 +91,12 @@ export function appendDecisionsFromEvents(log: DecisionLog, tick: number, events
  * (e.g. a "bootstrap" event and a "decision" event/record both landing at seq 0 in their
  * respective logs) can tie on seq despite one having occurred strictly after the other within
  * the tick, and the tie-break (`kind`) does not know which log's seq 0 came first.
+ *
+ * Cost (#180): the tick's new records are collected first and each log is copied ONCE per
+ * call, not once per event — copying the whole log per event made a run O(events²) (8
+ * colonists × 7 days ≈ 283 s). Records, seq values and order are unchanged, so saves stay
+ * byte-identical. Still pure: both input logs are left untouched, and a log that gains nothing
+ * this tick is returned as the same reference (as before).
  */
 export function appendTickRecords(
   eventLog: EventLog,
@@ -98,16 +104,23 @@ export function appendTickRecords(
   tick: number,
   events: readonly TickEvent[],
 ): { readonly eventLog: EventLog; readonly decisionLog: DecisionLog } {
-  let nextEventLog = eventLog;
-  let nextDecisionLog = decisionLog;
-  for (const event of events) {
-    const seq = nextEventLog.length;
-    nextEventLog = [...nextEventLog, { seq, tick, event }];
-    if (event.kind === "decision") {
-      nextDecisionLog = [...nextDecisionLog, { seq, tick, outcome: event.outcome }];
-    }
+  if (events.length === 0) {
+    return { eventLog, decisionLog };
   }
-  return { eventLog: nextEventLog, decisionLog: nextDecisionLog };
+  const newEventRecords: EventRecord[] = [];
+  const newDecisionRecords: DecisionRecord[] = [];
+  let seq = eventLog.length;
+  for (const event of events) {
+    newEventRecords.push({ seq, tick, event });
+    if (event.kind === "decision") {
+      newDecisionRecords.push({ seq, tick, outcome: event.outcome });
+    }
+    seq += 1;
+  }
+  return {
+    eventLog: eventLog.concat(newEventRecords),
+    decisionLog: newDecisionRecords.length === 0 ? decisionLog : decisionLog.concat(newDecisionRecords),
+  };
 }
 
 /** One entry in a reconstructed trace — an event or a decision, tagged so callers can discriminate. */
