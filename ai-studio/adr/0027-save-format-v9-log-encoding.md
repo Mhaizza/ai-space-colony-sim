@@ -1,0 +1,163 @@
+# ADR-27 - Save Format v9: Log Encoding (decisions stored once, compact stress contributions)
+
+**Status:** Proposed
+**Date:** 2026-12-20
+**Phase:** Phase 3 - Stage 3 save-size gate
+**Deciders:** Project owner, Technical Architect
+**Tracks:** GitHub issue #186 (measured during #180 / PR #185)
+**Amends:** **ADR-25 (Accepted) - D3 and D4 only**, for the persisted form of `stressEvaluated` contributions and the version number. ADR-25 D1, D2, D2a, D5 and its Required Invariants 15, 18, 19 continue to govern unchanged; Invariant 16 continues to govern in memory and is re-expressed for the persisted form by D2 below.
+**Governed by:** ADR-20 D8 (reject-only loading, no migration framework), ADR-22 (Accepted - save/load round-trips bit-identically, load repairs nothing, replay compares generically), ADR-24 D3/D4 (precedent: one ADR enumerates every persisted site a version bump changes), ADR-25 (Accepted - the seven-member `StressChannelId` and the v8 sites this ADR re-encodes), `design/engineering-specification.md` v0.4.0 §7 / EQ-6, `ai-studio/workflows/kanban-update-protocol.md` (Save format and Serialization triggers)
+
+**This ADR does not contain:** any change to `SimulationState`, `ColonistRuntime`, `records/logs.ts`, `TickEvent`, `DecisionOutcome`, `StressChannelId`, the tick phases, the PRNG, replay or the inspector. It decides only how two already-accepted in-memory surfaces are written to and read from the save document. Every in-memory value after a load is identical to the value before the save.
+
+**Numbering:** 0026 is left for the cool-off ADR that `design/confrontation-runaway-fix.md` (#176, PR #178) already names "ADR-26" in several places. If that design drops the cool-off before this ADR is accepted, this ADR takes 0026 instead and the references here are renumbered.
+
+## Context
+
+Measured on `main` 917b0e0 (#186; scripts in the project files `save-size/spike/`), 7 in-game days:
+
+| | 3 colonists | 8 colonists |
+|---|---|---|
+| Save (v8) | 16.2-16.3 MB | 101.7-103.7 MB |
+| `stressEvaluated` events | 11.2 MB | 33.8-33.9 MB, of which 19.3 MB are zero-delta channel entries |
+| `decision` events in `eventLog` | 0.9-1.0 MB | 24.5-25.5 MB |
+| `decisionLog` | 0.9-1.0 MB | 24.2-25.2 MB |
+
+Two facts drive this ADR:
+
+1. **Every decision is persisted twice.** `appendTickRecords` (`records/logs.ts`) writes each `decision` TickEvent to `eventLog` and a `DecisionRecord` with the same `seq`, `tick` and the same `outcome` object to `decisionLog`. In memory that costs nothing (one object, two references); in the save it is written twice. Checked: 11,318/11,318 and 11,416/11,416 records byte-identical.
+2. **`stressEvaluated` always carries all seven channels in the fixed `StressChannelId` order**, as `{"id": …, "rawDelta": …}` objects (checked: 0 of 97,516 events differ). Most of the bytes are channel names and zeros.
+
+At 8 colonists the save grows ~25 MB per day after day 4, and `serialize()` throws `RangeError: Invalid string length` from day ~24 (V8's string limit is 536,870,888 characters). A smaller encoding moves that ceiling (estimated day ~40); it does not remove it.
+
+## Decision
+
+### D1 - `decisionLog` is not persisted; load rebuilds it from `eventLog`
+
+- `serialize()` writes no `decisionLog` key.
+- `deserialize()` builds `decisionLog` as one `{ seq, tick, outcome }` per `eventLog` record whose `event.kind === "decision"`, in `eventLog` order, using that record's own `seq`, `tick` and `event.outcome`. This is exactly what `appendTickRecords` produces at run time, so the rebuilt log equals the live one.
+- The rebuilt log then passes the existing `decisionLog` validation (strictly increasing `seq`, non-decreasing `tick`, full `DecisionOutcome` validation) before `validateSimulationState`.
+- `SimulationState.decisionLog`, `reconstructTrace`, `compareTraces`, `verifyReplay` and the inspector's recent-decisions view are unchanged.
+
+Every persisted site ADR-24 D3 listed under `decisionLog[].outcome` (for example `Goal.relatedSocialTaskId`) is from v9 persisted, and validated, only through `eventLog[].event.outcome` of `decision` events. The rules themselves do not change.
+
+### D2 - `stressEvaluated` contributions are persisted as seven numbers
+
+- Persisted form: `{ "kind": "stressEvaluated", "d": [n0, …, n6] }`, where `d[i]` is the `rawDelta` of the channel at position `i` of the closed `StressChannelId` order fixed by ADR-25 D2 (`psychNeedDeprivation`, `biologicalStrain`, `overwork`, `restAdequacy`, `needsSatisfied`, `positiveSocialProximity`, `hostileProximityConflict`).
+- Load expands `d` back to seven `{ id, rawDelta }` contributions in that order.
+- **Serialize precondition:** an in-memory `stressEvaluated` event whose contributions are not exactly those seven ids in that order is a programming error; `serialize()` throws and writes nothing. It never reorders, drops or fills in.
+- Any future change to `StressChannelId` changes the meaning of `d` and therefore requires a save version bump (it already would under ADR-24 D3 / ADR-25 D3).
+- `-0` is unaffected: JSON already writes it as `0` in v8.
+
+### D3 - Save format v9
+
+`SAVE_FORMAT_VERSION` increments from 8 to 9. No migration framework (ADR-20 D8, ADR-22, ADR-24 D3, ADR-25 D3, unchanged).
+
+| # | Site | v8 | v9 |
+|---|---|---|---|
+| 1 | Top-level `decisionLog` | persisted array | absent (rebuilt, D1) |
+| 2 | `eventLog[].event` for `stressEvaluated` | `contributions: {id, rawDelta}[7]` | `d: number[7]` (D2) |
+
+Compatibility:
+
+1. **v9 build loading a v8 save: rejected** at the version gate, before any field is read, even though a v8 document could be converted losslessly. Accepting it would be the first exception to reject-only loading; this ADR does not make it. No v8 saves are committed to the repository.
+2. **v8 build loading a v9 save: rejected** symmetrically.
+3. Within v9: validate, never repair (D4).
+
+### D4 - Load rejects, never repairs: added rules
+
+ADR-22, ADR-24 and ADR-25 rules continue to apply. Added:
+
+- a v9 document that contains a `decisionLog` key - rejected (the log is never read from the document, so a present one could only disagree silently);
+- a `stressEvaluated` event that has a `contributions` key, has no `d`, or whose `d` is not an array of exactly seven finite numbers - rejected;
+- ADR-25 D4's rule "a contribution whose channel id is outside the closed seven-member list - rejected" has no persisted id to check in v9; the length-seven rule above replaces it for the persisted form.
+
+### D5 - What this ADR does not change
+
+- In-memory shapes and every module listed above.
+- Byte-stable round trip (#163 / PR #169): `serialize(deserialize(s)) === s` for every v9 save.
+- Same-build replay (engineering-specification §7): unchanged, because the loaded state is identical.
+- The append-only log contract and `seq` contiguity in `records/logs.ts`.
+
+## Required Invariants
+
+Additional to ADR-22's (as amended by ADR-24 and ADR-25), which all continue to hold.
+
+20. A v9 save holds each decision outcome exactly once, inside its `eventLog` `decision` record; the loaded `decisionLog` is derived, never read.
+21. For every loaded state, `decisionLog` equals the list of `{ seq, tick, outcome }` taken from `eventLog`'s `decision` records in order.
+22. A persisted `stressEvaluated` event carries exactly seven finite numbers, positionally bound to ADR-25 D2's `StressChannelId` order; in memory it carries seven `{ id, rawDelta }` contributions in that order.
+23. The v9 encoding is lossless: decoding a v9 save yields the same in-memory state as the v8 encoding of the same state would.
+
+## Options Considered
+
+### Option A - Compress the save (gzip) at the file boundary instead
+
+40x smaller on disk (101.7 → 2.6 MB), no version bump. **Rejected for now:** the repository has no file writer (`serialize()` returns a string, `main.ts` writes nothing), and `serialize()` still builds the full string first, so it does not move the string-length ceiling. Can be added on top of v9 when the game writes save files.
+
+### Option B - Keep `decisionLog` and drop the `decision` events from `eventLog` instead
+
+Same saving. **Rejected:** `eventLog` `seq` must stay contiguous from 0 (load rule), so `decision` records would leave holes that need a second rebuild rule; `decisionLog` is the derived view, so it is the one to drop.
+
+### Option C - Drop only zero-delta stress entries, keep `{ id, rawDelta }`
+
+Saves 19 MB instead of ~26 MB. **Rejected:** variable-length entries need a "missing means zero" rule, which is a fill-in on load; a fixed seven-number array has no missing values.
+
+### Option D - Also compact `composedWeights` (empty contribution arrays, ×1 multipliers) and drop `goal.motivation`
+
+Perhaps ~10 MB more (estimate, not measured). **Deferred:** more codec surface for less gain, and `motivation` would need recomputing on load. Revisit if v9 is not enough.
+
+### Option E - Cap or roll the event log
+
+Unbounded saving. **Rejected here:** breaks the append-only contract and `seq` contiguity; a design change, not an encoding change.
+
+### Option F - Accept v8 saves through a one-off converter
+
+Lossless and cheap to write. **Rejected:** first exception to reject-only loading (same reasoning as ADR-24 D3 / ADR-25 D3), and no v8 saves need to survive (format permanence is out of prototype scope, engineering-specification §10).
+
+## Consequences
+
+### Positive
+
+- Saves about half the size: 8 colonists × 7 days 101.7 → 51.9 MB (seed 1), 103.7 → 52.9 MB (seed 2); 3 colonists 16.2 → 6.8 MB.
+- A save can no longer hold a `decisionLog` that disagrees with `eventLog`.
+- No behavior, replay or inspector change; the spike showed v9 → v8 decoding is byte-identical on all checked saves.
+
+### Negative
+
+- v8 saves no longer load.
+- `serialize()` gains a precondition (D2) that throws on a non-canonical `stressEvaluated` event.
+- The string-length ceiling is moved, not removed (8 colonists: day ~24 → day ~40, estimate).
+
+### Neutral / Deferred
+
+- Compression (Option A), `composedWeights` compaction (Option D), streamed serialization.
+- The day-5 food-stock exhaustion at 8 colonists that produces ~75% of the growth is a calibration question for its own issue.
+
+## Validation Required Before Implementation
+
+- Round trip: `serialize(deserialize(save)) === save` for v9 saves at 3 and 8 colonists, and for a save taken mid-run and continued (existing parity tests).
+- `deserialize(save).decisionLog` deep-equals the live run's `decisionLog`.
+- Load rejections, one test each: a v9 document with a `decisionLog` key; a `stressEvaluated` event with `contributions`; with `d` missing; with `d` of length 6 and 8; with a non-number or non-finite entry in `d`. Each throws and constructs no state.
+- `serialize()` throws on an in-memory `stressEvaluated` event with contributions out of order or missing a channel.
+- Version gate: a v8 save is rejected with the version-mismatch message before any field error.
+- Existing replay, inspector and serialization tests pass with no change to their expectations other than the version number.
+- Size check recorded in the implementation PR: 8 colonists × 7 days, seeds 1-2, ≤ 55 MB.
+
+## Decision Log
+
+| Decision | Rationale | Alternatives rejected |
+|---|---|---|
+| Drop `decisionLog` from the save, rebuild on load | It is a byte-identical copy of data `eventLog` already holds; rebuilding matches `appendTickRecords` exactly | Dropping the `decision` events instead (Option B) |
+| Stress contributions as a fixed seven-number array | `StressChannelId` is closed and always fully emitted in order; no missing values, no fill-in on load | Dropping zero entries (Option C) |
+| One ADR for both sites and the bump | ADR-24/25 precedent: one reviewable justification per version bump | Two bumps |
+| Reject v8 | Keeps reject-only loading unbroken | A converter (Option F) |
+| Amends ADR-25 D3/D4 only | Those are the decisions that define the persisted `stressEvaluated` form and the current version; everything else is untouched | Superseding ADR-25 (retires decisions that still govern) |
+| Numbered 0027 | 0026 is already named by the #176 design for its cool-off ADR | Taking 0026 and renaming references in PR #178 |
+
+---
+
+## Kanban Update
+
+**Card:** [Phase 3] ADR-27 - Save Format v9: Log Encoding
+**Status:** Proposed - drafted 2026-12-20 for #186; awaiting review and Human acceptance. No `prototype/src` change is made by this document.
+**Follow-up Tasks:** On acceptance, implement #186 against this ADR; update `design/engineering-specification.md` §7 "Versions to date" with v9; add "Amended by ADR-27 (D3, D4)" to ADR-25's header.
