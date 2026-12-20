@@ -690,6 +690,58 @@ describe("social offer/response protocol (Stage 2 Slice 5 — design D1–D9, AD
     expect(c1.suspendedExecution?.status).toBe("interrupted");
   });
 
+  /**
+   * c1 holds a NEW pending offer for conversation:zeke in its current slot while the same key is
+   * suspended with a parked conversation execution (its earlier offer was accepted). Nothing
+   * outranks the suspended goal, so this tick's Phase 4/5 resume it: the parked execution moves
+   * back into the current slot under the same key the new offer derives.
+   */
+  function resumedConversationWithNewOffer(offerOverrides: Partial<SocialOffer>): SimulationState {
+    const base = pendingOfferState(7, offerOverrides);
+    const c1 = base.colonists[0]!;
+    const goal = c1.colonist.currentGoal!;
+    const parked = interruptExecution(beginExecution(taskDefinition("conversation"), goal, freeStart - 5));
+    return withRuntime(base, {
+      colonist: withSuspendedGoal(c1.colonist, suspendGoal(goal)),
+      suspendedExecution: parked,
+    });
+  }
+
+  function expectResumedConversationRunning(result: ReturnType<typeof tick>): void {
+    expect(result.events).toContainEqual({ kind: "suspensionResolved", goalKey: "voluntary:social:conversation:zeke" });
+    const c1 = result.state.colonists[0]!;
+    expect(c1.colonist.currentGoal?.key).toBe("voluntary:social:conversation:zeke");
+    expect(c1.colonist.currentGoal?.status).toBe("active");
+    expect(c1.execution?.taskId).toBe("conversation");
+    expect(c1.execution?.status).toBe("inProgress");
+    expect(c1.colonist.suspendedGoal).toBeNull();
+    expect(c1.suspendedExecution).toBeNull();
+  }
+
+  it("F1 guard: a new offer expiring the tick its key's parked execution resumes leaves the resumed execution running", () => {
+    const state = resumedConversationWithNewOffer({ expiresAtTick: freeStart + 1 });
+    expect(() => validateSimulationState(state)).not.toThrow();
+
+    const result = tick(state, 1);
+
+    const offer = result.state.socialOffers.offers[0]!;
+    expect(offer.status).toBe("expired");
+    expect(offer.reason).toBe("timeout");
+    expectResumedConversationRunning(result);
+  });
+
+  it("F1 guard: a new offer double-booked the tick its key's parked execution resumes leaves the resumed execution running", () => {
+    const state = withEarlierOfferToZeke(resumedConversationWithNewOffer({ id: 1 }));
+    expect(() => validateSimulationState(state)).not.toThrow();
+
+    const result = tick(state, 1);
+
+    const offer = result.state.socialOffers.offers.find((o) => o.initiatorId === "c1")!;
+    expect(offer.status).toBe("cancelled");
+    expect(offer.reason).toBe("responderUnavailable");
+    expectResumedConversationRunning(result);
+  });
+
   it("identical seed and state reproduce the same offer-response sequence (Issue #120 determinism criterion)", () => {
     const a = run(pendingOfferState(7), 30).finalState;
     const b = run(pendingOfferState(7), 30).finalState;

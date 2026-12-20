@@ -995,15 +995,18 @@ export function tick(state: SimulationState, deltaTicks: number): TickResult {
       events.push({ kind: "socialOfferResolved", offerId: offer.id, status, reason });
     };
     // Abandons the offer's goal in EVERY slot it backs, not just the first match (Issue #176
-    // finding F1): when Phase 5 suspends an interrupted offer-backed goal and the same tick's
-    // decision re-commits the identical intent (reusing this still-pending offer), the initiator
-    // holds the key in both slots. Clearing only the current copy would strand the suspended one
-    // with no pending offer — the one-sided suspension validateSimulationState rejects.
-    // A suspended goal WITH a parked execution is not backed by this offer: its own offer was
-    // accepted earlier and its execution began, so it stays suspended and may resume later.
-    // Clearing it would strand that execution — the mirror-image one-sided pair.
+    // finding F1, #183): when Phase 5 suspends an interrupted offer-backed goal and the same
+    // tick's decision re-commits the identical intent (reusing this still-pending offer), the
+    // initiator holds the key in both slots. Clearing only the current copy would strand the
+    // suspended one with no pending offer — the one-sided suspension validateSimulationState
+    // rejects.
+    // A goal WITH an execution (running in the current slot, or parked in the suspended slot) is
+    // not backed by this offer: an offer-backed goal begins executing only on acceptance, so that
+    // goal's own offer was accepted earlier — e.g. a parked execution Phase 5 resumed this very
+    // tick under the same key this newer offer derives. It stays where it is; clearing it would
+    // strand its execution (the mirror-image one-sided pair).
     const abandonInitiatorGoal = (): void => {
-      if (colonist.currentGoal?.key === goalKey) {
+      if (colonist.currentGoal?.key === goalKey && execution === null) {
         abandonGoal(colonist.currentGoal); // legality check — active/blocked → abandoned
         colonist = withCurrentGoal(colonist, null);
       }
