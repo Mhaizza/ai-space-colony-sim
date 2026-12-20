@@ -228,4 +228,42 @@ describe("appendTickRecords — shared seq space (Copilot-confirmed cross-log or
     expect(eventLog).toEqual([]);
     expect(decisionLog).toEqual([]);
   });
+  it("is pure on non-empty input logs too (#180)", () => {
+    const first = appendTickRecords(createEventLog(), createDecisionLog(), 0, [bootstrapEvent, decisionEvent]);
+    const eventSnapshot = [...first.eventLog];
+    const decisionSnapshot = [...first.decisionLog];
+    const second = appendTickRecords(first.eventLog, first.decisionLog, 1, [decisionEvent, bootstrapEvent]);
+    expect(first.eventLog).toEqual(eventSnapshot);
+    expect(first.decisionLog).toEqual(decisionSnapshot);
+    expect(second.eventLog).not.toBe(first.eventLog);
+    expect(second.decisionLog).not.toBe(first.decisionLog);
+  });
+
+  it("produces exactly the records of appending one event at a time with a shared seq (#180)", () => {
+    // Reference: the pre-#180 per-event shape, rebuilt from appendEvent plus the shared seq.
+    const priorEvents = appendEvents(createEventLog(), 0, [bootstrapEvent, decisionEvent]);
+    const priorDecisions = appendTickRecords(createEventLog(), createDecisionLog(), 0, [bootstrapEvent, decisionEvent]).decisionLog;
+    const tickEvents: TickEvent[] = [decisionEvent, bootstrapEvent, decisionEvent];
+    let expectedEvents = priorEvents;
+    let expectedDecisions = priorDecisions;
+    for (const event of tickEvents) {
+      const seq = expectedEvents.length;
+      expectedEvents = appendEvent(expectedEvents, 5, event);
+      if (event.kind === "decision") expectedDecisions = [...expectedDecisions, { seq, tick: 5, outcome: event.outcome }];
+    }
+    const actual = appendTickRecords(priorEvents, priorDecisions, 5, tickEvents);
+    expect(actual.eventLog).toEqual(expectedEvents);
+    expect(actual.decisionLog).toEqual(expectedDecisions);
+    expect(actual.decisionLog.map((r) => r.seq)).toEqual([1, 2, 4]);
+  });
+
+  it("returns the same references for a log that gains nothing this tick (#180)", () => {
+    const seeded = appendTickRecords(createEventLog(), createDecisionLog(), 0, [bootstrapEvent, decisionEvent]);
+    const empty = appendTickRecords(seeded.eventLog, seeded.decisionLog, 1, []);
+    expect(empty.eventLog).toBe(seeded.eventLog);
+    expect(empty.decisionLog).toBe(seeded.decisionLog);
+    const noDecision = appendTickRecords(seeded.eventLog, seeded.decisionLog, 2, [bootstrapEvent]);
+    expect(noDecision.decisionLog).toBe(seeded.decisionLog);
+    expect(noDecision.eventLog).toHaveLength(3);
+  });
 });
