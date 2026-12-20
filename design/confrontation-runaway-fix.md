@@ -1,8 +1,8 @@
 # Design — Confrontation Runaway Fix (#176)
 
-**Version:** 0.2.3 (closes ChatGPT design review round 3 — P1 ×1, P2 ×1; see Changelog)
+**Version:** 0.2.4 (post-merge correction to §6.6 from the Codex review on PR #178; see Changelog)
 **Phase:** Phase 3 — Stage 3 prerequisite (blocks #177's multi-day measurements)
-**Status:** Option C chosen by Human (2026-12-19, #176 thread), to ship as C1 then C2. ChatGPT design review round 1 (PR #178 at `a1136be`) returned Revisions Required (P1 ×2, P2 ×1; Option C kept); v0.2.1 addressed them. Round 2 (at `afa1ef7`) closed those and found one new P1 (refractory and cool-off counted from different ticks); v0.2.2 addressed it. Round 3 (at `64cc672`) closed that in §6.3 and found a stale §9 instruction (P1) and an under-specified test (f) / M4b (P2); v0.2.3 addresses them. Awaiting ChatGPT re-review, then Human approval of the design. C1 implementation (§9) starts only after both and after finding F1 is fixed; C2 also waits for ADR-26 Accepted. No `prototype/src` change is made by this document.
+**Status:** Option C chosen by Human (2026-12-19, #176 thread), to ship as C1 then C2. ChatGPT design review round 1 (PR #178 at `a1136be`) returned Revisions Required (P1 ×2, P2 ×1; Option C kept); v0.2.1 addressed them. Round 2 (at `afa1ef7`) closed those and found one new P1 (refractory and cool-off counted from different ticks); v0.2.2 addressed it. Round 3 (at `64cc672`) closed that in §6.3 and found a stale §9 instruction (P1) and an under-specified test (f) / M4b (P2); v0.2.3 addressed them. Human merged v0.2.3 as PR #178 (`6e22143`, 2026-12-20). v0.2.4 corrects one §6.6 claim flagged by Codex on that PR. C1 implementation (§9) starts only after both and after finding F1 is fixed; C2 also waits for ADR-26 Accepted. No `prototype/src` change is made by this document.
 **Author:** Claude (Planner)
 **Tracks:** GitHub issue #176 (found by the Stage 3 spike; #177 waits on it)
 **Authority (treated as authoritative):** ADR-18 D3/D4/D6/D8 and its Revisit Trigger (`ai-studio/adr/0018-social-action-space.md`, Accepted); ADR-20 D4/D7 (`ai-studio/adr/0020-relationship-record-storage.md`, Accepted); ADR-25 (`ai-studio/adr/0025-conflict-runtime-state-and-save-format-v8.md`, Accepted); `design/confrontation-conflict-protocol.md` v0.2.0 D1–D10 (Human-approved); `design/engineering-specification.md` v0.4.0 §10 ("conflict as punctuation" is a binding calibration target); `design/relational-memory-influence.md` v0.2.2 (person-match, #170)
@@ -220,7 +220,7 @@ Provisional starting values (calibration, not architecture): G = 1 day (1,440 ti
 
 These need new fixtures that start past the grace window G; they are mechanism tests, not #170's acceptance evidence.
 
-**#170's acceptance evidence (review P1-2):** `main.test.ts` "#170 — an interaction-formed relational memory changes a later choice in a real run" (default roster, seed 2) relies on c3 forming a negative memory about c1 at tick 2,827 from Confrontations at 2,825 and 2,827 — the same pair twice within 2 ticks. C1's refractory window forbids that, and with W in place one Confrontation (|−12|) is below `relationshipChangeSignificance` (15), so **no Confrontation-only memory can form under C1 with current tuning**. The test cannot be re-pinned by moving ticks; it needs a replacement scenario.
+**#170's acceptance evidence (review P1-2):** `main.test.ts` "#170 — an interaction-formed relational memory changes a later choice in a real run" (default roster, seed 2) relies on c3 forming a negative memory about c1 at tick 2,827 from Confrontations at 2,825 and 2,827 — the same pair twice within 2 ticks. C1's refractory window forbids that, and one Confrontation alone (|−12|) is below `relationshipChangeSignificance` (15), so the test cannot be re-pinned by moving ticks; it needs a replacement scenario. **A Confrontation-only memory is still possible under C1** (corrected in v0.2.4; v0.2.3 wrongly said it was not): the per-partner baseline in `simulation/tick.ts`'s relational-formation phase resets only when a memory forms and does not expire when W ends, and atrophy does not move a direction already below the −40 floor. So two Confrontations on the same pair at least W apart add up to −24 from the same baseline and cross 15. Under C2 the cool-off between them shifts the baseline instead of counting (§6.3), so the interaction deltas still add up the same way.
 
 Requirements for the replacement (the same bar #170 was closed on, `design/relational-memory-influence.md` §7 F2 / §8):
 1. The memory forms inside `run()` from a real interaction: the formation tick carries an interaction on that pair, and the interaction deltas inside the formation window reach the significance threshold on their own (no atrophy or cool-off share).
@@ -230,10 +230,10 @@ Requirements for the replacement (the same bar #170 was closed on, `design/relat
 
 Search order, done inside C1 before it can merge:
 - (a) A **positive** interaction-formed memory (Conversation / Shared Downtime / Comfort / Shared Meal) that flips a later choice toward the remembered colonist ("the remembered supporter is sought", ADR-18 D9). Feasibility seen in the spike (`spike/memsearch.ts`, C1 toggles, default roster, seeds 1–8, 5 days): seed 3 forms a positive relational memory c1→c2 at tick 2,128; the flip is not yet checked.
-- (b) A **negative** memory where Confrontation plus declines inside the window reach 15.
+- (b) A **negative** Confrontation-formed memory, including the cumulative route: two or more Confrontations on the same pair, at least W apart, from the same baseline (−24 ≥ 15), optionally with declines in the same window. This is the closest match to the current #170 test ("formed by Confrontations alone"), and needs runs long enough for a second Confrontation after W (the first ones appear around day 5–6, so at least 10 days).
 - (c) If seeds 1–50 give neither: stop and bring it to the Human (options: raise `directConflictAffinityDelta` to ≥ 15, which is calibration; or re-scope). C1 does not merge with #170's evidence weakened or hand-authored.
 
-The same spike shows the only negative relational memories under C1 are atrophy-formed (pairs exactly 751 ticks apart), which #170 already ruled partial evidence — so (a) is the expected route.
+Search (a) and (b) together and take the first scenario that meets all four requirements. The 5-day spike only saw atrophy-formed negative memories (pairs exactly 751 ticks apart, which #170 already ruled partial evidence), but 5 days is too short for a second Confrontation after W = 3 days, so it says nothing about route (b).
 
 **Other tests to check, expected unaffected:** `main.test.ts` "one continuous fixed-seed run exercises … Confrontation" starts from a hand-authored Hostile pair with no Confrontation history, so its first Confrontation is still allowed; it stays in the C1 test run as a regression check.
 
@@ -320,6 +320,8 @@ git diff --check
 **Exact Next Step:** ChatGPT (Reviewer) re-reviews this document v0.2.3. Push/PR/issue changes only on the Human's ask.
 
 ## Changelog
+
+**v0.2.4** — post-merge correction (Codex review comment on PR #178, P2, at `64cc672`): §6.6 no longer claims a Confrontation-only memory is impossible under C1. The relational baseline persists across W and atrophy stops at −40, so two spaced Confrontations (−24) can form one; this cumulative route is added to the replacement search as (b). No change to rules, values, gates or the C1 → C2 order.
 
 **v0.2.3** — closes ChatGPT design review round 3 (PR #178 at `64cc672`, Revisions Required, P1 ×1, P2 ×1):
 - P1 (§9 stale): the C2 bullet now uses `coolOffAnchor(pair)` as §6.3 defines it, lists tests (a)–(g) and the relational baseline-shift requirement.
