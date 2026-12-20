@@ -1,7 +1,7 @@
 # ADR-27 - Save Format v9: Log Encoding (decisions stored once, compact stress contributions)
 
 **Status:** Proposed
-**Date:** 2026-12-20
+**Date:** 2026-12-20 (revision 2: ChatGPT review round 1 on PR #190 at `5084721`, Revisions Required - P1 ×2, P2 ×1; see Revision History)
 **Phase:** Phase 3 - Stage 3 save-size gate
 **Deciders:** Project owner, Technical Architect
 **Tracks:** GitHub issue #186 (measured during #180 / PR #185)
@@ -35,6 +35,7 @@ At 8 colonists the save grows ~25 MB per day after day 4, and `serialize()` thro
 ### D1 - `decisionLog` is not persisted; load rebuilds it from `eventLog`
 
 - `serialize()` writes no `decisionLog` key.
+- **Serialize precondition (consistency):** before it returns anything, `serialize()` checks that `state.decisionLog` is exactly the list D1 would rebuild: the same number of records as `eventLog` has `decision` events, and for each position `i`, the same `seq`, the same `tick`, and an `outcome` that is the same object or equal to it as a JSON value. Any difference (a record missing or extra on either side, a changed `seq` or `tick`, a changed outcome) is a programming error: `serialize()` throws and returns no string. It never picks one log over the other. `appendTickRecords` always produces consistent logs, but `serialize()` accepts any `SimulationState`, so this is checked, not assumed.
 - `deserialize()` builds `decisionLog` as one `{ seq, tick, outcome }` per `eventLog` record whose `event.kind === "decision"`, in `eventLog` order, using that record's own `seq`, `tick` and `event.outcome`. This is exactly what `appendTickRecords` produces at run time, so the rebuilt log equals the live one.
 - The rebuilt log then passes the existing `decisionLog` validation (strictly increasing `seq`, non-decreasing `tick`, full `DecisionOutcome` validation) before `validateSimulationState`.
 - `SimulationState.decisionLog`, `reconstructTrace`, `compareTraces`, `verifyReplay` and the inspector's recent-decisions view are unchanged.
@@ -45,7 +46,8 @@ Every persisted site ADR-24 D3 listed under `decisionLog[].outcome` (for example
 
 - Persisted form: `{ "kind": "stressEvaluated", "d": [n0, …, n6] }`, where `d[i]` is the `rawDelta` of the channel at position `i` of the closed `StressChannelId` order fixed by ADR-25 D2 (`psychNeedDeprivation`, `biologicalStrain`, `overwork`, `restAdequacy`, `needsSatisfied`, `positiveSocialProximity`, `hostileProximityConflict`).
 - Load expands `d` back to seven `{ id, rawDelta }` contributions in that order.
-- **Serialize precondition:** an in-memory `stressEvaluated` event whose contributions are not exactly those seven ids in that order is a programming error; `serialize()` throws and writes nothing. It never reorders, drops or fills in.
+- **Serialize precondition (shape and values):** an in-memory `stressEvaluated` event whose contributions are not exactly those seven ids in that order, or any of whose `rawDelta` values is not a finite number (`NaN`, `Infinity`, `-Infinity`, or a non-number), is a programming error; `serialize()` throws and returns no string. Without the value check, JSON would write `NaN`/`Infinity` as `null` and the v9 loader would reject the file `serialize()` had just produced. It never reorders, drops, fills in or rounds.
+- All serialize preconditions (D1 and D2) are checked before the string is returned; a failing `serialize()` has no partial output.
 - Any future change to `StressChannelId` changes the meaning of `d` and therefore requires a save version bump (it already would under ADR-24 D3 / ADR-25 D3).
 - `-0` is unaffected: JSON already writes it as `0` in v8.
 
@@ -79,13 +81,17 @@ ADR-22, ADR-24 and ADR-25 rules continue to apply. Added:
 - Same-build replay (engineering-specification §7): unchanged, because the loaded state is identical.
 - The append-only log contract and `seq` contiguity in `records/logs.ts`.
 
+### D6 - Handoff when v9 ships
+
+The PR that implements v9 tells the user, in its description and in the #186 closeout, that v8 saves stop loading: back up any v8 saves that matter, and keep a v8 build (the last commit before v9) to open them.
+
 ## Required Invariants
 
 Additional to ADR-22's (as amended by ADR-24 and ADR-25), which all continue to hold.
 
-20. A v9 save holds each decision outcome exactly once, inside its `eventLog` `decision` record; the loaded `decisionLog` is derived, never read.
+20. A v9 save holds each decision outcome exactly once, inside its `eventLog` `decision` record; the loaded `decisionLog` is derived, never read. `serialize()` refuses a state whose `decisionLog` is not exactly that derivation, so a save can never silently drop one log's version of history.
 21. For every loaded state, `decisionLog` equals the list of `{ seq, tick, outcome }` taken from `eventLog`'s `decision` records in order.
-22. A persisted `stressEvaluated` event carries exactly seven finite numbers, positionally bound to ADR-25 D2's `StressChannelId` order; in memory it carries seven `{ id, rawDelta }` contributions in that order.
+22. A persisted `stressEvaluated` event carries exactly seven finite numbers, positionally bound to ADR-25 D2's `StressChannelId` order; in memory it carries seven `{ id, rawDelta }` contributions in that order. `serialize()` refuses any state that would break this, so every string it returns is a document its own loader accepts.
 23. The v9 encoding is lossless: decoding a v9 save yields the same in-memory state as the v8 encoding of the same state would.
 
 ## Options Considered
@@ -125,7 +131,8 @@ Lossless and cheap to write. **Rejected:** first exception to reject-only loadin
 ### Negative
 
 - v8 saves no longer load.
-- `serialize()` gains a precondition (D2) that throws on a non-canonical `stressEvaluated` event.
+- `serialize()` gains preconditions (D1, D2) that throw on inconsistent logs or a non-canonical / non-finite `stressEvaluated` event, and does one extra pass over the logs to check them (cheap when outcomes are the same object, as `appendTickRecords` makes them).
+- v8 saves that matter must be backed up and opened with a v8 build (D6).
 - The string-length ceiling is moved, not removed (8 colonists: day ~24 → day ~40, estimate).
 
 ### Neutral / Deferred
@@ -135,13 +142,27 @@ Lossless and cheap to write. **Rejected:** first exception to reject-only loadin
 
 ## Validation Required Before Implementation
 
-- Round trip: `serialize(deserialize(save)) === save` for v9 saves at 3 and 8 colonists, and for a save taken mid-run and continued (existing parity tests).
-- `deserialize(save).decisionLog` deep-equals the live run's `decisionLog`.
-- Load rejections, one test each: a v9 document with a `decisionLog` key; a `stressEvaluated` event with `contributions`; with `d` missing; with `d` of length 6 and 8; with a non-number or non-finite entry in `d`. Each throws and constructs no state.
-- `serialize()` throws on an in-memory `stressEvaluated` event with contributions out of order or missing a channel.
-- Version gate: a v8 save is rejected with the version-mismatch message before any field error.
-- Existing replay, inspector and serialization tests pass with no change to their expectations other than the version number.
-- Size check recorded in the implementation PR: 8 colonists × 7 days, seeds 1-2, ≤ 55 MB.
+**Write side (serialize refuses, returns no string):**
+- `decisionLog` inconsistent with `eventLog`, one test each: a decision record removed from `decisionLog`; an extra record in `decisionLog`; a `decision` event removed from `eventLog` while `decisionLog` keeps it; a record whose `seq` differs; a record whose `tick` differs; a record whose `outcome` differs.
+- `stressEvaluated` contributions: out of order; a channel missing; an extra channel; a `rawDelta` of `NaN`; of `Infinity`; of `-Infinity`.
+
+**Persisted form, checked on the file itself (not only by round trip):**
+- Serialize a state whose one `stressEvaluated` event has seven different values (e.g. `0.1 … 0.7` in `StressChannelId` order) and assert the parsed document's `d` is exactly `[0.1, …, 0.7]`. Load a hand-written v9 document with seven different values in `d` and assert each value lands on the matching channel id. A round trip alone cannot catch a writer and reader that swap the same two channels.
+- The parsed v9 document has no `decisionLog` key.
+
+**Load side (deserialize rejects, constructs no state):** a v9 document with a `decisionLog` key; a `stressEvaluated` event with `contributions`; with `d` missing; with `d` of length 6 and 8; with a non-number or `null` entry in `d`.
+
+**Round trip and replay:** `serialize(deserialize(save)) === save` for v9 saves at 3 and 8 colonists and for a save taken mid-run and continued (existing parity tests); `deserialize(save).decisionLog` deep-equals the live run's.
+
+**Version gate:** a v8 save is rejected with the version-mismatch message before any field error.
+
+**Existing tests - only format-bound fixtures change:**
+- `prototype/src/core/serialization.test.ts`, "round-trips confrontationOccurred and hostileProximityConflict contributions": its in-memory `stressEvaluated` fixture has one channel; it becomes the full seven-channel set (the D2 precondition would otherwise throw), with the same assertion.
+- `prototype/src/core/serialization.test.ts`, "rejects unknown stress channel id on stressEvaluated": it injects a v8-shaped `contributions` entry; under v9 that is rejected by D4's "`contributions` present" rule, so the test is rewritten as the v9 shape rejections above.
+- Version-number assertions follow `SAVE_FORMAT_VERSION`.
+- Nothing else changes: replay, parity, continuation, tick, decision, inspector and records tests keep their fixtures and expectations, because in-memory state is unchanged. A change to any of them is a sign the implementation went beyond this ADR.
+
+**Size check** recorded in the implementation PR: 8 colonists × 7 days, seeds 1-2, ≤ 55 MB.
 
 ## Decision Log
 
@@ -151,6 +172,8 @@ Lossless and cheap to write. **Rejected:** first exception to reject-only loadin
 | Stress contributions as a fixed seven-number array | `StressChannelId` is closed and always fully emitted in order; no missing values, no fill-in on load | Dropping zero entries (Option C) |
 | One ADR for both sites and the bump | ADR-24/25 precedent: one reviewable justification per version bump | Two bumps |
 | Reject v8 | Keeps reject-only loading unbroken | A converter (Option F) |
+| `serialize()` refuses inconsistent logs and non-finite stress values | A writer that cannot produce a document its own loader rejects, and never silently keeps one log's history over the other (review round 1, P1 ×2) | Trusting `appendTickRecords` to keep the logs consistent; letting JSON turn `NaN`/`Infinity` into `null` |
+| Persisted-form tests read `d` directly with seven distinct values | A symmetric channel swap passes any round trip (review round 1, P2) | Round-trip tests only |
 | Amends ADR-25 D3/D4 only | Those are the decisions that define the persisted `stressEvaluated` form and the current version; everything else is untouched | Superseding ADR-25 (retires decisions that still govern) |
 | Numbered 0027 | 0026 is already named by the #176 design for its cool-off ADR | Taking 0026 and renaming references in PR #178 |
 
@@ -160,4 +183,9 @@ Lossless and cheap to write. **Rejected:** first exception to reject-only loadin
 
 **Card:** [Phase 3] ADR-27 - Save Format v9: Log Encoding
 **Status:** Proposed - drafted 2026-12-20 for #186; awaiting review and Human acceptance. No `prototype/src` change is made by this document.
-**Follow-up Tasks:** On acceptance, implement #186 against this ADR; update `design/engineering-specification.md` §7 "Versions to date" with v9; add "Amended by ADR-27 (D3, D4)" to ADR-25's header.
+**Follow-up Tasks:** On acceptance, implement #186 against this ADR, including D6's handoff note (back up v8 saves; keep a v8 build); also update `design/engineering-specification.md` §7 "Versions to date" with v9; add "Amended by ADR-27 (D3, D4)" to ADR-25's header.
+
+## Revision History
+
+- **Revision 1 (2026-12-20, `5084721`):** first draft for #186.
+- **Revision 2 (2026-12-20):** ChatGPT review round 1 (Revisions Required). P1: D1 adds the serialize-side consistency check between `decisionLog` and `eventLog` (count, order, `seq`, `tick`, outcome) with write-side tests. P1: D2 adds the finite-number check on every `rawDelta` before the string is returned, with write-side tests. P2: Validation names the two existing format-bound tests that change and how, states that replay and behavior tests do not change, and adds direct `d` checks with seven distinct values. Added D6 (handoff note for v8 saves) from the review's closing note.
