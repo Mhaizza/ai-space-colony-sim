@@ -2,7 +2,7 @@
 
 **Version:** 0.2.0 (revised per ChatGPT design review 2026-07-17: rejected v0.1.0 — ADR gate reversed from "no new ADR required" to an explicit ADR requirement (§11), and the pending-offer lifecycle reworked so cross-tick pending offers are actually reachable under the fixed seven-phase order (D3/D6))
 **Phase:** Phase 3 — Stage 2 Slice 5
-**Status:** Draft — awaiting ChatGPT re-review and Human approval (`ai-studio/workflows/feature-workflow.md` steps 4–7)
+**Status:** ChatGPT re-review Approved and Human-approved 2026-07-17 (Issue #120); merged to `main` via PR #124 (`efd2468`). ADR-21 Accepted 2026-07-17. Implemented and merged via PR #127 (`98b2db4`); #120 closed.
 **Author:** Claude (design task)
 **Tracks:** GitHub issue #120 (parent #119)
 **Authority (treated as authoritative):** ADR-18 D5 (Participation rules — offers, not commands); ADR-18 D4 (initiation conditions); ADR-18 D6 (relationship effects — Declined offers → forced-proximity friction); ADR-18 D7 (need crediting — participation credits, not opportunity); ADR-20 (Relationship Record Storage — storage/serialization precedent this design follows); `design/engineering-specification.md` v0.3.0 (Stage 2 runtime boundary, seven-phase order); `design/decision-loop.md` §2 (re-decision triggers, commitment stickiness)
@@ -184,7 +184,7 @@ What this design still asserts (unchanged, and for the ADR to confirm or revise)
 ## 16. Kanban Update
 
 **Card:** [Phase 3] Stage 2 Slice 5 — Social Offer/Response Protocol
-**Status:** Review — design v0.2.0 revised per ChatGPT design review 2026-07-17 (Rejected → revised), awaiting ChatGPT re-review and Human approval per `feature-workflow.md` steps 4–7. Codex does not implement until Human approval is posted to Issue #120 AND the §11 candidate ADR is accepted.
+**Status:** Done — v0.2.0 ChatGPT re-review Approved and Human approval recorded on Issue #120 (2026-07-17); merged via PR #124 (`efd2468`); the §11 candidate ADR became ADR-21 (Accepted); implementation merged via PR #127 (`98b2db4`); #120 closed.
 **Completed:** Produced `design/social-offer-response-protocol.md` v0.2.0 — offer state shape (D1), deterministic id/ordering scheme (D2), phase placement in the unchanged seven-phase tick with an explicit `responseDelayTicks >= 1` mechanism making pending offers genuinely cross-tick (D3), responder eligibility from snapshot facts only (D4), deterministic PRNG-attributed acceptance modulated by relationship state (D5), hold/cancel/expire lifecycle keyed to the initiator's goal-stack state (D6), unchanged downstream execution integration (D7), serialization/save-version/load-validation rules following ADR-20's precedent (D8), replay/inspector integration via existing generic mechanisms (D9), and an explicit Architecture Review Gate (§11) requiring a candidate ADR (expected ADR-21) covering the storage/serialization decisions before implementation.
 **Changed Files:**
   CREATED  design/social-offer-response-protocol.md
