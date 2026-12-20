@@ -8,8 +8,11 @@ on:
 permissions:
   contents: read
 
+# PR runs share one group per PR, so a new push cancels the older run.
+# Pushes to main get a group per run: a shared group keeps only one queued
+# run and cancels the rest, even with cancel-in-progress false.
 concurrency:
-  group: ci-${{ github.ref }}
+  group: ${{ github.event_name == 'pull_request' && format('ci-pr-{0}', github.ref) || format('ci-run-{0}', github.run_id) }}
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 jobs:
