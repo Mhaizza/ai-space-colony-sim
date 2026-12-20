@@ -3,7 +3,7 @@
 **Version:** 0.4.0 (review finding closed: the one-comforter invariant now covers suspended executions)
 **Phase:** Phase 3 — Stage 2 Slice 7
 **Implementation scope:** **Comfort only.** Assist is deferred by Human ruling and remains design vocabulary — see §15.
-**Status:** Draft — awaiting re-review of the v0.4.0 resume-path fix, then Human approval (`docs/ai-workflow/operating-model.md` Design → Human Approval gate; `ai-studio/workflows/kanban-update-protocol.md`'s review pipeline)
+**Status:** Human-approved at v0.4.0 (`fb5e529`, 2026-07-28, PR #152 comment, after the v0.4.0 re-review returned Approved) and merged to `main` via PR #152 (`28d0905`). ADR-24 Accepted 2026-07-29. Comfort implemented and merged via PR #153 (`01d1c4a`); #151 closed. Assist stays deferred (§15; #172).
 **Author:** Claude (design task through v0.3.0); Cursor as design author for v0.4.0 (Human Owner role reassignment on PR #152)
 **Tracks:** GitHub issue #151 (parent #119) · PR #152
 **Authority (treated as authoritative):** ADR-17 (Need System — Accepted); ADR-18 D1–D10 (Social Action Space — Accepted); ADR-20 (Relationship Record Storage — Accepted); ADR-21 (Social Offer State Storage — Accepted); ADR-22 (Per-Colonist Runtime Collection — Accepted); `design/social-offer-response-protocol.md` v0.2.0; `design/autonomous-three-colonist-runtime.md` (including its still-deferred DQ-2); `design/engineering-specification.md` v0.3.0; `ai-studio/constitution/architecture-philosophy.md`
@@ -722,7 +722,7 @@ git diff --check
 ## 23. Kanban Update
 
 **Card:** [Phase 3] Stage 2 Slice 7 — Comfort and Assist (Design)
-**Status:** Review — v0.4.0 pushed to PR #152 closing the resume-path finding against v0.3.0 (`claimedRecipients` + strengthened state-level invariant). Awaiting re-review and Human design approval; ADR-24 then goes through its own architecture review and Human acceptance before any implementation.
+**Status:** Done — v0.4.0 re-review Approved and Human design approval recorded on PR #152 (2026-07-28), merged via PR #152 (`28d0905`); ADR-24 Accepted 2026-07-29; Comfort-only implementation merged via PR #153 (`01d1c4a`); #151 closed. Assist deferred (#172).
 **Completed (this revision):** Closed the PR #152 review finding that a suspended Comfort dropped out of D12's basis and `resumeSuspended` could restore a second in-progress Comfort naming the same recipient (§0.5). Restated D11.5(a) over Comfort executions in any status; added `claimedRecipients` to D12 with fail-closed suspended derivation and separate relief map (§10.2–§10.4); switched step 5 to read the claim set (§8); corrected the "load rejection" mislabel to a continuous state-level assertion (§5.3, §13.3); recorded Finding 4 as the accepted reservation cost (§16); extended §19 with suspended-claim, fail-closed, no-relief-while-claimed, and end-to-end resume pins; rejected resume-guard / demotion / resume-abandon options in §21; updated ADR-24 D4 / Invariant 12 / validation / Decision Log in lockstep.
 **Changed Files:**
   MODIFIED  design/comfort-assist-protocol.md (v0.3.0 → v0.4.0)
