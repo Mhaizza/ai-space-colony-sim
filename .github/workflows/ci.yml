@@ -1,0 +1,84 @@
+name: CI
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+jobs:
+  prototype:
+    name: Prototype (tsc + vitest)
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: prototype/package-lock.json
+      - name: Install (npm ci)
+        run: npm ci --prefix prototype
+      - name: Type-check (tsc)
+        run: npm exec --prefix prototype -- tsc --noEmit -p prototype/tsconfig.json
+      - name: Test (vitest)
+        run: npm --prefix prototype test
+
+  workflow-tools:
+    # The tools have no dependencies. Two locales because sort order once
+    # depended on the machine locale (#181): role-slugs.json built on th-TH
+    # failed on en-US. Each job checks Node really uses the locale it names.
+    name: Workflow tools (${{ matrix.locale }})
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - locale: en-US
+            posix: en_US.UTF-8
+          - locale: th-TH
+            posix: th_TH.UTF-8
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 22
+      - name: Check Node locale
+        env:
+          LANG: ${{ matrix.posix }}
+          LC_ALL: ${{ matrix.posix }}
+          EXPECTED: ${{ matrix.locale }}
+        run: |
+          node -e '
+            const got = new Intl.Collator().resolvedOptions().locale;
+            console.log("Node collation locale:", got);
+            if (got !== process.env.EXPECTED) {
+              console.error("expected " + process.env.EXPECTED);
+              process.exit(1);
+            }
+          '
+      - name: Validate workflow pack
+        env:
+          LANG: ${{ matrix.posix }}
+          LC_ALL: ${{ matrix.posix }}
+        run: node tools/ai-workflow/validate-workflow-pack.mjs .
+      - name: Test workflow tools (node --test)
+        env:
+          LANG: ${{ matrix.posix }}
+          LC_ALL: ${{ matrix.posix }}
+        run: >-
+          node --test
+          tools/ai-workflow/validate-workflow-pack.test.mjs
+          tools/ai-workflow/validate-workflow-record.test.mjs
