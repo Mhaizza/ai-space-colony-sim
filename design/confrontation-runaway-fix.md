@@ -1,6 +1,6 @@
 # Design — Confrontation Runaway Fix (#176)
 
-**Version:** 0.2.5 (closes ChatGPT review of PR #191 — P2 ×2; see Changelog)
+**Version:** 0.2.6 (closes ChatGPT review of PR #191 — P2 ×2 in v0.2.5, F1 wording in v0.2.6; see Changelog)
 **Phase:** Phase 3 — Stage 3 prerequisite (blocks #177's multi-day measurements)
 **Status:** Option C chosen by Human (2026-12-19, #176 thread), to ship as C1 then C2. ChatGPT design review round 1 (PR #178 at `a1136be`) returned Revisions Required (P1 ×2, P2 ×1; Option C kept); v0.2.1 addressed them. Round 2 (at `afa1ef7`) closed those and found one new P1 (refractory and cool-off counted from different ticks); v0.2.2 addressed it. Round 3 (at `64cc672`) closed that in §6.3 and found a stale §9 instruction (P1) and an under-specified test (f) / M4b (P2); v0.2.3 addressed them. Human merged v0.2.3 as PR #178 (`6e22143`, 2026-12-20). v0.2.4 corrects one §6.6 claim flagged by Codex on that PR; v0.2.5 closes the ChatGPT review of that correction (PR #191). F1 is fixed on `main` (#184, 2026-12-20). C1 implementation (§9) starts only after both (F1, its other prerequisite, is fixed: #184); C2 also waits for ADR-26 Accepted. No `prototype/src` change is made by this document.
 **Author:** Claude (Planner)
@@ -239,7 +239,7 @@ Search (a) and (b) together and take the first scenario that meets all four requ
 
 ## 7. Findings and open questions
 
-- **F1 — Pre-existing crash exposed by fewer conflicts (separate bug; fixed on `main` by #184 / issue #183, 2026-12-20).** With a 1-day refractory window, seed 2 at 3 colonists throws `Invalid SimulationState: suspendedGoal and suspendedExecution must both be null or both be present` at tick 9,604. State before the crash: colonist-1 holds the same goal key (`voluntary:social:sharedDowntime:colonist-3`) as both current and suspended goal; colonist-2's suspended goal is backed by offer 82, which expires at 9,604; `abandonInitiatorGoal` clears only the current slot when the keys match (`else if`), so the suspended copy loses its offer and fails validation. Not reproduced on `main` for seeds 1–8 and 17 over 7 days (there, permanent conflict keeps colonists out of offers). Any option above will make this reachable, so it needs its own issue and fix before or with C1. Repro script: `spike/crash.ts`.
+- **F1 — Pre-existing crash exposed by fewer conflicts (separate bug; fixed on `main` by #184 / issue #183, 2026-12-20).** With a 1-day refractory window, seed 2 at 3 colonists throws `Invalid SimulationState: suspendedGoal and suspendedExecution must both be null or both be present` at tick 9,604. State before the crash: colonist-1 holds the same goal key (`voluntary:social:sharedDowntime:colonist-3`) as both current and suspended goal; colonist-2's suspended goal is backed by offer 82, which expires at 9,604; `abandonInitiatorGoal` clears only the current slot when the keys match (`else if`), so the suspended copy loses its offer and fails validation. Not reproduced on `main` for seeds 1–8 and 17 over 7 days (there, permanent conflict keeps colonists out of offers). Any option above made this reachable, so it got its own issue and fix before C1 (#183, fixed by #184). Repro script: `spike/crash.ts`.
 - **F2 — Values for G, F, W, Q, r** are provisional calibration (§5). The Human may prefer a different F (e.g. −10, which in spikes produced no conflict at all in 7 days at 3 colonists — too quiet).
 - **F3 — Stress saturation (RC2)** should get its own Stage 3 issue (Purpose has no serving task; Social reaches 0). Out of #176's scope.
 - **F4 — Persisted `lastConflictTick` instead of history-derived.** Cleaner semantics, costs an ADR-20 shape amendment and save v9. Needed only if the §6.2 guard test ever fails.
@@ -312,15 +312,17 @@ git diff --check
 ## 12. Kanban Update
 
 **Card:** #176 Confrontation runaway (design first)
-**Status:** Design v0.2.3 merged (PR #178, `6e22143`). v0.2.5 is a doc-only correction in PR #191, in review. #176 stays open for C1.
+**Status:** Design v0.2.3 merged (PR #178, `6e22143`). v0.2.6 is a doc-only correction in PR #191, in review. #176 stays open for C1.
 **Completed:** Root cause (RC1–RC4); spikes at 3 and 8 colonists; options A/B/C; Human chose C; ChatGPT design review rounds 1–3 closed; plan merged; F1 fixed (#184).
 **Changed Files (this PR):** `design/confrontation-runaway-fix.md` only.
 **Risks:** C1 must re-pin #170's evidence test with a real-run replacement (§6.6); C1 alone drifts up at 8 colonists (§3.1).
 **Gate kept:** C1 does not merge until #170's replacement evidence comes from a real run: an interaction forms the memory inside `run()`, removing only that memory flips the later choice, and save/load before the decision matches the uninterrupted run (§6.6 requirements 1–4). C2 waits for ADR-26 Accepted.
 **Follow-up Tasks:** Merge #191 → C1 implementation (with the §6.6 replacement search) → Gate C1 metrics → ADR-26 draft and acceptance → C2 implementation.
-**Exact Next Step:** Reviewer re-checks v0.2.5 in PR #191. Push/PR/merge/issue changes only on the Human's ask.
+**Exact Next Step:** Reviewer re-checks v0.2.6 in PR #191. Push/PR/merge/issue changes only on the Human's ask.
 
 ## Changelog
+
+**v0.2.6** — non-blocking note from the review of PR #191 at `1f92c8c` (Approved): the end of the §7 F1 entry now says in the past tense that F1 got its own issue and fix (#183, #184).
 
 **v0.2.5** — closes the ChatGPT review of PR #191 (at `90f7730`, Revisions Required, P2 ×2):
 - §6.6 route (b): written as |−24| = 24 ≥ 15, and as "can" form a memory, with its conditions (full −12 each, same baseline, no offset or reset in between).
