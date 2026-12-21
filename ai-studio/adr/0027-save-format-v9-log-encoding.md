@@ -1,7 +1,7 @@
 # ADR-27 - Save Format v9: Log Encoding (decisions stored once, compact stress contributions)
 
 **Status:** Proposed
-**Date:** 2026-12-20 (revision 3: ChatGPT review round 2 on PR #190 at `edafc8f` closed round 1 and raised one P2; see Revision History)
+**Date:** 2026-12-20 (revision 4: ChatGPT review round 3 on PR #190 at `eaa76bb`, one P2; see Revision History)
 **Phase:** Phase 3 - Stage 3 save-size gate
 **Deciders:** Project owner, Technical Architect
 **Tracks:** GitHub issue #186 (measured during #180 / PR #185)
@@ -77,7 +77,7 @@ ADR-22, ADR-24 and ADR-25 rules continue to apply. Added:
 ### D5 - What this ADR does not change
 
 - In-memory shapes and every module listed above.
-- Byte-stable round trip (#163 / PR #169), scoped as before: for every string `s` that `serialize()` itself returned, `serialize(deserialize(s)) === s`. It does not cover hand-written or re-formatted JSON (different whitespace or key order), which may load but is not promised to come back byte-identical.
+- Byte-stable round trip (#163 / PR #169): for every state satisfying the existing load rules and D1/D2, let `s` be the string returned by `serialize(state)`; then `serialize(deserialize(s)) === s`. It does not cover hand-written or re-formatted JSON (different whitespace or key order), which may load but is not promised to come back byte-identical.
 - **What D1/D2 guarantee, and what they do not.** D1 and D2 make `serialize()` refuse the two inconsistencies this ADR's encoding would otherwise hide or create. They are not whole-state validation: a state that already breaks an existing load rule (for example an `eventLog` whose first record has `seq: 1`, which `readEventLog` rejects because `seq` must start at 0) can still be serialized and is still rejected on load, exactly as in v8. The load-back promise is: a state that satisfies every existing load rule (ADR-20/22/24/25 and `validateSimulationState`) and D1/D2 serializes to a v9 document that loads back to an equal state. Adding whole-state validation to `serialize()` is out of scope.
 - Same-build replay (engineering-specification §7): unchanged, because the loaded state is identical.
 - The append-only log contract and `seq` contiguity in `records/logs.ts`.
@@ -173,8 +173,8 @@ Lossless and cheap to write. **Rejected:** first exception to reject-only loadin
 | Stress contributions as a fixed seven-number array | `StressChannelId` is closed and always fully emitted in order; no missing values, no fill-in on load | Dropping zero entries (Option C) |
 | One ADR for both sites and the bump | ADR-24/25 precedent: one reviewable justification per version bump | Two bumps |
 | Reject v8 | Keeps reject-only loading unbroken | A converter (Option F) |
-| `serialize()` refuses inconsistent logs and non-finite stress values | A writer that cannot produce a document its own loader rejects, and never silently keeps one log's history over the other (review round 1, P1 ×2) | Trusting `appendTickRecords` to keep the logs consistent; letting JSON turn `NaN`/`Infinity` into `null` |
-| Load-back and byte-stability promises scoped to states that pass the existing load rules and D1/D2, and to strings `serialize()` produced | D1/D2 are targeted checks, not whole-state validation; promising more than they enforce would be false (review round 2, P2) | Adding whole-state validation to `serialize()` in this ADR |
+| `serialize()` refuses inconsistent logs and non-finite stress values | The v9 encoding never hides a log disagreement or turns a stress value into one the v9 loader rejects, and never silently keeps one log's history over the other (review round 1, P1 ×2); other load rules still apply as in v8 (D5) | Trusting `appendTickRecords` to keep the logs consistent; letting JSON turn `NaN`/`Infinity` into `null` |
+| Load-back and byte-stability promises scoped to states that pass the existing load rules and D1/D2 (byte-stability: the string `serialize()` returns for such a state) | D1/D2 are targeted checks, not whole-state validation; promising more than they enforce would be false (review rounds 2 and 3, P2) | Adding whole-state validation to `serialize()` in this ADR |
 | Persisted-form tests read `d` directly with seven distinct values | A symmetric channel swap passes any round trip (review round 1, P2) | Round-trip tests only |
 | Amends ADR-25 D3/D4 only | Those are the decisions that define the persisted `stressEvaluated` form and the current version; everything else is untouched | Superseding ADR-25 (retires decisions that still govern) |
 | Numbered 0027 | 0026 is already named by the #176 design for its cool-off ADR | Taking 0026 and renaming references in PR #178 |
@@ -192,3 +192,4 @@ Lossless and cheap to write. **Rejected:** first exception to reject-only loadin
 - **Revision 1 (2026-12-20, `5084721`):** first draft for #186.
 - **Revision 2 (2026-12-20):** ChatGPT review round 1 (Revisions Required). P1: D1 adds the serialize-side consistency check between `decisionLog` and `eventLog` (count, order, `seq`, `tick`, outcome) with write-side tests. P1: D2 adds the finite-number check on every `rawDelta` before the string is returned, with write-side tests. P2: Validation names the two existing format-bound tests that change and how, states that replay and behavior tests do not change, and adds direct `d` checks with seven distinct values. Added D6 (handoff note for v8 saves) from the review's closing note.
 - **Revision 3 (2026-12-20):** ChatGPT review round 2 (round-1 items closed; one new P2). D5, Invariants 22 and 23 now scope their promises: load-back holds for states that pass the existing load rules and D1/D2 (D1/D2 are not whole-state validation, e.g. an `eventLog` starting at `seq: 1` is still caught at load, as in v8), and byte-identical round trip holds for strings `serialize()` produced, not re-formatted JSON.
+- **Revision 4 (2026-12-21):** ChatGPT review round 3 (one P2). D5's byte-stable round trip now holds for the string `serialize()` returns for a state satisfying the existing load rules and D1/D2, not for every string `serialize()` returns; the Decision Log rows on D1/D2 and on the scoped promises use the same scope.
