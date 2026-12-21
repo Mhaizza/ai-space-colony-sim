@@ -2,6 +2,7 @@
 
 **Status:** Accepted (architecture review + Human acceptance 2026-07-29, issue #155; design PR #156 Human-approved at `e61ae83` with Codex Approved-with-nits at `f1ff024`)
 **Date:** 2026-07-29 (revision 2; Accepted 2026-07-29)
+**Amended by:** ADR-27 (D3, D4) — Save format v9: log encoding (Accepted 2026-12-21, issue #186)
 **Phase:** Phase 3 - Stage 2 Slice 8 architecture gate
 **Deciders:** Project owner, Technical Architect
 **Tracks:** GitHub issue #155 (parent #119), design PR #156
