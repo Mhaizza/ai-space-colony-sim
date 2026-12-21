@@ -1,10 +1,10 @@
 # ADR-27 - Save Format v9: Log Encoding (decisions stored once, compact stress contributions)
 
-**Status:** Proposed
+**Status:** Accepted (ChatGPT review round 4 Approved at `7d884e4`; Human acceptance 2026-12-21, issue #186, PR #190)
 **Date:** 2026-12-20 (revision 4: ChatGPT review round 3 on PR #190 at `eaa76bb`, one P2; see Revision History)
 **Phase:** Phase 3 - Stage 3 save-size gate
 **Deciders:** Project owner, Technical Architect
-**Tracks:** GitHub issue #186 (measured during #180 / PR #185)
+**Tracks:** GitHub issue #186 (measured during #180 / PR #185), design PR #190
 **Amends:** **ADR-25 (Accepted) - D3 and D4 only**, for the persisted form of `stressEvaluated` contributions and the version number. ADR-25 D1, D2, D2a, D5 and its Required Invariants 15, 18, 19 continue to govern unchanged; Invariant 16 continues to govern in memory and is re-expressed for the persisted form by D2 below.
 **Governed by:** ADR-20 D8 (reject-only loading, no migration framework), ADR-22 (Accepted - save/load round-trips bit-identically, load repairs nothing, replay compares generically), ADR-24 D3/D4 (precedent: one ADR enumerates every persisted site a version bump changes), ADR-25 (Accepted - the seven-member `StressChannelId` and the v8 sites this ADR re-encodes), `design/engineering-specification.md` v0.4.0 §7 / EQ-6, `ai-studio/workflows/kanban-update-protocol.md` (Save format and Serialization triggers)
 
@@ -184,7 +184,10 @@ Lossless and cheap to write. **Rejected:** first exception to reject-only loadin
 ## Kanban Update
 
 **Card:** [Phase 3] ADR-27 - Save Format v9: Log Encoding
-**Status:** Proposed - drafted 2026-12-20 for #186; awaiting review and Human acceptance. No `prototype/src` change is made by this document.
+**Status:** Done - ChatGPT review round 4 Approved at `7d884e4`; Human acceptance recorded 2026-12-21 (PR #190); Status flipped to Accepted; ADR-25 header amended. No `prototype/src` change is made by this document; #186 implementation may start against it.
+**Changed Files:**
+  NEW ai-studio/adr/0027-save-format-v9-log-encoding.md
+  MODIFIED ai-studio/adr/0025-conflict-runtime-state-and-save-format-v8.md (header: Amended by ADR-27 (D3, D4))
 **Follow-up Tasks:** On acceptance, implement #186 against this ADR, including D6's handoff note (back up v8 saves; keep a v8 build); also update `design/engineering-specification.md` §7 "Versions to date" with v9; add "Amended by ADR-27 (D3, D4)" to ADR-25's header.
 
 ## Revision History
@@ -193,3 +196,4 @@ Lossless and cheap to write. **Rejected:** first exception to reject-only loadin
 - **Revision 2 (2026-12-20):** ChatGPT review round 1 (Revisions Required). P1: D1 adds the serialize-side consistency check between `decisionLog` and `eventLog` (count, order, `seq`, `tick`, outcome) with write-side tests. P1: D2 adds the finite-number check on every `rawDelta` before the string is returned, with write-side tests. P2: Validation names the two existing format-bound tests that change and how, states that replay and behavior tests do not change, and adds direct `d` checks with seven distinct values. Added D6 (handoff note for v8 saves) from the review's closing note.
 - **Revision 3 (2026-12-20):** ChatGPT review round 2 (round-1 items closed; one new P2). D5, Invariants 22 and 23 now scope their promises: load-back holds for states that pass the existing load rules and D1/D2 (D1/D2 are not whole-state validation, e.g. an `eventLog` starting at `seq: 1` is still caught at load, as in v8), and byte-identical round trip holds for strings `serialize()` produced, not re-formatted JSON.
 - **Revision 4 (2026-12-21):** ChatGPT review round 3 (one P2). D5's byte-stable round trip now holds for the string `serialize()` returns for a state satisfying the existing load rules and D1/D2, not for every string `serialize()` returns; the Decision Log rows on D1/D2 and on the scoped promises use the same scope.
+- **Accepted (2026-12-21):** ChatGPT review round 4 Approved at `7d884e4`; Human acceptance in the #186 task thread. Status → Accepted; ADR-25 header amended. No content change.
