@@ -63,7 +63,9 @@ const TASK_IDS: readonly TaskId[] = [
 const SHIFT_PERIODS: readonly ShiftPeriod[] = ["work", "rest", "free"];
 const TRAIT_IDS: readonly TraitId[] = ["driven", "resilient", "gregarious", "wary"];
 const STRESS_CHANNELS: readonly StressChannel[] = ["reliefBoost", "demandSuppress"];
-const STRESS_CHANNEL_IDS: readonly StressChannelId[] = [
+// Exported so tests can pin it to colonist/stress.ts's emission order: ADR-27 D2 persists a
+// stressEvaluated event positionally, so this list and evaluateStress() must never drift apart.
+export const STRESS_CHANNEL_IDS: readonly StressChannelId[] = [
   "psychNeedDeprivation",
   "biologicalStrain",
   "overwork",

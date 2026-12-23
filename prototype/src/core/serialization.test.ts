@@ -17,7 +17,9 @@ import { MEMORY_TUNING } from "../config/tuning.js";
 import { applyInteraction, createRelationshipStore } from "../colonist/relationships.js";
 import type { ColonistIdentity } from "../colonist/colonist.js";
 import { createPendingOffer } from "../task/socialOffers.js";
-import { deserialize, SAVE_FORMAT_VERSION, serialize } from "./serialization.js";
+import { createNeeds } from "../colonist/needs.js";
+import { createStress, evaluateStress } from "../colonist/stress.js";
+import { deserialize, SAVE_FORMAT_VERSION, serialize, STRESS_CHANNEL_IDS } from "./serialization.js";
 
 // reason: these fixtures are deliberately mutated into shapes deserialize() must REJECT (a
 // missing field, a wrong enum, a corrupted nested payload) — that is the entire point of this
@@ -795,7 +797,8 @@ describe("ADR-25 Confrontation / In Conflict persistence (save format v8)", () =
           tick: 0,
           event: {
             kind: "stressEvaluated" as const,
-            contributions: [{ id: "hostileProximityConflict" as const, rawDelta: 0.15 }],
+            // The full seven-channel set, as evaluateStress() always emits it (ADR-27 D2).
+            contributions: STRESS_CHANNEL_IDS.map((id) => ({ id, rawDelta: id === "hostileProximityConflict" ? 0.15 : 0 })),
           },
         },
       ],
@@ -828,6 +831,14 @@ describe("ADR-25 Confrontation / In Conflict persistence (save format v8)", () =
     expect(inject({ ...good, combinedStress: 2.5 })).toThrow(/combinedStress/);
     expect(inject({ ...good, severity: "tense" })).toThrow(/severity/);
     expect(inject({ ...good, colonistBId: "yara" })).toThrow(/unknown colonist/);
+  });
+
+  it("STRESS_CHANNEL_IDS matches the channel order evaluateStress() emits (ADR-27 D2 positional encoding)", () => {
+    // A persisted stressEvaluated event is bound to this order by position. If stress.ts and
+    // serialization.ts ever list the channels differently, a save would silently swap values
+    // between channels while still round-tripping, so the two lists are pinned to each other here.
+    const emitted = evaluateStress(createStress(), createNeeds(), 1).contributions.map((c) => c.id);
+    expect(emitted).toEqual([...STRESS_CHANNEL_IDS]);
   });
 
   it("rejects unknown stress channel id on stressEvaluated", () => {
