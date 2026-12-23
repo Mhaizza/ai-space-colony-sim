@@ -721,6 +721,92 @@ describe("valid logs still round-trip identically after the hardening pass", () 
   });
 });
 
+describe("ADR-27 serialize preconditions (D1, D2): serialize() refuses and returns no string", () => {
+  const base = (): SimulationState => {
+    const state = run(createInitialState(1, "c1", "Maya", ["engineering"], ["driven"]), 700).finalState;
+    expect(state.decisionLog.length).toBeGreaterThanOrEqual(2); // sanity: room to corrupt one record
+    expect(state.eventLog.some((r) => r.event.kind === "stressEvaluated")).toBe(true);
+    return state;
+  };
+
+  describe("D1: decisionLog must be exactly the list rebuilt from eventLog's decision events", () => {
+    it("positive control: an outcome that is equal but not the same object still serializes", () => {
+      const state = base();
+      const [first, ...rest] = state.decisionLog;
+      expect(() => serialize({ ...state, decisionLog: [{ ...first!, outcome: structuredClone(first!.outcome) }, ...rest] })).not.toThrow();
+    });
+
+    it("refuses when a decision record is missing from decisionLog", () => {
+      const state = base();
+      expect(() => serialize({ ...state, decisionLog: state.decisionLog.slice(1) })).toThrow(/ADR-27 D1/);
+    });
+
+    it("refuses an extra record in decisionLog", () => {
+      const state = base();
+      const last = state.decisionLog[state.decisionLog.length - 1]!;
+      expect(() => serialize({ ...state, decisionLog: [...state.decisionLog, { ...last, seq: last.seq + 1000 }] })).toThrow(/ADR-27 D1/);
+    });
+
+    it("refuses when a decision event is removed from eventLog while decisionLog keeps it", () => {
+      const state = base();
+      const index = state.eventLog.findIndex((r) => r.event.kind === "decision");
+      expect(() => serialize({ ...state, eventLog: state.eventLog.filter((_, i) => i !== index) })).toThrow(/ADR-27 D1/);
+    });
+
+    it("refuses a record whose seq differs", () => {
+      const state = base();
+      const [first, ...rest] = state.decisionLog;
+      expect(() => serialize({ ...state, decisionLog: [{ ...first!, seq: first!.seq + 1 }, ...rest] })).toThrow(/ADR-27 D1/);
+    });
+
+    it("refuses a record whose tick differs", () => {
+      const state = base();
+      const [first, ...rest] = state.decisionLog;
+      expect(() => serialize({ ...state, decisionLog: [{ ...first!, tick: first!.tick + 1 }, ...rest] })).toThrow(/ADR-27 D1/);
+    });
+
+    it("refuses a record whose outcome differs", () => {
+      const state = base();
+      const [first, ...rest] = state.decisionLog;
+      const changed: RawSave = structuredClone(first!.outcome);
+      expect(changed.composedWeights.length).toBeGreaterThan(0);
+      changed.composedWeights[0].composed += 1;
+      expect(() => serialize({ ...state, decisionLog: [{ ...first!, outcome: changed }, ...rest] })).toThrow(/ADR-27 D1/);
+    });
+  });
+
+  describe("D2: stressEvaluated carries the seven channels in order, each with a finite rawDelta", () => {
+    const withStressContributions = (state: SimulationState, contributions: RawSave): SimulationState => {
+      const index = state.eventLog.findIndex((r) => r.event.kind === "stressEvaluated");
+      const eventLog = state.eventLog.map((r, i) => (i === index ? { ...r, event: { kind: "stressEvaluated" as const, contributions } } : r));
+      return { ...state, eventLog };
+    };
+    const canonical = (): RawSave => STRESS_CHANNEL_IDS.map((id) => ({ id, rawDelta: 0 }));
+
+    it("refuses channels out of order", () => {
+      expect(() => serialize(withStressContributions(base(), canonical().reverse()))).toThrow(/ADR-27 D2/);
+    });
+
+    it("refuses a missing channel", () => {
+      expect(() => serialize(withStressContributions(base(), canonical().slice(0, 6)))).toThrow(/ADR-27 D2/);
+    });
+
+    it("refuses an extra channel", () => {
+      expect(() => serialize(withStressContributions(base(), [...canonical(), { id: "overwork", rawDelta: 0 }]))).toThrow(/ADR-27 D2/);
+    });
+
+    it.each([
+      ["NaN", Number.NaN],
+      ["Infinity", Number.POSITIVE_INFINITY],
+      ["-Infinity", Number.NEGATIVE_INFINITY],
+    ])("refuses a rawDelta of %s", (_label: string, value: number) => {
+      const contributions = canonical();
+      contributions[3].rawDelta = value;
+      expect(() => serialize(withStressContributions(base(), contributions))).toThrow(/ADR-27 D2/);
+    });
+  });
+});
+
 describe("purity", () => {
   it("serialize does not mutate the state passed in", () => {
     const state = run(createInitialState(1, "c1", "Maya"), 50).finalState;

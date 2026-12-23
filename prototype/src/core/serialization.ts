@@ -697,6 +697,84 @@ function readDecisionLog(raw: unknown): DecisionLog {
   });
 }
 
+// --- Serialize preconditions (ADR-27 D1, D2). A failure here is a programming error in the
+// state handed to serialize(), not malformed save data: serialize() throws before it builds any
+// string, so there is never partial output. Load-side rules stay in the readers above. ---
+
+function cannotSerialize(reason: string): never {
+  throw new Error(`Cannot serialize state: ${reason}`);
+}
+
+/** Equality of two values as JSON values: object key order is ignored, array order is not. */
+function jsonValueEqual(a: unknown, b: unknown): boolean {
+  const normalize = (value: unknown): unknown => (value === undefined ? undefined : JSON.parse(JSON.stringify(value)));
+  const equal = (x: unknown, y: unknown): boolean => {
+    if (x === y) return true;
+    if (typeof x !== "object" || typeof y !== "object" || x === null || y === null) return false;
+    if (Array.isArray(x) !== Array.isArray(y)) return false;
+    if (Array.isArray(x) && Array.isArray(y)) return x.length === y.length && x.every((item, i) => equal(item, y[i]));
+    const xo = x as Record<string, unknown>;
+    const yo = y as Record<string, unknown>;
+    const keys = Object.keys(xo);
+    return keys.length === Object.keys(yo).length && keys.every((k) => Object.hasOwn(yo, k) && equal(xo[k], yo[k]));
+  };
+  return equal(normalize(a), normalize(b));
+}
+
+/**
+ * ADR-27 D1: `decisionLog` must be exactly the list load rebuilds from `eventLog` — one
+ * `{ seq, tick, outcome }` per `decision` event, in order. `appendTickRecords` always produces
+ * that, but serialize() accepts any SimulationState, so it is checked, never assumed, and
+ * serialize() never picks one log's version of history over the other.
+ */
+function assertDecisionLogMatchesEventLog(eventLog: EventLog, decisionLog: DecisionLog): void {
+  let next = 0;
+  for (const record of eventLog) {
+    if (record.event.kind !== "decision") continue;
+    const decision = decisionLog[next];
+    if (decision === undefined) {
+      cannotSerialize(`decisionLog has no record for the decision event at eventLog seq ${record.seq} (ADR-27 D1)`);
+    }
+    if (decision.seq !== record.seq) {
+      cannotSerialize(`decisionLog[${next}].seq is ${decision.seq}, but the matching eventLog decision event has seq ${record.seq} (ADR-27 D1)`);
+    }
+    if (decision.tick !== record.tick) {
+      cannotSerialize(`decisionLog[${next}].tick is ${decision.tick}, but eventLog seq ${record.seq} has tick ${record.tick} (ADR-27 D1)`);
+    }
+    if (decision.outcome !== record.event.outcome && !jsonValueEqual(decision.outcome, record.event.outcome)) {
+      cannotSerialize(`decisionLog[${next}].outcome differs from the outcome of the decision event at eventLog seq ${record.seq} (ADR-27 D1)`);
+    }
+    next += 1;
+  }
+  if (next !== decisionLog.length) {
+    cannotSerialize(`decisionLog has ${decisionLog.length - next} record(s) past the last decision event in eventLog (ADR-27 D1)`);
+  }
+}
+
+/**
+ * ADR-27 D2: every `stressEvaluated` event carries exactly the seven channels, in
+ * STRESS_CHANNEL_IDS order, each with a finite rawDelta. Without the value check JSON would
+ * write NaN/Infinity as null and the loader would reject the file serialize() just produced.
+ */
+function assertCanonicalStressEvents(eventLog: EventLog): void {
+  for (const record of eventLog) {
+    if (record.event.kind !== "stressEvaluated") continue;
+    const contributions = record.event.contributions;
+    const field = `eventLog seq ${record.seq} stressEvaluated`;
+    if (contributions.length !== STRESS_CHANNEL_IDS.length) {
+      cannotSerialize(`${field} has ${contributions.length} contributions, expected ${STRESS_CHANNEL_IDS.length} (ADR-27 D2)`);
+    }
+    contributions.forEach((contribution, i) => {
+      if (contribution.id !== STRESS_CHANNEL_IDS[i]) {
+        cannotSerialize(`${field} contributions[${i}].id is "${contribution.id}", expected "${STRESS_CHANNEL_IDS[i]}" (ADR-27 D2)`);
+      }
+      if (!Number.isFinite(contribution.rawDelta)) {
+        cannotSerialize(`${field} contributions[${i}].rawDelta is not a finite number (got ${String(contribution.rawDelta)}) (ADR-27 D2)`);
+      }
+    });
+  }
+}
+
 // --- Top level ---
 
 /**
@@ -704,6 +782,8 @@ function readDecisionLog(raw: unknown): DecisionLog {
  * Pure: no file-system I/O — writing the returned string anywhere is the caller's job.
  */
 export function serialize(state: SimulationState): string {
+  assertDecisionLogMatchesEventLog(state.eventLog, state.decisionLog);
+  assertCanonicalStressEvents(state.eventLog);
   return JSON.stringify({
     version: SAVE_FORMAT_VERSION,
     clock: state.clock,
