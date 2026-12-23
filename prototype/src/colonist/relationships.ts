@@ -16,6 +16,8 @@
 // `pairView` is restricted to M10's own rules, M12 encounter conjunctions, S3, replay, and
 // inspector pair-level output — it is never a decision input.
 
+import { RELATIONSHIP_TUNING } from "../config/tuning.js";
+
 export type ColonistId = string;
 
 export function assertSafeColonistId(id: ColonistId, field = "colonist id"): void {
@@ -184,24 +186,9 @@ export function pairView(store: RelationshipStore, colonistAId: ColonistId, colo
 // operations are pure and atomic over a single pair record, and neither draws from S1's PRNG
 // (chance stays owned by S1/M12, upstream of the interaction fact this module receives). ---
 
-// ponytail: calibration magnitudes below are provisional Stage 2 values kept local to this
-// module rather than config/tuning.ts and config/constants.ts, to hold this build step's file
-// footprint to colonist/relationships.ts only. Fold into the config split (constants.ts for the
-// ADR-12 range, tuning.ts for the rest) once a later slice touches those files anyway.
-
 /** Affinity score range every direction is clamped within (ADR-12: continuous score, −100 to +100). */
 const AFFINITY_SCORE_MIN = -100;
 const AFFINITY_SCORE_MAX = 100;
-
-/** provisional — Stage 2 relationship calibration. */
-const RELATIONSHIP_TUNING = {
-  /** provisional — minimum absolute delta in either direction for an interaction to enter bounded history (ADR-12 "significant interaction"). */
-  significantChangeThreshold: 5,
-  /** provisional — bounded history capacity per pair record (ADR-20 D6/Required Invariant 5). */
-  historyBound: 12,
-  /** provisional — extended-avoidance atrophy magnitude applied per elapsed tick, each direction (ADR-12: "Extended avoidance... Negative drift... Low"). */
-  atrophyPerTick: 0.02,
-} as const;
 
 function clampAffinity(value: number): number {
   return Math.min(AFFINITY_SCORE_MAX, Math.max(AFFINITY_SCORE_MIN, value));
@@ -326,6 +313,17 @@ export function applyInteraction(store: RelationshipStore, fact: InteractionFact
 }
 
 /**
+ * Applies one direction's atrophy step under #176 C1's floor (design/confrontation-runaway-fix.md
+ * §6.1): never below `atrophyFloorAffinity`, and a direction already below the floor is left
+ * exactly as it is (atrophy never moves it up either).
+ */
+function atrophiedAffinity(affinity: number, delta: number): number {
+  const floor = RELATIONSHIP_TUNING.atrophyFloorAffinity;
+  if (affinity < floor) return affinity;
+  return clampAffinity(Math.max(floor, affinity - delta));
+}
+
+/**
  * Applies extended-avoidance atrophy (ADR-20 D7, D4) to every materialized, eligible pair, in
  * canonical pair order (Update-Order Integration, Phase 3). A pair is eligible only if it has a
  * recorded `lastInteractionTick` — an absent pair, or one somehow materialized without a prior
@@ -333,6 +331,12 @@ export function applyInteraction(store: RelationshipStore, fact: InteractionFact
  * merely because time passed (D4). No-ops (unchanged store, no consequences) when the store has
  * no eligible pairs or `elapsedDuration` is not positive. Pure, atomic per pair record, clamped,
  * no PRNG.
+ *
+ * #176 C1 (design/confrontation-runaway-fix.md §6.1) — "extended" avoidance, as ADR-18 states
+ * it: a pair is eligible only once `currentTick − lastInteractionTick ≥ atrophyGraceTicks`, and
+ * atrophy never takes a direction below `atrophyFloorAffinity` (Tense/Hostile boundary), so
+ * avoidance alone can never make a pair Hostile. A pair whose step moves neither direction (both
+ * at or below the floor) is left untouched and emits no consequence.
  *
  * `excludedPairs` — Stage 2 Slice 6b: generalized from a single pair to a set (still optional,
  * still defaults to none excluded) because promoting every colonist to full simulation means
@@ -342,7 +346,12 @@ export function applyInteraction(store: RelationshipStore, fact: InteractionFact
  * anticipated at multi-colonist scale ("Sparse storage remains cheap at 3, 8, and 24
  * colonists") — no storage shape, ownership, or invariant changes.
  */
-export function applyAtrophy(store: RelationshipStore, elapsedDuration: number, excludedPairs?: readonly PairKey[]): RelationshipWriteResult {
+export function applyAtrophy(
+  store: RelationshipStore,
+  currentTick: number,
+  elapsedDuration: number,
+  excludedPairs?: readonly PairKey[],
+): RelationshipWriteResult {
   if (elapsedDuration <= 0) return { store, consequences: [] };
 
   const delta = RELATIONSHIP_TUNING.atrophyPerTick * elapsedDuration;
@@ -357,9 +366,16 @@ export function applyAtrophy(store: RelationshipStore, elapsedDuration: number, 
       if (excludedKeys.has(`${min}\0${max}`)) continue;
       const record = store.pairs[min]![max]!;
       if (record.lastInteractionTick === null) continue; // D4: never-interacted pairs are not eligible
+      if (currentTick - record.lastInteractionTick < RELATIONSHIP_TUNING.atrophyGraceTicks) continue; // #176 C1: not yet "extended" avoidance
 
-      const resultingMinTowardMaxAffinity = clampAffinity(record.minTowardMaxAffinity - delta);
-      const resultingMaxTowardMinAffinity = clampAffinity(record.maxTowardMinAffinity - delta);
+      const resultingMinTowardMaxAffinity = atrophiedAffinity(record.minTowardMaxAffinity, delta);
+      const resultingMaxTowardMinAffinity = atrophiedAffinity(record.maxTowardMinAffinity, delta);
+      if (
+        resultingMinTowardMaxAffinity === record.minTowardMaxAffinity &&
+        resultingMaxTowardMinAffinity === record.maxTowardMinAffinity
+      ) {
+        continue; // #176 C1: both directions at or below the floor — nothing happened
+      }
       const updated: PairRecord = {
         ...record,
         minTowardMaxAffinity: resultingMinTowardMaxAffinity,

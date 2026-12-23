@@ -6,6 +6,7 @@
 // required rejections, round-trip fidelity/ordering, and malformed load leaving input untouched.
 
 import { describe, expect, it } from "vitest";
+import { RELATIONSHIP_TUNING } from "../config/tuning.js";
 import {
   ABSENT_PAIR_PERSPECTIVE,
   applyAtrophy,
@@ -308,9 +309,12 @@ describe("applyInteraction — write path (ADR-20 D7)", () => {
 });
 
 describe("applyAtrophy — write path (ADR-20 D7, D4)", () => {
+  /** A tick past every fixture's grace window (#176 C1); fixtures interact at tick ≤ 10. */
+  const PAST_GRACE = RELATIONSHIP_TUNING.atrophyGraceTicks + 10;
+
   it("no-ops on an absent/unmaterialized store: unchanged store, no consequences", () => {
     const store = createRelationshipStore();
-    const result = applyAtrophy(store, 100);
+    const result = applyAtrophy(store, PAST_GRACE, 100);
     expect(result.store).toEqual(store);
     expect(result.consequences).toEqual([]);
   });
@@ -337,7 +341,7 @@ describe("applyAtrophy — write path (ADR-20 D7, D4)", () => {
       },
     };
 
-    const result = applyAtrophy(store, 50);
+    const result = applyAtrophy(store, PAST_GRACE, 50);
 
     expect(result.consequences).toHaveLength(1);
     expect(result.consequences[0]).toMatchObject({ kind: "atrophy", pair: ["alice", "bob"] });
@@ -345,21 +349,22 @@ describe("applyAtrophy — write path (ADR-20 D7, D4)", () => {
     expect(result.store.pairs["carol"]!["dave"]).toBe(neverInteracted);
   });
 
-  it("moves affinity negatively in both directions, clamped, and is pure/atomic per pair record", () => {
+  it("moves affinity negatively in both directions, stops at the Tense floor, and is pure/atomic per pair record (#176 C1)", () => {
     const record: PairRecord = {
       pair: ["alice", "bob"],
       minTowardMaxAffinity: 10,
-      maxTowardMinAffinity: -99,
+      maxTowardMinAffinity: -30,
       history: [],
       lastInteractionTick: 0,
     };
     const store: RelationshipStore = { pairs: { alice: { bob: record } } };
 
-    const result = applyAtrophy(store, 1000); // large elapsed duration to force both directions to move/clamp
+    const result = applyAtrophy(store, PAST_GRACE, 1000); // 0.02 × 1000 = 20 per direction
 
     const updated = result.store.pairs["alice"]!["bob"]!;
-    expect(updated.minTowardMaxAffinity).toBeLessThan(record.minTowardMaxAffinity);
-    expect(updated.maxTowardMinAffinity).toBe(-100); // clamped
+    expect(updated.minTowardMaxAffinity).toBeCloseTo(-10, 10);
+    expect(updated.maxTowardMinAffinity).toBe(RELATIONSHIP_TUNING.atrophyFloorAffinity); // −50 would cross the floor
+    expect(result.consequences[0]).toMatchObject({ kind: "atrophy", maxTowardMinDelta: -10 });
     // Original store and record are untouched (purity).
     expect(store.pairs["alice"]!["bob"]).toBe(record);
     expect(record.minTowardMaxAffinity).toBe(10);
@@ -374,7 +379,7 @@ describe("applyAtrophy — write path (ADR-20 D7, D4)", () => {
       lastInteractionTick: 0,
     };
     const store: RelationshipStore = { pairs: { alice: { bob: record } } };
-    const result = applyAtrophy(store, 0);
+    const result = applyAtrophy(store, PAST_GRACE, 0);
     expect(result.store).toBe(store);
     expect(result.consequences).toEqual([]);
   });
@@ -398,7 +403,7 @@ describe("applyAtrophy — write path (ADR-20 D7, D4)", () => {
       },
     };
 
-    const result = applyAtrophy(store, 100, [
+    const result = applyAtrophy(store, PAST_GRACE, 100, [
       ["alice", "bob"],
       ["dave", "erin"],
     ]);
@@ -420,10 +425,54 @@ describe("applyAtrophy — write path (ADR-20 D7, D4)", () => {
       lastInteractionTick: 0,
     };
     const store: RelationshipStore = { pairs: { alice: { bob: record } } };
-    const withEmpty = applyAtrophy(store, 50, []);
-    const withUndefined = applyAtrophy(store, 50, undefined);
+    const withEmpty = applyAtrophy(store, PAST_GRACE, 50, []);
+    const withUndefined = applyAtrophy(store, PAST_GRACE, 50, undefined);
     expect(withEmpty.store).toEqual(withUndefined.store);
     expect(withEmpty.consequences).toEqual(withUndefined.consequences);
+  });
+
+  describe("#176 C1 — extended avoidance: grace window and floor (design/confrontation-runaway-fix.md §6.1)", () => {
+    const G = RELATIONSHIP_TUNING.atrophyGraceTicks;
+    const F = RELATIONSHIP_TUNING.atrophyFloorAffinity;
+    const pairAt = (min: number, max: number, lastInteractionTick: number): RelationshipStore => ({
+      pairs: {
+        alice: {
+          bob: { pair: ["alice", "bob"], minTowardMaxAffinity: min, maxTowardMinAffinity: max, history: [], lastInteractionTick },
+        },
+      },
+    });
+
+    it("leaves a pair untouched until G ticks have passed since its last interaction, then applies", () => {
+      const store = pairAt(0, 0, 500);
+      const inside = applyAtrophy(store, 500 + G - 1, 1);
+      expect(inside.store).toBe(store);
+      expect(inside.consequences).toEqual([]);
+      const atGrace = applyAtrophy(store, 500 + G, 1);
+      expect(atGrace.consequences).toHaveLength(1);
+      expect(atGrace.store.pairs["alice"]!["bob"]!.minTowardMaxAffinity).toBeCloseTo(-RELATIONSHIP_TUNING.atrophyPerTick, 12);
+    });
+
+    it("never moves a direction below the floor, and never touches a direction already below it", () => {
+      const store = pairAt(F, -75, 0);
+      const result = applyAtrophy(store, PAST_GRACE, 10_000);
+      expect(result.store).toBe(store); // nothing moved
+      expect(result.consequences).toEqual([]);
+
+      const mixed = applyAtrophy(pairAt(F + 0.01, -75, 0), PAST_GRACE, 10_000);
+      const updated = mixed.store.pairs["alice"]!["bob"]!;
+      expect(updated.minTowardMaxAffinity).toBe(F);
+      expect(updated.maxTowardMinAffinity).toBe(-75);
+      expect(mixed.consequences).toHaveLength(1);
+      expect(mixed.consequences[0]).toMatchObject({ maxTowardMinDelta: 0 });
+    });
+
+    it("M3: atrophy alone takes a Bonded pair no lower than Tense — never Hostile", () => {
+      let store = pairAt(90, 90, 0);
+      for (let tick = 1; tick <= 20_000; tick++) store = applyAtrophy(store, tick, 1).store;
+      expect(perspective(store, "alice", "bob").affinity).toBe(F);
+      expect(perspective(store, "alice", "bob").state).toBe("tense");
+      expect(perspective(store, "bob", "alice").state).toBe("tense");
+    });
   });
 });
 

@@ -658,7 +658,7 @@ export function tick(state: SimulationState, deltaTicks: number): TickResult {
       excludedPairs.push(canonicalPairId(id, activeSocialPartner));
     }
   }
-  const atrophyResult = applyAtrophy(relationships, deltaTicks, excludedPairs);
+  const atrophyResult = applyAtrophy(relationships, clock.tick, deltaTicks, excludedPairs);
   relationships = atrophyResult.store;
   relationshipConsequences.push(...atrophyResult.consequences);
 
@@ -798,7 +798,7 @@ export function tick(state: SimulationState, deltaTicks: number): TickResult {
       moduleId: o.moduleId,
       stressLevel: runtimes.get(o.id)!.colonist.stress.level,
     }));
-    const detected = detectConfrontations(conflictObservations, relationships, prng);
+    const detected = detectConfrontations(conflictObservations, relationships, prng, clock.tick);
     prng = detected.prng;
     for (const fire of detected.fired) {
       const interaction = applyInteraction(relationships, {
