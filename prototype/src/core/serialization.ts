@@ -41,7 +41,7 @@ import type { DecisionLog, DecisionRecord, EventLog, EventRecord } from "../reco
 import { validateSimulationState, type ColonistRuntime, type SimulationState, type TickEvent } from "../simulation/tick.js";
 
 /** The current save format version — bump on any incompatible SimulationState shape change. */
-export const SAVE_FORMAT_VERSION = 8; // v8: Stage 2 Slice 8 — Confrontation / In Conflict (ADR-25: inConflictUntilTick, hostileProximityConflict, confrontationOccurred).
+export const SAVE_FORMAT_VERSION = 9; // v9: ADR-27 — decisions stored once (decisionLog rebuilt from eventLog on load), stressEvaluated persisted as seven numbers. v8: ADR-25 Confrontation / In Conflict.
 
 const GOAL_STATUSES: readonly GoalStatus[] = ["active", "suspended", "blocked", "completed", "abandoned"];
 const EXECUTION_STATUSES: readonly ExecutionStatus[] = ["inProgress", "interrupted", "completed", "aborted"];
@@ -497,12 +497,18 @@ function readDecisionOutcome(raw: unknown, field: string): DecisionOutcome {
 // --- TickEvent — one structural validator per closed union variant (tick.ts owns the union
 // itself; this only checks that a saved event has the shape its own `kind` promises). ---
 
-function readStressContribution(raw: unknown, field: string): StressContribution {
-  const o = expectObject(raw, field);
-  return {
-    id: expectOneOf(o.id, STRESS_CHANNEL_IDS, `${field}.id`),
-    rawDelta: expectNumber(o.rawDelta, `${field}.rawDelta`),
-  };
+/**
+ * ADR-27 D2/D4: a persisted stressEvaluated event is `{ kind, d }` where `d[i]` is the rawDelta of
+ * STRESS_CHANNEL_IDS[i]. The v8 `contributions` form, a missing `d`, or a `d` that is not exactly
+ * seven finite numbers is rejected; nothing is reordered, filled in or rounded.
+ */
+function readStressContributions(o: Record<string, unknown>, field: string): StressContribution[] {
+  if (Object.hasOwn(o, "contributions")) fail(`"${field}.contributions" is not part of save format v9 (use "d", ADR-27 D2)`);
+  const d = expectArray(o.d, `${field}.d`);
+  if (d.length !== STRESS_CHANNEL_IDS.length) {
+    fail(`"${field}.d" must hold exactly ${STRESS_CHANNEL_IDS.length} numbers (got ${d.length})`);
+  }
+  return STRESS_CHANNEL_IDS.map((id, i) => ({ id, rawDelta: expectNumber(d[i], `${field}.d[${i}]`) }));
 }
 
 function readTickEvent(raw: unknown, field: string, knownColonistIds: ReadonlySet<string>): TickEvent {
@@ -625,12 +631,7 @@ function readTickEvent(raw: unknown, field: string, knownColonistIds: ReadonlySe
               ),
       };
     case "stressEvaluated":
-      return {
-        kind: "stressEvaluated",
-        contributions: expectArray(o.contributions, `${field}.contributions`).map((c, i) =>
-          readStressContribution(c, `${field}.contributions[${i}]`),
-        ),
-      };
+      return { kind: "stressEvaluated", contributions: readStressContributions(o, field) };
     case "confrontationOccurred": {
       // ADR-25 D2a / D4: full payload schema + load rejection rules.
       const colonistAId = expectString(o.colonistAId, `${field}.colonistAId`);
@@ -676,25 +677,41 @@ function readEventLog(raw: unknown, knownColonistIds: ReadonlySet<string>): Even
   });
 }
 
-function readDecisionLog(raw: unknown): DecisionLog {
-  const entries = expectArray(raw, "decisionLog");
-  let previousTick = -1;
+/**
+ * ADR-27 D1: `decisionLog` is never read from the document. It is rebuilt as one
+ * `{ seq, tick, outcome }` per `decision` event in `eventLog`, in order, sharing the event's
+ * outcome object — exactly what records/logs.ts's appendTickRecords produces at run time. The
+ * outcome was already validated by readTickEvent; the wrapper rules the persisted log used to be
+ * checked against (seq strictly increasing in the shared eventLog numbering, tick non-decreasing)
+ * are re-checked here on the rebuilt list.
+ */
+function rebuildDecisionLog(eventLog: EventLog): DecisionLog {
+  const decisionLog: DecisionRecord[] = [];
   let previousSeq = -1;
-  return entries.map((entryRaw, i): DecisionRecord => {
-    const field = `decisionLog[${i}]`;
-    const o = expectObject(entryRaw, field);
-    const seq = expectNonNegativeInteger(o.seq, `${field}.seq`);
-    // decisionLog's seq is drawn from the SHARED eventLog numbering space (records/logs.ts's
-    // appendTickRecords), not decisionLog's own array index — a decision record only exists
-    // for the (sparse) subset of events that were decisions, so seq is strictly increasing
-    // across decisionLog entries but not contiguous with them.
-    if (seq <= previousSeq) fail(`"${field}.seq" must strictly increase across decisionLog entries (got ${seq} after ${previousSeq})`);
-    previousSeq = seq;
-    const tick = expectNonNegativeInteger(o.tick, `${field}.tick`);
-    if (tick < previousTick) fail(`"${field}.tick" must not decrease (got ${tick} after ${previousTick})`);
-    previousTick = tick;
-    return { seq, tick, outcome: readDecisionOutcome(o.outcome, `${field}.outcome`) };
-  });
+  let previousTick = -1;
+  for (const record of eventLog) {
+    if (record.event.kind !== "decision") continue;
+    const field = `decisionLog[${decisionLog.length}] (rebuilt from eventLog seq ${record.seq})`;
+    if (record.seq <= previousSeq) fail(`"${field}.seq" must strictly increase across decisionLog entries (got ${record.seq} after ${previousSeq})`);
+    if (record.tick < previousTick) fail(`"${field}.tick" must not decrease (got ${record.tick} after ${previousTick})`);
+    previousSeq = record.seq;
+    previousTick = record.tick;
+    decisionLog.push({ seq: record.seq, tick: record.tick, outcome: record.event.outcome });
+  }
+  return decisionLog;
+}
+
+/**
+ * ADR-27 D2 persisted form of the event log: a stressEvaluated record is written as
+ * `{ kind: "stressEvaluated", d: [rawDelta × 7] }` in STRESS_CHANNEL_IDS order (the D2 precondition
+ * has already checked that order). Every other record is written as the same object.
+ */
+function encodeEventLog(eventLog: EventLog): readonly unknown[] {
+  return eventLog.map((record) =>
+    record.event.kind === "stressEvaluated"
+      ? { seq: record.seq, tick: record.tick, event: { kind: "stressEvaluated", d: record.event.contributions.map((c) => c.rawDelta) } }
+      : record,
+  );
 }
 
 // --- Serialize preconditions (ADR-27 D1, D2). A failure here is a programming error in the
@@ -792,8 +809,8 @@ export function serialize(state: SimulationState): string {
     colonists: state.colonists, // ADR-22 D3: serialized in stored (canonical) order; already JSON-safe
     prng: state.prng,
     hasBootstrapped: state.hasBootstrapped,
-    eventLog: state.eventLog,
-    decisionLog: state.decisionLog,
+    eventLog: encodeEventLog(state.eventLog), // ADR-27 D2: stressEvaluated as seven numbers
+    // ADR-27 D1: no decisionLog key — load rebuilds it from eventLog's decision events.
     relationships: serializeRelationshipStore(state.relationships),
     socialOffers: state.socialOffers, // already JSON-safe; validated (never repaired) on load by socialOffers.ts (ADR-21 D5)
   });
@@ -818,6 +835,8 @@ export function deserialize(json: string): SimulationState {
   if (version !== SAVE_FORMAT_VERSION) {
     throw new Error(`Unsupported save format version: ${version} (expected ${SAVE_FORMAT_VERSION})`);
   }
+  // ADR-27 D4: the log is never read from the document, so a present one could only disagree silently.
+  if (Object.hasOwn(o, "decisionLog")) fail(`"decisionLog" is not part of save format v9 (it is rebuilt from eventLog, ADR-27 D1)`);
 
   const clock = deserializeClock(JSON.stringify(o.clock));
   // The clock's tick is threaded in so memory formation ticks can be cross-checked against
@@ -827,15 +846,23 @@ export function deserialize(json: string): SimulationState {
   // against exactly its id set.
   const knownColonistIds = new Set(colonists.map((r) => r.colonist.identity.id));
 
+  // Read in the same order as the state literal below always used, so which error a malformed save
+  // reports first is unchanged; eventLog is read up front only because decisionLog derives from it.
+  const world = readWorld(o.world);
+  const policy = readPolicy(o.policy);
+  const prng = deserializePrng(JSON.stringify(o.prng));
+  const hasBootstrapped = expectBoolean(o.hasBootstrapped, "hasBootstrapped");
+  const eventLog = readEventLog(o.eventLog, knownColonistIds);
+
   const state: SimulationState = {
     clock,
-    world: readWorld(o.world),
-    policy: readPolicy(o.policy),
+    world,
+    policy,
     colonists,
-    prng: deserializePrng(JSON.stringify(o.prng)),
-    hasBootstrapped: expectBoolean(o.hasBootstrapped, "hasBootstrapped"),
-    eventLog: readEventLog(o.eventLog, knownColonistIds),
-    decisionLog: readDecisionLog(o.decisionLog),
+    prng,
+    hasBootstrapped,
+    eventLog,
+    decisionLog: rebuildDecisionLog(eventLog),
     relationships: deserializeRelationshipStore(o.relationships, knownColonistIds, clock.tick),
     // ADR-21 D5: the social offer slice validates against the same known-colonist set and
     // loaded clock as relationships — socialOffers.ts owns its own rules, this module calls in.
