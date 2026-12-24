@@ -67,7 +67,7 @@ import {
   suspendGoal,
   type Goal,
 } from "../decision/goals.js";
-import { decideFromCandidates, type DecisionOutcome } from "../decision/decide.js";
+import { decideFromCandidates, outranksActionably, type DecisionOutcome } from "../decision/decide.js";
 import { isTaskComplete, resolveTask, taskDefinition, type TaskId, type TaskResolution } from "../task/tasks.js";
 import {
   createPendingOffer,
@@ -567,6 +567,34 @@ function resumeSuspended(
  * mini-tick. "World evolution" (phase 2) is a no-op in Stage 1/2: nothing in the minimal
  * station changes on its own — only execution consequences change it.
  */
+/**
+ * The F1 guard's slot logic (#183 / #184), as a pure function so every branch stays unit-tested
+ * even where `tick()` can no longer reach it (ADR-28 removes the in-tick same-key re-commit that
+ * used to create the duplicate; pre-#193 v9 saves can still hold one). When an offer-backed goal
+ * is abandoned (expiry, decline, double-booking), clear the goal with key `goalKey` from EVERY
+ * slot it backs, not just the first match: the current slot only when no execution is running
+ * there, the suspended slot only when no execution is parked there. A goal WITH an execution is
+ * not backed by this offer (an offer-backed goal begins executing only on acceptance), so it stays
+ * — clearing it would strand its execution. Behaviour identical to the inline version it replaces.
+ */
+export function abandonOfferBackedGoalSlots(
+  colonist: ColonistRuntime["colonist"],
+  execution: Execution | null,
+  suspendedExecution: Execution | null,
+  goalKey: string,
+): ColonistRuntime["colonist"] {
+  let result = colonist;
+  if (result.currentGoal?.key === goalKey && execution === null) {
+    abandonGoal(result.currentGoal); // legality check — active/blocked → abandoned
+    result = withCurrentGoal(result, null);
+  }
+  if (result.suspendedGoal?.key === goalKey && suspendedExecution === null) {
+    abandonGoal(result.suspendedGoal);
+    result = withSuspendedGoal(result, null); // offer-backed suspension has no parked execution
+  }
+  return result;
+}
+
 export function tick(state: SimulationState, deltaTicks: number): TickResult {
   if (deltaTicks !== BASE_TICKS_PER_STEP) {
     throw new Error(
@@ -747,7 +775,10 @@ export function tick(state: SimulationState, deltaTicks: number): TickResult {
   // STRUCTURAL-only snapshot: every social (voluntary, tier-5) candidate is the lowest priority
   // tier that exists, so it can never satisfy `tier < currentGoal.tier` — `nearbyColonists`
   // content is therefore provably irrelevant to whether an interruption or suspension-resolution
-  // fires. The REAL candidates (content-accurate, from the shared basis) are generated
+  // fires. ADR-28 (#193): a higher-tier candidate counts only if it is tier 1 or actionable;
+  // actionability of tiers 1–4 reads only module function, foodStock, policy and skills — all
+  // present in this structural snapshot — so the answer equals Phase 5's Filter stage for every
+  // candidate that can outrank. The REAL candidates (content-accurate, from the shared basis) are generated
   // separately in Phase 5 for the actual decision — this phase does not cache/reuse them.
   // Unconditional per colonist — it must run even when another trigger already fired, because it
   // determines whether the current goal needs to be *properly suspended* (goal-system's suspend
@@ -760,7 +791,8 @@ export function tick(state: SimulationState, deltaTicks: number): TickResult {
 
     let interrupted = false;
     if (rt.colonist.currentGoal !== null && rt.colonist.currentGoal.status === "active") {
-      const outranksCurrent = tierCandidates.some((c) => c.tier < rt.colonist.currentGoal!.tier);
+      // ADR-28: only an actionable (or tier-1) higher-tier candidate interrupts (#193).
+      const outranksCurrent = outranksActionably(tierCandidates, rt.colonist.currentGoal.tier, rt.colonist.identity.skills, structuralSnapshot);
       if (outranksCurrent) {
         events.push({
           kind: "higherPriorityCondition",
@@ -778,7 +810,8 @@ export function tick(state: SimulationState, deltaTicks: number): TickResult {
     // resolve is resolved in favor of the new interruption.
     let resumed = false;
     if (!interrupted && rt.colonist.suspendedGoal !== null) {
-      const outranksSuspended = tierCandidates.some((c) => c.tier < rt.colonist.suspendedGoal!.tier);
+      // ADR-28: the same predicate as the interruption check, so the two cannot diverge.
+      const outranksSuspended = outranksActionably(tierCandidates, rt.colonist.suspendedGoal.tier, rt.colonist.identity.skills, structuralSnapshot);
       if (!outranksSuspended) {
         events.push({ kind: "suspensionResolved", goalKey: rt.colonist.suspendedGoal.key });
         setTriggered(id);
@@ -1006,15 +1039,7 @@ export function tick(state: SimulationState, deltaTicks: number): TickResult {
     // tick under the same key this newer offer derives. It stays where it is; clearing it would
     // strand its execution (the mirror-image one-sided pair).
     const abandonInitiatorGoal = (): void => {
-      if (colonist.currentGoal?.key === goalKey && execution === null) {
-        abandonGoal(colonist.currentGoal); // legality check — active/blocked → abandoned
-        colonist = withCurrentGoal(colonist, null);
-      }
-      const parkedExecution = runtimes.get(offer.initiatorId)!.suspendedExecution;
-      if (colonist.suspendedGoal?.key === goalKey && parkedExecution === null) {
-        abandonGoal(colonist.suspendedGoal);
-        colonist = withSuspendedGoal(colonist, null); // offer-backed suspension has no parked execution
-      }
+      colonist = abandonOfferBackedGoalSlots(colonist, execution, runtimes.get(offer.initiatorId)!.suspendedExecution, goalKey);
     };
     const declineWithFriction = (reason: OfferResolutionReason): void => {
       resolved("declined", reason);

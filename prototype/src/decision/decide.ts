@@ -100,6 +100,30 @@ function partitionByActionability(
   return { actionable, blocked };
 }
 
+/**
+ * ADR-28 (#193): whether any candidate COUNTS as outranking a goal of tier `goalTier` — the one
+ * predicate behind both Phase 4 checks in tick.ts (decision-loop §2 trigger 2, interruption, and
+ * trigger 6, suspension resolution). A candidate counts when it is of a strictly higher priority
+ * (lower tier number) AND either is tier 1 (station survival: never filtered by actionability,
+ * exactly as filterToWinningTier above treats it — ADR-01) or is actionable by decision-loop §3's
+ * own definition (an eligible, available serving task exists). A blocked tier 2–4 candidate never
+ * counts, so it can neither re-interrupt every tick nor keep a suspended goal parked; it starts to
+ * count on the tick it becomes actionable. Pure; no PRNG, no state.
+ */
+export function outranksActionably(
+  candidates: readonly GoalCandidate[],
+  goalTier: PriorityTier,
+  skills: readonly string[],
+  snapshot: WorldSnapshot,
+): boolean {
+  return candidates.some(
+    (c) =>
+      c.tier < goalTier &&
+      (c.tier === 1 ||
+        candidateActionability(c.source, c.relatedNeed, c.relatedColonistId, c.relatedSocialTaskId, skills, snapshot).found),
+  );
+}
+
 interface WinningTier {
   readonly tier: PriorityTier;
   /** Actionable candidates only, stable order — what Select (§4) actually chooses among. */

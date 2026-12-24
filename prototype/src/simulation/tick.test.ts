@@ -576,13 +576,14 @@ describe("social offer/response protocol (Stage 2 Slice 5 — design D1–D9, AD
     expect(result.state.relationships.pairs).toEqual({}); // expiry applies no relationship effect
   });
 
-  // Issue #176 finding F1. A low Purpose need makes a tier-4 candidate that always outranks the
-  // tier-5 offer-backed goal (Phase 4 interrupts it) and is always blocked (Purpose has no
-  // serving task), so Phase 5 suspends the goal and then decides among tier-5 candidates again.
-  // When that decision re-commits the same intent, the still-pending offer is reused and the
-  // initiator holds the offer's goal key in BOTH slots. If Phase 6 then abandons the offer's goal
-  // (expiry, double-booking), it must clear both slots; clearing only the current one strands the
-  // suspended copy with no pending offer, which validateSimulationState rejects.
+  // Issue #176 finding F1 (#183 / #184). Before #193 / ADR-28, a low Purpose need made a tier-4
+  // candidate that outranked the tier-5 offer-backed goal (Phase 4 interrupted it) while always
+  // blocked (Purpose has no serving task), so Phase 5 suspended the goal and re-committed the same
+  // intent: the initiator held the offer's goal key in BOTH slots, and Phase 6's abandonment had
+  // to clear both. ADR-28 stops a blocked candidate from interrupting, so these fixtures no longer
+  // reach that path through tick(); they now pin the normal path. The guard itself
+  // (abandonOfferBackedGoalSlots) keeps its tests below: pure-function tests for every branch, and
+  // pre-#193 v9 saves that still hold the duplicate (design/blocked-candidate-interruption.md §6.1).
   function lowPurposeOfferState(seed: number, offerOverrides: Partial<SocialOffer>): SimulationState {
     const base = pendingOfferState(seed, offerOverrides);
     const c1 = base.colonists[0]!.colonist;
@@ -627,40 +628,39 @@ describe("social offer/response protocol (Stage 2 Slice 5 — design D1–D9, AD
     };
   }
 
-  /** The F1 path: Phase 4 interrupts the offer's goal, and Phase 5 re-commits the very same key. */
-  function expectSameKeyRecommitted(events: readonly TickEvent[]): void {
-    const key = "voluntary:social:conversation:zeke";
-    expect(events).toContainEqual({ kind: "higherPriorityCondition", interruptedGoalKey: key, interruptedTier: 5 });
-    expect(events.some((e) => e.kind === "decision" && e.outcome.kind === "commit" && e.outcome.goal.key === key)).toBe(true);
+  /** ADR-28: the blocked low-Purpose candidate interrupts nothing, so no same-key re-commit happens. */
+  function expectNoInterruptionOrRecommit(events: readonly TickEvent[]): void {
+    expect(events.some((e) => e.kind === "higherPriorityCondition")).toBe(false);
+    expect(events.some((e) => e.kind === "decision")).toBe(false);
   }
 
-  it("F1: offer expiry the same tick the interrupted goal is re-committed clears both slots instead of crashing", () => {
-    // Seed 1: the Phase 5 decision re-commits conversation:zeke after the interruption.
+  it("F1 fixture under ADR-28: a blocked low Purpose no longer interrupts the offer's goal; the offer expires on the normal path and clears the goal", () => {
     const state = lowPurposeOfferState(1, { expiresAtTick: freeStart + 1 });
 
     const result = tick(state, 1);
 
-    expectSameKeyRecommitted(result.events);
+    expectNoInterruptionOrRecommit(result.events);
     const offer = result.state.socialOffers.offers[0]!;
     expect(offer.status).toBe("expired");
     expect(offer.reason).toBe("timeout");
     expect(result.state.colonists[0]!.colonist.currentGoal).toBeNull();
     expect(result.state.colonists[0]!.colonist.suspendedGoal).toBeNull();
     expect(result.state.colonists[0]!.suspendedExecution).toBeNull();
+    validateSimulationState(result.state);
   });
 
-  it("F1: a double-booking cancellation the same tick the interrupted goal is re-committed clears both slots instead of crashing", () => {
-    // Seed 6: same re-commit, but c1's offer (id 1) loses to yara's earlier offer to zeke.
+  it("F1 fixture under ADR-28: the double-booked offer is cancelled on the normal path and clears the goal", () => {
     const state = withEarlierOfferToZeke(lowPurposeOfferState(6, { id: 1 }));
 
     const result = tick(state, 1);
 
-    expectSameKeyRecommitted(result.events);
+    expectNoInterruptionOrRecommit(result.events);
     const offer = result.state.socialOffers.offers.find((o) => o.id === 1)!;
     expect(offer.status).toBe("cancelled");
     expect(offer.reason).toBe("responderUnavailable");
     expect(result.state.colonists[0]!.colonist.currentGoal).toBeNull();
     expect(result.state.colonists[0]!.colonist.suspendedGoal).toBeNull();
+    validateSimulationState(result.state);
   });
 
   /** c1 is mid-conversation with zeke (its offer was accepted earlier), with a low Purpose need and no pending offer of its own. */
@@ -673,24 +673,20 @@ describe("social offer/response protocol (Stage 2 Slice 5 — design D1–D9, AD
     };
   }
 
-  it("F1 guard: a cancelled re-commit leaves a suspended goal that has a parked execution in place", () => {
-    // Seed 6: the interruption parks c1's in-progress conversation with its goal, the decision
-    // re-commits conversation:zeke as a NEW offer, and yara's earlier offer to zeke
-    // double-books it. Only the new current copy is the cancelled offer's goal; the parked one
-    // belongs to the earlier, accepted offer and must stay suspended together with its execution.
+  it("F1 fixture under ADR-28: a running conversation is not interrupted by a blocked low Purpose and keeps running", () => {
     const state = withEarlierOfferToZeke(lowPurposeConversationInProgress(6));
 
     const result = tick(state, 1);
 
-    expectSameKeyRecommitted(result.events);
-    const offer = result.state.socialOffers.offers.find((o) => o.initiatorId === "c1")!;
-    expect(offer.status).toBe("cancelled");
-    expect(offer.reason).toBe("responderUnavailable");
+    expectNoInterruptionOrRecommit(result.events);
     const c1 = result.state.colonists[0]!;
-    expect(c1.colonist.currentGoal).toBeNull();
-    expect(c1.colonist.suspendedGoal?.key).toBe("voluntary:social:conversation:zeke");
-    expect(c1.suspendedExecution?.taskId).toBe("conversation");
-    expect(c1.suspendedExecution?.status).toBe("interrupted");
+    expect(c1.colonist.currentGoal?.key).toBe("voluntary:social:conversation:zeke");
+    expect(c1.execution?.taskId).toBe("conversation");
+    expect(c1.execution?.status).toBe("inProgress");
+    expect(c1.colonist.suspendedGoal).toBeNull();
+    expect(c1.suspendedExecution).toBeNull();
+    expect(result.state.socialOffers.offers.filter((o) => o.initiatorId === "c1")).toEqual([]); // no new offer was created
+    validateSimulationState(result.state);
   });
 
   /**
@@ -1902,9 +1898,9 @@ function stepTicks(initial: SimulationState, ticks: number): readonly ReturnType
  * starts. zeke also holds his own valid idlePresence pair so his decision loop stays out of these
  * tests, and his stress baseline matches his actual stress so no spurious Condition memory forms.
  */
-function pendingComfortState(seed = 7, offerOverrides: Partial<SocialOffer> = {}): SimulationState {
+function pendingComfortState(seed = 7, offerOverrides: Partial<SocialOffer> = {}, c1Purpose = 0.5): SimulationState {
   const freeStart = policy.workTicks + policy.restTicks;
-  const base = stateAtTickOfDay(freeStart, { social: { level: 0.45, ticksBelowLow: 0 }, purpose: { level: 0.5, ticksBelowLow: 0 } }, seed);
+  const base = stateAtTickOfDay(freeStart, { social: { level: 0.45, ticksBelowLow: 0 }, purpose: { level: c1Purpose, ticksBelowLow: 0 } }, seed);
   const tickNow = base.clock.tick;
   const goal = commitGoal(
     {
@@ -2109,23 +2105,39 @@ describe("Stage 2 Slice 9 — accepted Comfort real-run consequences (validation
     expect(perspective(result.state.relationships, "zeke", "c1").affinity).toBe(affinityBefore.zeke);
   });
 
-  it("accumulates positive mutualSupportCrisis affinity but cannot reach ADR-16 relational-memory significance on its provisional tuning", () => {
+  it("a Comfort sustained through the free period reaches ADR-16 relational-memory significance (#193 / ADR-28)", () => {
     // §10 asks that an accepted Comfort form a relational memory "when ADR-16's significance
-    // criteria are met (or documents ... why a smaller-magnitude interaction did not)". This is
-    // that documentation, measured rather than assumed. comfortAffinityDeltaPerTick is 0.04, so
-    // relationshipChangeSignificance (15) needs ~375 crediting ticks; a Comfort accepted at the
-    // start of the free period sustains a few hundred and still lands short. That is calibration
-    // feedback for the Comfort design's own deferred DQ-2 (the sibling of the validation plan's
-    // Finding 4 for Confrontation) — this slice records it and changes no tuning.
+    // criteria are met". Stage 2 (Slice 9) recorded that it did not: the Comfort ended after 333
+    // ticks at affinity 13.32. design/blocked-candidate-interruption.md §6.2 showed why: c1's
+    // Purpose starts at 0.5, decays 0.0003/tick and crosses its low threshold (0.4) after ~333
+    // ticks, and the blocked tier-4 lowNeed:purpose candidate (no serving task) then interrupted the
+    // tier-5 Comfort. Under ADR-28 a blocked candidate interrupts nothing, so the Comfort runs the
+    // whole free period: comfortAffinityDeltaPerTick 0.04 × 479 ticks ≈ 19.16 ≥ 15. No tuning change.
     const steps = stepTicks(pendingComfortState(), policy.freeTicks);
     const comfortTicks = steps.filter((s) => runtimeOf(s.state, "c1").execution?.taskId === "comfort").length;
-    expect(comfortTicks).toBeGreaterThan(policy.freeTicks / 2); // genuinely sustained, not a one-tick brush
+    expect(comfortTicks).toBe(policy.freeTicks - 1); // every tick after acceptance
+    expect(steps.some((s) => s.events.some((e) => e.kind === "higherPriorityCondition"))).toBe(false);
 
     const affinity = perspective(steps[steps.length - 1]!.state.relationships, "c1", "zeke").affinity;
     expect(affinity).toBeGreaterThan(0); // positive and both-directional, as D7's table requires
     expect(perspective(steps[steps.length - 1]!.state.relationships, "zeke", "c1").affinity).toBeGreaterThan(0);
-    expect(affinity).toBeLessThan(MEMORY_TUNING.relationshipChangeSignificance);
-    expect(steps.some((s) => s.events.some((e) => e.kind === "memoryFormed" && e.memoryType === "relational"))).toBe(false);
+    expect(affinity).toBeGreaterThanOrEqual(MEMORY_TUNING.relationshipChangeSignificance);
+    expect(affinity).toBeCloseTo(19.16, 6); // = the pre-#193 build's own Purpose-0.9 result (design §6.2)
+    expect(steps.some((s) => s.events.some((e) => e.kind === "memoryFormed" && e.memoryType === "relational"))).toBe(true);
+  });
+
+  it("counterfactual: the same Comfort with c1's Purpose starting high (never low) gives the identical result, so Purpose no longer decides it (#193 §6.2)", () => {
+    // On main before ADR-28 this pair differed (Purpose 0.5: 333 ticks / 13.32 / no memory;
+    // Purpose 0.9: 479 / 19.16 / memory). Under ADR-28 the Purpose variable has no effect.
+    const summary = (purpose: number) => {
+      const steps = stepTicks(pendingComfortState(7, {}, purpose), policy.freeTicks);
+      return {
+        comfortTicks: steps.filter((s) => runtimeOf(s.state, "c1").execution?.taskId === "comfort").length,
+        affinity: perspective(steps[steps.length - 1]!.state.relationships, "c1", "zeke").affinity,
+        relationalMemory: steps.some((s) => s.events.some((e) => e.kind === "memoryFormed" && e.memoryType === "relational")),
+      };
+    };
+    expect(summary(0.5)).toEqual(summary(0.9));
   });
 
   it("completes the accepted Comfort at the free-period boundary with a completion event and cleared comfort goal/execution", () => {
