@@ -1,8 +1,8 @@
 # Design — Blocked Higher-Tier Candidates Must Not Interrupt (#193)
 
-**Version:** 0.1.1
+**Version:** 0.2.0 (closes ChatGPT review round 1 of PR #198 at `5ac23fc`: P1 ×2, P2 ×1; see Changelog)
 **Phase:** Phase 3 — Stage 3 (food-out decision churn)
-**Status:** Proposed. Option A recommended; awaiting ChatGPT design review and Human choice. No `prototype/src` change is made by this document; the code change is a separate PR after the Human picks a rule.
+**Status:** Proposed. Option A recommended; ChatGPT review round 1 (PR #198 at `5ac23fc`) returned Changes requested with Option A kept; v0.2.0 addresses it and awaits round 2, then the Human's answers to Q1–Q4. Plan only: no `prototype/src` change is made by this document. The rule itself is drafted as ADR-28 (`ai-studio/adr/0028-actionable-interruption-rule.md`, Proposed, in this PR); code starts only after ADR-28 is Accepted and #177's baseline is on `main`.
 **Author:** Claude (Planner)
 **Tracks:** GitHub issue #193. Related: #177 (Stage 3 measurement — runs first, per Human), #176 (C1 merged as #194; C2 waits for ADR-26), #186 / ADR-27 (save v9, merged as #195).
 **Authority (treated as authoritative):** ADR-01 priority resolution order and "Critical: colonist overrides shift assignment and immediately seeks satisfaction" (`design/architecture-decision-set.md`); ADR-02 "all events are condition-triggered, not clock-triggered"; `design/decision-loop.md` v0.1.0 §2 (re-decision triggers, commitment stickiness), §3 (actionability, fall-through), §5 (task failure), DQ-D5; `design/goal-system.md` v0.1.0 lifecycle (Interrupted = suspend, not destroy) and Risk 3 (oscillation).
@@ -57,7 +57,7 @@ Why this is consistent with the existing design:
 
 Why the structural snapshot is enough for R1/R2: actionability of a tier 1–4 candidate reads only module function, `foodStock`, policy permission and skills (`tasks.ts` `checkEligibility` / `checkAvailability`). `nearbyColonists`, the only field the Phase 5 snapshot adds, is read only by tier-5 social candidates, and a tier-5 candidate can never satisfy `c.tier < T`. `world` is not written between Phase 4 and the end of Phase 5 (`tick.ts`: the only reassignment of `world` after L595 is in the execution & consequences phase, Phase 6, L1173). So R1's answer equals what the Phase 5 Filter stage would decide for every candidate that can outrank.
 
-Tier 1 is exempt, exactly as in `decide.ts` (`filterToWinningTier`: tier 1 is adopted unconditionally, never queried). Stage 1/2 generate no survival candidates (`goals.ts` `generateSurvivalCandidates` returns `[]`), so this branch cannot be exercised end to end today (§9).
+**Tier 1 exception (stated exactly, review P2).** A tier-1 (station survival) candidate counts as outranking in R1 and R2 **whether or not it is actionable**: it interrupts any goal of tier 2–5 and keeps any suspended goal of tier 2–5 parked for as long as it exists. This mirrors `decide.ts` (`filterToWinningTier`: tier 1 is adopted unconditionally and never queried for actionability; ADR-01 "immediate behavioral override, all colonists, no exceptions"; personality-traits B6). Stage 1/2 generate no survival candidates (`goals.ts` `generateSurvivalCandidates` returns `[]`), so this branch cannot be reached through `tick()` today. It is therefore tested at the predicate level (§10): the code PR exports the predicate as a pure function and unit-tests it with a synthetic tier-1 candidate that has no serving task.
 
 ## 4. Scenario tests (`c1v9/foodOut193.spike.test.ts`)
 
@@ -124,7 +124,21 @@ At 3 colonists the wall-time gain is small (total 5.1 / 4.9 / 5.3 s main vs 5.2 
 
 ### 6.1 F1 regression tests ×3 (`simulation/tick.test.ts` "F1: offer expiry…", "F1: a double-booking cancellation…", "F1 guard: a cancelled re-commit…")
 
-Their fixture (`lowPurposeOfferState`) reaches the F1 path through a blocked `lowNeed:purpose` interrupting a tier-5 conversation, after which Phase 5 re-commits the same key. Under Option A that interruption no longer happens, so the fixture no longer reaches the path. Argument that the path is unreachable through `tick()` under Option A: a re-commit of the interrupted key needs an interruption whose outranking candidate the Phase 5 Filter does not adopt; under R1 the outranking candidate is actionable on a snapshot that agrees with Phase 5 for every candidate of tier 1–4 (§3), and the Filter adopts the highest actionable tier. Proposal for the code PR: keep #184's guard code unchanged as a safeguard, and replace the three tests' expectation with "this fixture no longer interrupts and the offer resolves normally", stating why in the test comment. Open question Q4.
+**Why they fail.** Their fixture (`lowPurposeOfferState`) reaches the F1 path through a blocked `lowNeed:purpose` interrupting a tier-5 conversation, after which Phase 5 re-commits the same key. Under Option A that interruption no longer happens, so the fixture no longer reaches the path. Argument that the path is unreachable through `tick()` under Option A: a re-commit of the interrupted key needs an interruption whose outranking candidate the Phase 5 Filter does not adopt; under R1 the outranking candidate is actionable on a snapshot that agrees with Phase 5 for every candidate of tier 2–4 (§3), and the Filter adopts the highest actionable tier. A tier-1 candidate is adopted unconditionally, so it is never followed by a same-key re-commit either.
+
+**What the code PR does (review P1-1: the guard must keep real tests, not only a run scan).**
+
+1. #184's guard code (`abandonInitiatorGoal` in Phase 6 of `tick.ts`) stays unchanged in behaviour.
+2. The three tests are re-targeted to the normal path ("this fixture no longer interrupts and the offer resolves normally"), with the reason in the test comment.
+3. **Pre-#193 v9 regression fixtures.** A v9 save written by `main` before #193 can still hold the F1 duplicate (the same goal key in the current and suspended slots, backed by one pending offer), and v9 saves keep loading after this change. The code PR commits such saves as test fixtures, generated on `main` `ed5ec5b` by the existing F1 fixtures run for one tick (generator and checker in the project files `c1v9/f1-fixtures/`), and asserts on the Option A build, after each event: the expected slots and offer status, `validateSimulationState`, and a save/load round trip that is byte-identical. Spike results on the Option A build:
+
+| Fixture (generated on `main`) | Next tick on Option A | Slots after | Validate / save-load |
+|---|---|---|---|
+| Duplicate + pending offer, offer expires next tick (seed 1) | `suspensionResolved`, offer `expired`/`timeout` | current and suspended both cleared | pass / byte-identical |
+| Duplicate + pending offer, current copy has no execution, suspended copy has a parked `conversation` execution (seed 6) | `suspensionResolved`, `executionResumed`, offer `accepted`, `executionBegun` | one active copy running `conversation`, suspended slot empty | pass / byte-identical |
+
+   The code PR's parked fixture must give the parked execution non-zero progress (the spike's had 0), so the test can tell whether the accepted offer on the resume tick keeps the resumed progress or restarts it, and must assert which happens. If it restarts, that is reported as a finding, not hidden.
+4. **Cancellation branch.** A loaded state cannot reach the double-booking cancellation of the duplicate's own offer: load validation allows one pending offer per responder (ADR-21 D5, checked in the spike: a fixture with two pending offers to `zeke` is rejected on load), and offer ids only grow, so no lower-id pending offer for the same responder can exist or appear later. To keep this branch tested, the code PR moves the slot-clearing logic of `abandonInitiatorGoal` into an exported pure function (no behaviour change) and unit-tests it: duplicate with no executions → both slots cleared; current copy with a running execution → kept; suspended copy with a parked execution → kept together with its execution; only one slot holding the key → only that slot cleared. The existing in-tick F1 guard tests that still pass under Option A (for example "a new offer expiring the tick its key's parked execution resumes leaves the resumed execution running") stay unchanged.
 
 ### 6.2 Slice 9 Comfort real-run test (`tick.test.ts` "…cannot reach ADR-16 relational-memory significance on its provisional tuning")
 
@@ -134,22 +148,29 @@ Their fixture (`lowPurposeOfferState`) reaches the F1 path through a blocked `lo
 | c1 → zeke affinity at the end | 13.32 | 19.16 |
 | Relational memory formed | no | yes |
 
-On `main` the Comfort ends at step 333 because a blocked `lowNeed:purpose` interrupts it and the re-decision picks `voluntary:idle` (probe: every one of the 3 interruptions lists `lowNeed:purpose` as the only blocked candidate). Counterfactual on `main` itself, no rule change: the same fixture with c1's Purpose started at 0.9 instead of 0.5 (so it never drops below its low threshold, 0.4, within the free period, and no blocked `lowNeed:purpose` candidate exists) gives 479 Comfort ticks, affinity 19.16 and a relational memory, identical to Option A. So the difference is caused by the blocked-candidate interruption alone. So the recorded Stage 2 observation "Comfort's provisional delta cannot reach significance across a whole free period" was produced by this bug, not by the tuning; the validation plan's revision-4 note that hunger-decay interruption explains the shortfall does not match this probe. Under Option A an accepted Comfort sustained through the free period does form a relational memory, which is the first branch of `stage-2-validation-plan.md` §10 ("forms a relational memory … when ADR-16's significance criteria are met"). No tuning changes. The code PR would flip this test's expectation and correct the plan's note. Open question Q3.
+On `main` the Comfort ends at step 333 because a blocked `lowNeed:purpose` interrupts it and the re-decision picks `voluntary:idle` (probe: every one of the 3 interruptions lists `lowNeed:purpose` as the only blocked candidate). Counterfactual on `main` itself, no rule change: the same fixture with c1's Purpose started at 0.9 instead of 0.5 (so it never drops below its low threshold, 0.4, within the free period, and no blocked `lowNeed:purpose` candidate exists) gives 479 Comfort ticks, affinity 19.16 and a relational memory, identical to Option A. So the difference is caused by the blocked-candidate interruption alone. The variable is c1's Purpose: it starts at 0.5, decays 0.0003 per tick and crosses its low threshold 0.4 after about 333 ticks, the exact step where the Comfort ends. The recorded Stage 2 observation "Comfort's provisional delta cannot reach significance across a whole free period" was produced by this bug, not by the tuning; the validation plan's revision-4 note that hunger-decay interruption explains the shortfall does not match this probe. Under Option A an accepted Comfort sustained through the free period does form a relational memory, which is the first branch of `stage-2-validation-plan.md` §10 ("forms a relational memory … when ADR-16's significance criteria are met"). No tuning changes. The code PR flips this test's expectation and adds the counterfactual as its own test (same fixture on the Option A build and, as recorded evidence, on `main` with Purpose 0.9). The old observation is kept as history in `stage-2-validation-plan.md`: the note is not deleted but marked superseded by #193, with the variable and the counterfactual stated. Open question Q3.
 
 ### 6.3 #170 real-run pin (`main.test.ts` "#170 — an interaction-formed relational memory changes a later choice in a real run")
 
-The seed-31 trajectory changes from day 2, the memory formed at tick 14404 on `main` does not form, and the block's setup throws (`target` undefined), aborting its 5 tests. The code PR re-pins it the same way C1 did (`design/confrontation-runaway-fix.md` §6.6 route (b)): search seeds over 14 days on the new build for a run where an interaction-formed relational memory flips a later choice, with the counterfactual and save/load checks unchanged. Same-build replay only.
+The seed-31 trajectory changes from day 2, the memory formed at tick 14404 on `main` does not form, and the block's setup throws (`target` undefined), aborting its 5 tests. The replacement must meet the same four requirements C1 was held to, unchanged (`design/confrontation-runaway-fix.md` §6.6, from `design/relational-memory-influence.md` §7 F2 / §8; review P1-2):
+
+1. **Real interaction, on its own.** The memory forms inside `run()` from a real interaction: the formation tick carries an interaction on that pair, and the interaction deltas inside the formation window reach `relationshipChangeSignificance` (15) on their own, with no atrophy share and no cool-off share.
+2. **Counterfactual.** Removing exactly that one memory, one tick before the later decision, flips that decision, and every other decision-log row is identical.
+3. **Save/load.** A save after formation and before the decision, loaded and continued, is byte-identical to the uninterrupted run.
+4. **Nothing hand-authored.** Default roster, default tuning, seed found by a real search.
+
+Search order, as in C1 §6.6: (a) a positive interaction-formed memory that flips a later choice toward the remembered colonist; (b) a negative Confrontation-formed memory, including the cumulative route (two or more Confrontations on the same pair at least W apart, |−24| ≥ 15), runs of at least 14 days. The PR reports every seed searched and which qualified. **If seeds 1–50 give no scenario that meets all four, the code PR stops and brings it to the Human; it does not lower any requirement, hand-author a fixture or change tuning.** Same-build replay only.
 
 ## 7. Documents, ADR, save format
 
-- **`design/decision-loop.md` amendment (Tier 3, v0.1.0 → v0.2.0)**, proposed text:
-  - §2 trigger 2: "A higher-priority condition appears — an **actionable** candidate of a higher tier exists (§3's definition). A blocked higher-tier candidate does not interrupt; it becomes a trigger on the tick it becomes actionable."
-  - §2 trigger 6: "Resolution of the condition that caused a suspension — no actionable candidate of a higher tier than the suspended goal remains (same test as trigger 2)."
-  - DQ-D5: first half answered for interruption ("a blocked candidate re-checks every tick for actionability, without a re-decision; it re-decides when it becomes actionable"). The second half (Blocked-state onset, any player-visible signal for a starving colonist who keeps working) stays open.
-- **ADR.** Proposed: no new ADR. ADR-01's order and ADR-02's condition-triggered rule are kept, and the change applies decision-loop §3's existing actionability definition. However, `ai-studio/governance/change-management.md` ("What Triggers an ADR") lists "a choice where multiple reasonable alternatives existed and were evaluated", which this is. Open question Q2.
+- **ADR-28 (new, Proposed, in this PR):** `ai-studio/adr/0028-actionable-interruption-rule.md` records R1, R2, the tier-1 exception, the snapshot argument and the options weighed (A–D). `ai-studio/governance/change-management.md` ("What Triggers an ADR") requires an ADR for "a choice where multiple reasonable alternatives existed and were evaluated", which this is (review P2). Number: 0026 is held by the C2 cool-off ADR (drafted in its own thread, not on `main` yet) and 0027 is save v9, so this takes 0028; checked against `main` `ed5ec5b` and open PRs on 2026-12-24. ADR-28 must be Accepted before the code PR starts.
+- **`design/decision-loop.md` amendment (Tier 3, v0.1.0 → v0.2.0)**, made in the code PR after ADR-28 is Accepted, proposed text:
+  - §2 trigger 2: "A higher-priority condition appears — a candidate of a higher tier exists that is **actionable** (§3's definition), or is a tier-1 survival candidate (tier 1 is never filtered by actionability, ADR-01). A blocked tier 2–4 candidate does not interrupt; it becomes a trigger on the tick it becomes actionable (ADR-28)."
+  - §2 trigger 6: "Resolution of the condition that caused a suspension — no candidate of a higher tier than the suspended goal remains that is actionable or tier 1 (the same test as trigger 2, ADR-28)."
+  - DQ-D5: first half answered for interruption ("a blocked tier 2–4 candidate is re-checked every tick for actionability, without a re-decision; it re-decides when it becomes actionable"). The second half (Blocked-state onset, any player-visible signal for a starving colonist who keeps working) stays open.
 - **Save format:** unchanged (v9). No new field.
-- **Replay contract:** same-build replay only. A save or trace made on a build before this change replays differently after it (behaviour change), as with #170 and C1.
-- **`design/stage-2-validation-plan.md`:** correct the Comfort note (§6.2) in the code PR.
+- **Replay contract:** same-build replay only. A save or trace made on a build before this change replays differently after it (behaviour change), as with #170 and C1. Pre-#193 v9 saves still load (§6.1 point 3).
+- **`design/stage-2-validation-plan.md`:** mark the Comfort note superseded by #193, keeping the old text as history (§6.2).
 
 ## 8. Other options (from #193, not re-measured in this round)
 
@@ -161,7 +182,7 @@ A was evaluated first because it is the smallest change, adds no state, and §5 
 
 ## 9. Limits and noticed issues
 
-- Tier 1's exemption is not exercised (no survival candidates exist yet).
+- Tier 1's exemption cannot be reached through `tick()` (no survival candidates exist yet); it is covered only by the predicate-level test (§10).
 - "Food returns" is tested only in a hand-built scenario (S2). No real run restocks food, so post-food-out real-run numbers are permanent starvation.
 - A colonist at hunger 0 keeps working with no visible signal (DQ-D5 second half). Not changed here.
 - Wall time is single-run and rough; the 3-colonist runs show no clear gain.
@@ -170,35 +191,41 @@ A was evaluated first because it is the smallest change, adds no state, and §5 
 
 ## 10. Acceptance criteria for the code PR
 
-- [ ] R1 and R2 implemented through one helper in `tick.ts`; no other `prototype/src` behaviour change; no tuning constant changed.
+- [ ] ADR-28 Accepted by the Human, and #177's baseline merged to `main`, before the code PR starts.
+- [ ] R1 and R2 implemented through one exported pure predicate (candidates, tier, skills, snapshot → boolean), used at both call sites in `tick.ts`; no other `prototype/src` behaviour change; no tuning constant changed; no new state.
+- [ ] Predicate-level tests: an actionable lower-tier-number candidate outranks; a blocked tier 2–4 candidate does not; a synthetic **tier-1** candidate with no serving task **does** outrank; a candidate of equal or lower priority never does.
 - [ ] Scenario tests S1–S4c added to `simulation/tick.test.ts` with the expectations in §4.
-- [ ] §6's tests updated as decided under Q3/Q4, and the #170 pin re-found by seed search; each change explained in the PR.
+- [ ] F1: the three tests re-targeted, the pre-#193 v9 fixtures and the pure-function tests of §6.1 added.
+- [ ] Comfort: test flipped, counterfactual test added, validation-plan note marked superseded (§6.2).
+- [ ] #170: re-pinned under all four requirements of §6.3, or stopped and brought to the Human.
 - [ ] 8 colonists × 10 days, seeds 1–3: post-food-out decisions per colonist-day ≤ 2× the same run's pre-food-out rate (spike: 0.85–1.13×). 3 colonists × 14 days, seeds 1–3, reported.
 - [ ] Same-build determinism (two processes, same SHA-256), save/load round trip and `verifyReplay` from a mid-run save, on 8 colonists × 10 days.
 - [ ] Full `prototype` suite and `tsc` pass in CI.
-- [ ] `decision-loop.md` amended (or ADR written) per Q2, with Human approval recorded.
+- [ ] `decision-loop.md` amended per §7.
 
 ### 10.1 Review checks the Human asked for (must be shown in the code PR, not only asserted)
 
-- **F1 does not regress.** #184's guard code stays unchanged. The PR shows (a) the three F1 tests' fixtures now take the normal path and why (§6.1), (b) the code-level argument in §6.1 checked against the final diff, and (c) no crash and no current-plus-suspended duplicate of one key in the real runs of §5 (8 colonists × 10 days and 3 colonists × 14 days, seeds 1–3), counted by a scan of every tick.
-- **Comfort changes because of the new rule.** The PR includes the §6.2 counterfactual as a test or a recorded run on the PR's base: on `main`, the same fixture without a low Purpose already reaches 479 Comfort ticks and significance; with a low Purpose it stops at 333 only because of blocked `lowNeed:purpose` interruptions. The Option A result must equal the no-low-Purpose `main` result.
-- **The new #170 seed shows the whole cause and effect, not just a passing test.** The re-pinned test must assert each link on the new seed: the relational memory forms from real interactions (which ones, at which ticks), removing exactly that memory one tick before the decision flips the later choice away from the remembered person (ADR-18 D9 person-match), and save/load continuation stays byte-identical. The PR reports how many seeds were searched and how many qualified, and that no tuning or fixture was hand-tuned.
+- **F1 does not regress.** The guard keeps real tests: the pre-#193 v9 fixtures (expiry, parked execution) with validation and byte-identical save/load after each event, and pure-function tests of the cancellation and keep-the-execution branches (§6.1). In addition, a scan of every tick of the §5 real runs finds no crash and no current-plus-suspended duplicate of one key; the scan supports the tests and does not replace them.
+- **Comfort changes because of the new rule.** The counterfactual of §6.2 is in the PR: on `main`, the same fixture with Purpose 0.9 already reaches 479 Comfort ticks and significance; with Purpose 0.5 it stops at 333 only because of blocked `lowNeed:purpose` interruptions. The Option A result must equal the Purpose-0.9 `main` result.
+- **The new #170 seed shows the whole cause and effect.** All four requirements of §6.3, each asserted in the test on the new seed, with the seed search reported; if none qualifies, stop.
 
 ## 11. Implementation scope after approval
 
-1. `prototype/src/simulation/tick.ts` — the helper and two call sites (§3).
-2. `prototype/src/simulation/tick.test.ts`, `prototype/src/main.test.ts` — §4 tests, §6 updates.
-3. `design/decision-loop.md` — §7 amendment (or the ADR).
-4. `design/stage-2-validation-plan.md` — Comfort note.
+1. `prototype/src/simulation/tick.ts` — the exported predicate and its two call sites (§3); `abandonInitiatorGoal`'s slot logic moved into an exported pure function with no behaviour change (§6.1).
+2. `prototype/src/simulation/tick.test.ts`, `prototype/src/main.test.ts` and a predicate test file — §4, §6, §10 tests; pre-#193 v9 fixture files under the prototype's test fixtures.
+3. `design/decision-loop.md` — §7 amendment.
+4. `design/stage-2-validation-plan.md` — Comfort note marked superseded.
 
-Separate PR from this design document. Sequencing: #177's baseline (C1 + v9, before this fix) lands first, per the Human's order, so Stage 3 keeps a measured before/after.
+Separate PR from this design document and from ADR-28. Sequencing, per the Human: #177's baseline (C1 + v9, before this fix) lands on `main` first, so Stage 3 keeps a measured before/after; ADR-28 is Accepted before any code.
 
 ## 12. Open questions for Human
 
-- **Q1:** Adopt Option A (R1 + R2) as the rule for #193?
-- **Q2:** Amend `decision-loop.md` only, or write a short ADR as well?
-- **Q3:** Accept that the Slice 9 Comfort finding reverses (a sustained Comfort now forms a relational memory) and correct the test and the plan note in the code PR?
-- **Q4:** Keep the F1 guard code and re-target its three tests as in §6.1?
+ChatGPT round 1 recommended answers, shown here for the Human to confirm or change (none is a Human decision yet):
+
+- **Q1:** Adopt Option A (R1 + R2) as the rule for #193? *Recommended: yes, R1 + R2, no tuning and no new state.*
+- **Q2:** Amend `decision-loop.md` only, or write a short ADR as well? *Recommended: both — ADR-28 (drafted in this PR) plus the amendment, with ADR-28 Accepted before code.*
+- **Q3:** Accept that the Slice 9 Comfort finding reverses? *Recommended: yes, keeping the old evidence as history with the variable and the counterfactual stated (§6.2).*
+- **Q4:** Keep the F1 guard code and re-target its three tests? *Recommended: yes, plus the pre-#193 v9 regression tests of §6.1.*
 
 ## 13. Decision Log
 
@@ -206,16 +233,18 @@ Separate PR from this design document. Sequencing: #177's baseline (C1 + v9, bef
 |---|---|---|
 | 2026-12-24 | Evaluate Option A first; keep the tier 1 exception; one rule for interruption and suspension-resume; compare against C1 + v9 on the same seeds; no tuning change | Human (task brief) |
 | 2026-12-24 | Option A recommended (this document) | Claude (Planner) — pending Human |
-| 2026-12-24 | Open this as a plan-only Draft PR after #177's Draft PR (#197); answer Q1–Q4 before any code; critical-edge eat/sleep goes to its own issue | Human (#193 thread) |
+| 2026-12-24 | Open this as a plan-only Draft PR after #177's Draft PR (#197); answer Q1–Q4 before any code; critical-edge eat/sleep goes to its own issue (#199) | Human (#193 thread) |
+| 2026-12-25 | Round 1 Changes requested: fix the plan and send round 2; no implementation or merge now; #177's baseline on `main` before #193 code | Human (#193 thread) |
 
 ## 14. Kanban Update
 
 - **Card:** #193
-- **Status:** design drafted; awaiting ChatGPT design review, then Human choice (Q1–Q4)
-- **Changed files:** `design/blocked-candidate-interruption.md` (new)
-- **Next:** Human picks; code PR per §11 after #177's baseline
+- **Status:** design v0.2.0; awaiting ChatGPT review round 2, then Human answers to Q1–Q4 and ADR-28 acceptance
+- **Changed files:** `design/blocked-candidate-interruption.md` (new), `ai-studio/adr/0028-actionable-interruption-rule.md` (new, Proposed)
+- **Next:** round 2 review; code PR per §11 after ADR-28 Accepted and #177's baseline on `main`
 
 ## Changelog
 
+- **0.2.0 (2026-12-25):** closes ChatGPT round 1 (PR #198 at `5ac23fc`). P1-1: §6.1 keeps real F1 guard tests — pre-#193 v9 fixtures (expiry and parked execution, spike-checked on the Option A build with validation and byte-identical save/load) and pure-function tests for the cancellation branch, which a loaded state cannot reach (ADR-21 D5); §10.1 no longer lets a run scan stand in for them. P1-2: §6.3 restates C1 §6.6's four #170 requirements in full, with the stop rule. P2: §3 and §7 state the tier-1 exception exactly in R1/R2 and in the amendment text, §10 adds predicate-level tests, and ADR-28 is drafted (change-management requires an ADR when alternatives were evaluated). §6.2 states the Comfort variable and keeps the old note as history. §12 records round 1's recommended answers, pending the Human.
 - **0.1.1 (2026-12-24):** §6.2 adds the Comfort counterfactual on `main` (Purpose 0.9 → 479 ticks, 19.16, memory forms); §10.1 adds the three review checks the Human asked for (F1, Comfort, #170). Plan-only PR per Human; code waits for Q1–Q4.
 - **0.1.0 (2026-12-24):** first draft — root cause re-checked on `ed5ec5b`, Option A rule, scenario tests, same-commit measurements, test impact, documentation/ADR determination.
