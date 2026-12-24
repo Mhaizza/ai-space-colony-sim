@@ -207,8 +207,8 @@ Provisional starting values (calibration, not architecture): G = 1 day (1,440 ti
 
 - **Determinism:** all three rules are pure functions of persisted state (`lastInteractionTick`, pair history, clock). Same seed → identical run; canonical pair order unchanged; input-order independence holds.
 - **PRNG stream:** refractory pairs stop drawing, so the draw sequence differs from today's `main` after the first Confrontation. Any test that pins a seed-specific trace past that point needs a new pin.
-- **Save format:** stays v8; no new field, no new event kind, no closed-union widening (if 6.3 uses a consequence kind). ADR-25 is unchanged.
-- **Replay:** same-build replay only (the rule already used for #170). A v8 save made before the change loads fine but replays under the new rules, so it is not expected to match its old trace.
+- **Save format:** stays v9 (ADR-27; this line said v8 before ADR-27 and was corrected when ADR-26 was accepted); no new field, no new event kind, no closed-union widening (if 6.3 uses a consequence kind). ADR-25 is unchanged.
+- **Replay:** same-build replay only (the rule already used for #170). A v9 save made before the change loads fine but replays under the new rules, so it is not expected to match its old trace.
 
 ### 6.6 Tests that will change (known today)
 
