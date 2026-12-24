@@ -1,6 +1,6 @@
 # ADR-26 - Hostility Cool-off: a Time-based Return to Tense
 
-**Status:** Proposed (draft revision 2: spike on `main` `ed5ec5b` added; awaiting ChatGPT architecture review and Human acceptance)
+**Status:** Proposed (draft revision 3; awaiting ChatGPT architecture review of the structure and Human acceptance). **Gate C2 is not passed:** the Human ruled on 2026-12-25 that the spike's M1 miss on seed 17 (0.260 > 0.25) stands, and that Gate C2 is measured again after #193 merges (see "Gate C2 status").
 **Date:** 2026-12-24
 **Phase:** Phase 3 - Stage 3 prerequisite (#176 Option C, part C2)
 **Deciders:** Project owner, Technical Architect
@@ -81,7 +81,7 @@ The plan's §3.1 rerun (scratch copy of pre-C1 `main`, the v0.2.1 anchor `lastIn
 
 **Determinism, save/load and replay** (all 16 runs, both arms): the day-7 save round-trips byte-identical; loading it and continuing to day 14 gives the same bytes as the uninterrupted run; `verifyReplay` from the initial state returns `match`. Rerunning cool-off seeds 1, 3 and 17 at 8 colonists gave the same final hash. Wall time for 8 colonists × 14 days: cool-off 55-57 s, baseline 51-53 s. Save on day 14: about 147 MB at 8 colonists in both arms (save size is #177's subject, not this ADR's).
 
-**Focused checks** (spike test file, 10 of 10 pass):
+**Focused checks** (spike test file, 11 of 11 pass in revision 3):
 
 - Boundary tick: the first cool-off step happens at exactly T + Q, never at T + Q − 1. From −100 the pair is Tense at T + Q + 3,000: the 3,001st step lands on the cap because 3,000 floating-point steps of 0.02 end a hair below −40. Refractory is still true at T + W − 1 and false at T + W.
 - Empty history: the anchor is `lastInteractionTick`; a decline before Q ends restarts Q.
@@ -90,6 +90,7 @@ The plan's §3.1 rerun (scratch copy of pre-C1 `main`, the v0.2.1 anchor `lastIn
 - 30 declines from −100: never Tense in (T, T + W]; −43 just before tick T + W's own step and −42.98 after it; eligible at T + W.
 - 30 declines from −90: recovers by T + 3,970.
 - Late decline at T + W − 1 on a recovered pair: Hostile when W ends, eligible at T + W, and it cools again from the next tick with no new Q, because the anchor is still T; Tense at T + W + 24.
+- New Confrontation at T + W after that late decline: the anchor moves to T + W, the first cool-off step comes at T + W + Q, and the pair is refractory until T + 2W − 1.
 - The cool-off never writes history and never moves `lastInteractionTick`.
 - Memory baseline, through real `tick()` calls: on all 3,049 ticks where the pair's only consequence was `"coolOff"`, (affinity − baseline) did not change at all, no relational memory formed, and the pair reached Tense. Saving mid-cooling, loading and continuing gave byte-identical state.
 
@@ -102,6 +103,13 @@ The plan's §3.1 rerun (scratch copy of pre-C1 `main`, the v0.2.1 anchor `lastIn
 - **M1 misses on one seed:** seed 17 at 0.260 against ≤ 0.25. Plan §3.1 saw the same on one seed (0.26).
 - **Cooled pairs park exactly on the boundary.** A pair that cooled sits at −40, so one decline (−0.5) makes it Hostile again. Decline-made Hostile crossings at 8 colonists: baseline 21-30 per run, cool-off 55-69. The new episodes (M4b-2) come from this. Hostility no longer piles up, but the rate stays near 0.2-0.4 per colonist per day on later days, not lower.
 - **Late decline in W:** a decline in the last ticks of W can make a recovered pair eligible and Hostile at T + W (seen once in 53 episodes).
+
+### Gate C2 status (Human ruling, 2026-12-25)
+
+- **Not passed.** M1 on seed 17 at 8 colonists is 0.260 against ≤ 0.25. It is recorded as a miss. Q, r and W are not tuned to make it pass.
+- **Why it is not judged yet:** every 8-colonist Confrontation in the spike happened after food ran out (day 3.3-3.5), and #193 is changing colonist behavior exactly there. A measurement taken before #193 lands would not hold after it.
+- **Re-measure after #193 merges:** on the same `main` commit, run both the baseline and the C2 spike (this ADR's D1-D4, Q = 720, r = 0.02, W = 4,320 unchanged), 3 and 8 colonists, 14 days, seeds 1, 2, 3, 17, and check #170's evidence again (the seed 19 candidate and the §6.6 search). Gate C2 is judged on that run.
+- This ADR can be reviewed and accepted for its structure before then. Accepting it does not pass Gate C2, and the C2 implementation PR does not merge until Gate C2 passes on the post-#193 measurement or the Human rules otherwise.
 
 ### Why an ADR
 
@@ -198,6 +206,7 @@ This narrows ADR-16's input; it adds no formation criterion, memory type or impa
 2. **Ordering constraint, tested as a constant:** `W ≥ Q + (−40 − (−100)) / r + declineMargin`, with `declineMargin = 600` ticks. With W = 4,320, Q = 720, r = 0.02 that is 4,320 ≥ 720 + 3,000 + 600.
 3. **Guarantee, stated narrowly (plan §6.3):** a pair that confronted at T and then receives k declines while cooling reaches `≥ −40` in both directions by `T + Q + (60 + 0.5k) / r`. With the values above that is `≤ T + W` for k ≤ 24. Beyond 24 declines on that one pair inside W, the pair can still be Hostile when W ends and may confront again. That is accepted, measured (M4b-1) and tested (test f); it is a bound, not a failure threshold (test f′).
 4. **Late decline in W:** the guarantee is about first recovery, not about the state at T + W. A pair that recovered can be tipped back below −40 by a decline in the last ticks of W, and is then eligible and Hostile at T + W. Its anchor is still T, so it cools again from the next tick with no new Q (25 ticks per decline). Accepted and tested (test f″); the spike saw it once in 53 episodes.
+5. **Declines never restart Q; a new Confrontation always does.** For a pair with a `directConflict` entry, a decline at any time, including the last ticks of W, leaves the anchor at T and starts no new Q. If that pair confronts again (at T + W or later), the new Confrontation is the newest history entry, so D3's anchor moves to it: the pair waits a new Q from that Confrontation before cooling, and a new W starts from the same tick. Tested (test f‴); the spike saw this once (seed 17, a Confrontation at exactly T + W).
 
 ### D7 - What this ADR does not change
 
@@ -291,6 +300,7 @@ Measured and tested in the C2 PR, which starts only after this ADR is Accepted. 
 - (f) Continuous failure, deterministic and non-clamped: pair at −88/−88, Confrontation at T → −100/−100; declines at T + Q + 100·i for i = 1…30. No tick in (T, T + W] has either direction ≥ −40; both directions are −43 just before tick T + W's own cool-off step (−42.98 after it), and the pair is eligible at T + W.
 - (f′) Same 30-decline schedule starting at −78/−78 → −90 at T: reaches −40 at T + 3,970 ≤ T + W.
 - (g) A full cool-off from −100 to −40 forms no Relational memory for either side, and a real interaction afterwards still forms one from the shifted baseline.
+- (f‴) New Confrontation at T + W after a late decline: the anchor moves to T + W; the first cool-off step is at T + W + Q (none before); the pair is refractory until T + 2W − 1 and eligible at T + 2W.
 - (f″) Late decline: a pair that recovered, then gets a decline at T + W − 1, is Hostile and eligible at T + W, and cools again from the next tick with no new Q (anchor still T).
 - (h) `applyCoolOff` never writes history and never changes `lastInteractionTick` (Invariant 12); it skips `excludedPairs`; it runs after atrophy in canonical pair order.
 - (i) Save after a pair has partly cooled, load, continue: byte-identical to the uninterrupted run (Invariant 15).
@@ -309,6 +319,10 @@ Gate C2 metrics (plan §8), spike roster, 3 and 8 colonists, 14 days, seeds 1, 2
 | M1a, M2, M3, M6-M9 | as Gate C1 | still met |
 
 If M1 or any other target misses, the C2 PR reports the miss and stops; it does not retune Q, r, W, G or F on its own. The Human decides whether to tune, accept or change structure.
+
+**When Gate C2 is measured:** after #193 merges, on one `main` commit, baseline and C2 side by side, plus #170's evidence re-checked (Gate C2 status above). The pre-#193 spike in this ADR is evidence for the structure, not the gate result; on it, Gate C2 is not passed (M1 seed 17 = 0.260).
+
+**First recovery and the state at T + W are reported as two separate results**, never combined: first recovery = the first tick after a Confrontation at which both directions are ≥ −40; state at T + W = whether the pair is Hostile on the tick its W ends, with the reason when it is (a late decline after recovery, or no recovery yet).
 
 ## Decision Log
 
@@ -335,17 +349,19 @@ Decided by the Human on revision 1's open questions:
 4. **Atrophy's memory behavior** stays as on `main` (D4, unchanged).
 5. **On acceptance:** add "Amended by ADR-26 (D6)" to ADR-18's header and "Amended by ADR-26 (D7, Phase 3 line)" to ADR-20's header, and correct the save line in `design/confrontation-runaway-fix.md` §6.5 from v8 to v9.
 6. **No tuning changes** (Q, r, W, G, F), and none made automatically by a gate result.
+7. **(2026-12-25)** Gate C2 is not passed on the pre-#193 spike (M1 seed 17 = 0.260); it is re-measured after #193 merges on the same `main` for baseline and C2, with #170 re-checked. The ADR may go to a Draft PR for structure review meanwhile.
+8. **(2026-12-25)** D6 item 5: declines never restart Q; a new Confrontation resets the anchor and waits a new Q. First recovery and state at T + W are reported apart.
 
 ## Open Questions for the Human (from the spike)
 
-1. **M1 on seed 17 is 0.260 against ≤ 0.25.** The three choices are: accept it as within noise for this gate, tune in the C2 PR with your approval, or treat it as a structure question (question 2). This ADR changes nothing either way.
+1. ~~M1 on seed 17~~ **Decided 2026-12-25:** recorded as not passed; no tuning to pass; Gate C2 re-measured after #193 (Gate C2 status).
 2. **Boundary parking.** A cooled pair stops at exactly −40, one decline from Hostile. That keeps new episodes coming (M4b-2 = 3-7 per 8-colonist run). The choices are: keep −40 (this draft), stop a little above −40 (which changes D1, since the cap would no longer be the Tense boundary), or deal with declines toward Hostile partners (plan F6, a separate design). This draft keeps −40.
-3. **Late decline in W.** A recovered pair can be tipped back in the last ticks of W and confront at exactly T + W. This draft accepts it (it is rare and stays within M2). Confirm.
+3. ~~Late decline in W~~ **Decided 2026-12-25:** a decline alone never restarts Q; a new Confrontation resets the anchor to itself and waits a new Q (D6 item 5).
 
 ## Kanban Update
 
 **Card:** [Phase 3] ADR-26 - Hostility Cool-off (#176 C2)
-**Status:** Proposed - draft revision 2 (spike on `main` `ed5ec5b` added), local only; not pushed. Next: ChatGPT architecture review of this draft, then the Human's go-ahead to open a Draft PR, then Human acceptance.
+**Status:** Proposed - draft revision 3, local only; not pushed. Gate C2 not passed (re-measure after #193). Next: ChatGPT architecture review of this draft, then the Human's go-ahead to open a Draft PR, then Human acceptance.
 **Changed Files:**
   NEW ai-studio/adr/0026-hostility-cool-off.md
 **Validation:** Doc-only. `node tools/ai-workflow/validate-workflow-pack.mjs .` and `git diff --check`. No `prototype/src` change; no tuning change. Spike evidence: scratch copies outside the repository, results in project files `adr-26-cool-off/spike/`.
@@ -354,5 +370,6 @@ Decided by the Human on revision 1's open questions:
 
 ## Revision History
 
+- **Revision 3 (2026-12-25):** Human ruling recorded: Gate C2 not passed on the pre-#193 spike (seed 17 M1 = 0.260), no tuning to pass, re-measure baseline and C2 on the same `main` after #193 merges with #170 re-checked. D6 item 5 states the anchor rule after a late decline (no new Q) vs a new Confrontation (anchor resets, new Q, new W); test (f‴) added and passing in the spike (11/11). First recovery and state at T + W required as separate results.
 - **Revision 2 (2026-12-24):** spike on `main` `ed5ec5b` (C1 + v9) with D1-D4 applied in a scratch copy: Gate C2 table at 3 and 8 colonists, first recovery and state at T + W reported apart, focused boundary / decline / memory-baseline / save-load checks, full test suite, #170 breakage and a replacement candidate (seed 19). Human decisions on revision 1's open questions recorded; new open questions from the spike. Validation tests (a) and (f) corrected to the measured ticks; test (f″) added. No decision text changed.
 - **Revision 1 (2026-12-24):** first draft from `design/confrontation-runaway-fix.md` v0.2.6 §6.3/§6.4 and the C1 Gate results in PR #194, on `main` `ed5ec5b` (C1 + save v9).
