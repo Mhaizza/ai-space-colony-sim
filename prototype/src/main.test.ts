@@ -16,7 +16,7 @@ import { beginExecution } from "./task/execution.js";
 import { taskDefinition } from "./task/tasks.js";
 import { createDefaultPolicy } from "./world/policy.js";
 import { createWorld } from "./world/world.js";
-import { CONFLICT_TUNING, MEMORY_TUNING, TASK_TUNING } from "./config/tuning.js";
+import { CONFLICT_TUNING, MEMORY_TUNING, RELATIONSHIP_TUNING, TASK_TUNING } from "./config/tuning.js";
 import { createFreshMemoryBaselines, tick, type ColonistRuntime, type SimulationState } from "./simulation/tick.js";
 import type { MemoryEntry } from "./colonist/memory.js";
 import { verifyReplay } from "./replay/replay.js";
@@ -624,145 +624,107 @@ describe("Stage 2 Slice 9 — multi-action fixed-seed replay integration (valida
 
 describe("#170 — an interaction-formed relational memory changes a later choice in a real run", () => {
   // design/relational-memory-influence.md §7 F2 / §8 (counterfactual + save/load), re-pinned for
-  // #176 C1 (design/confrontation-runaway-fix.md §6.6 route (b)). Default three-colonist roster,
-  // seed 31, current tuning — nothing hand-authored and no tuning change; found by searching
-  // seeds 1–50 over 14 days. C1's refractory window means a pair now confronts at most once per W,
-  // so the memory forms the cumulative way: c3's memory about c2 at tick 5666 resets c3's baseline
-  // for c2; the pair then confronts at 10064 and again at 14404 (≥ W apart), and those two −12
-  // deltas alone (−24 ≥ 15) form a negative relational memory at 14404. One tick before c3's
-  // free-time decision at 15732, removing exactly that one memory flips c3's choice from talking
-  // with c1 to talking with c2: the remembered aggressor is avoided (ADR-18 D9).
+  // #193 / ADR-28 under the four requirements of design/blocked-candidate-interruption.md §6.3
+  // (= design/confrontation-runaway-fix.md §6.6). ADR-28 changes the run from day 2 (blocked
+  // tier-4 needs no longer interrupt tier-5 activities), so the C1-era seed-31 scenario no longer
+  // forms. Default three-colonist roster, default tuning, nothing hand-authored; found by searching
+  // seeds 1–50 over 14 days (search order route (a) first: a positive interaction-formed memory).
+  // Seed 26: c1's positive memory about c3 forms at tick 5709 from interactions alone (Comfort's
+  // mutualSupportCrisis credit net of decline friction, no atrophy share, no earlier memory about
+  // c3). At c1's free-time decision at 6720, removing exactly that one memory one tick before
+  // flips c1's choice from talking with c3 to talking with c2: the remembered supporter is sought
+  // (ADR-18 D9 person-match).
   const roster = [
     { id: "c2", name: "Zeke", skills: [] as string[], baseTraits: [] as const },
     { id: "c3", name: "Ana", skills: [] as string[], baseTraits: [] as const },
   ];
-  const PREVIOUS_FORMATION = 5666; // c3's earlier memory about c2 — the baseline the next one is measured from
-  const FIRST_CONFRONTATION = 10064;
-  const FORMED_AT = 14404;
-  const DECISION_TICK = 15732;
-  const initial = createInitialState(31, "c1", "Maya", [], [], roster);
-  const atPrevious = run(initial, PREVIOUS_FORMATION).finalState;
-  const atFormation = run(atPrevious, FORMED_AT - PREVIOUS_FORMATION).finalState;
+  const SEED = 26;
+  const OWNER = "c1";
+  const OTHER = "c3";
+  const FORMED_AT = 5709;
+  const DECISION_TICK = 6720;
+  const initial = createInitialState(SEED, "c1", "Maya", [], [], roster);
+  const atFormation = run(initial, FORMED_AT).finalState;
   const beforeDecision = run(atFormation, DECISION_TICK - 1 - FORMED_AT).finalState;
 
-  const isTarget = (m: MemoryEntry): boolean => m.type === "relational" && m.context.otherId === "c2" && m.formedAtTick === FORMED_AT;
-  const owner = (state: SimulationState) => state.colonists.find((c) => c.colonist.identity.id === "c3")!;
+  const isTarget = (m: MemoryEntry): boolean => m.type === "relational" && m.context.otherId === OTHER && m.formedAtTick === FORMED_AT;
+  const owner = (state: SimulationState) => state.colonists.find((c) => c.colonist.identity.id === OWNER)!;
   const ownerPool = (state: SimulationState): readonly MemoryEntry[] => owner(state).colonist.memory;
   const target = ownerPool(beforeDecision).find(isTarget)!;
   const withoutTarget: SimulationState = {
     ...beforeDecision,
     colonists: beforeDecision.colonists.map((c) =>
-      c.colonist.identity.id !== "c3" ? c : { ...c, colonist: { ...c.colonist, memory: c.colonist.memory.filter((m) => m.id !== target.id) } },
+      c.colonist.identity.id !== OWNER ? c : { ...c, colonist: { ...c.colonist, memory: c.colonist.memory.filter((m) => m.id !== target.id) } },
     ),
   };
   const withMemory = run(beforeDecision, 1).finalState;
   const withoutMemory = run(withoutTarget, 1).finalState;
 
-  it("the memory is relational, negative, about c2, and formed by two Confrontations at least W apart alone", () => {
+  it("requirement 1: the memory is relational, positive, about c3, the first about c3, and formed on a real interaction tick", () => {
     expect(ownerPool(atFormation).filter(isTarget)).toHaveLength(1);
     expect(target).toBeDefined();
     if (target.type !== "relational") throw new Error("expected a relational memory");
-    expect(target.context.direction).toBe("negative");
-    // c3's previous memory about c2 formed at PREVIOUS_FORMATION and reset the per-partner baseline there.
-    expect(
-      ownerPool(atPrevious).some((m) => m.type === "relational" && m.context.otherId === "c2" && m.formedAtTick === PREVIOUS_FORMATION),
-    ).toBe(true);
-    const baseline = owner(atPrevious).relationshipAffinityBaselines.c2!;
-    expect(baseline).toBe(perspective(atPrevious.relationships, "c3", "c2").affinity);
-    // The only Confrontations on the pair in the formation window are the two below, W or more apart.
-    const confrontations = atFormation.eventLog
-      .filter(
-        (r) =>
-          r.tick > PREVIOUS_FORMATION &&
-          r.tick <= FORMED_AT &&
-          r.event.kind === "confrontationOccurred" &&
-          [r.event.colonistAId, r.event.colonistBId].sort().join() === "c2,c3",
-      )
-      .map((r) => r.tick);
-    expect(confrontations).toEqual([FIRST_CONFRONTATION, FORMED_AT]);
-    expect(FORMED_AT - FIRST_CONFRONTATION).toBeGreaterThanOrEqual(CONFLICT_TUNING.confrontationRefractoryTicks);
-    // Nothing else moved c3's view of c2 in the window — no atrophy (the pair sits below the −40
-    // floor), no declines, no positive offset: the movement is exactly the two full −12 deltas.
-    const beforeFormation = run(atPrevious, FORMED_AT - 1 - PREVIOUS_FORMATION).finalState;
-    expect(owner(beforeFormation).relationshipAffinityBaselines.c2).toBe(baseline);
-    expect(perspective(beforeFormation.relationships, "c3", "c2").affinity - baseline).toBe(CONFLICT_TUNING.directConflictAffinityDelta);
-    expect(perspective(atFormation.relationships, "c3", "c2").affinity - baseline).toBe(2 * CONFLICT_TUNING.directConflictAffinityDelta);
-    expect(2 * Math.abs(CONFLICT_TUNING.directConflictAffinityDelta)).toBeGreaterThanOrEqual(MEMORY_TUNING.relationshipChangeSignificance);
+    expect(target.context.direction).toBe("positive");
+    // No earlier relational memory about c3 in c1's pool, so the per-partner baseline was never reset before.
+    expect(ownerPool(atFormation).filter((m) => m.type === "relational" && m.context.otherId === OTHER && m.formedAtTick < FORMED_AT)).toEqual([]);
+    // The formation tick carries an interaction on the pair.
+    expect(pairView(atFormation.relationships, OWNER, OTHER).lastInteractionTick).toBe(FORMED_AT);
   });
 
-  it("tick by tick from the previous formation to this one, c3's view of c2 moves only at the two Confrontations, by a full −12 each, from Confrontation alone", () => {
-    // Review of PR #194, P1: the net −12/−24 above could hide offsetting moves (atrophy, declines,
-    // positive interactions) or a clamped Confrontation. Step the real seed-31 run one tick at a
-    // time and pin every movement of c3→c2 (and c2→c3), its source, and c3's baseline for c2.
-    const delta = CONFLICT_TUNING.directConflictAffinityDelta;
-    const baseline = owner(atPrevious).relationshipAffinityBaselines.c2!;
-    let state = atPrevious;
-    const moves: { tick: number; c3ToC2: number; c2ToC3: number }[] = [];
-    for (let t = PREVIOUS_FORMATION + 1; t <= FORMED_AT; t++) {
-      const beforeC3 = perspective(state.relationships, "c3", "c2").affinity;
-      const beforeC2 = perspective(state.relationships, "c2", "c3").affinity;
-      const historyBefore = pairView(state.relationships, "c2", "c3").history.length;
-      const result = tick(state, 1);
-      state = result.state;
-      expect(state.clock.tick).toBe(t);
-      const afterC3 = perspective(state.relationships, "c3", "c2").affinity;
-      const afterC2 = perspective(state.relationships, "c2", "c3").affinity;
-      if (t < FORMED_AT) {
-        // The baseline is never reset in between (it resets only when a memory about c2 forms).
-        expect(owner(state).relationshipAffinityBaselines.c2).toBe(baseline);
-      }
-      if (afterC3 === beforeC3 && afterC2 === beforeC2) {
-        expect(pairView(state.relationships, "c2", "c3").history.length).toBe(historyBefore);
-        continue;
-      }
-      moves.push({ tick: t, c3ToC2: afterC3 - beforeC3, c2ToC3: afterC2 - beforeC2 });
-      // Every movement is a Confrontation on this pair this tick: its event, and exactly one new
-      // directConflict history entry carrying the full delta in both directions (nothing clamped).
-      expect(
-        result.events.filter(
-          (e) => e.kind === "confrontationOccurred" && [e.colonistAId, e.colonistBId].sort().join() === "c2,c3",
-        ),
-      ).toHaveLength(1);
-      const history = pairView(state.relationships, "c2", "c3").history;
-      const entry = history[history.length - 1]!; // written this tick (tick === t below)
-      expect(entry).toMatchObject({ tick: t, changeSource: "directConflict", minTowardMaxDelta: delta, maxTowardMinDelta: delta });
-      expect(beforeC3 + delta).toBeGreaterThan(-100);
-      expect(beforeC2 + delta).toBeGreaterThan(-100);
+  it("requirement 1, tick by tick: every movement of c1's view of c3 up to formation is an interaction, atrophy never applies, and the interactions alone reach significance", () => {
+    // Step the real seed-26 run one tick at a time. A movement counts as an interaction only if the
+    // pair's lastInteractionTick is that tick; atrophy could apply only once the pair has gone
+    // atrophyGraceTicks without an interaction (#176 C1), which is checked to be false at every
+    // movement — so no atrophy share, and C2's cool-off does not exist on this build.
+    let state = initial;
+    let total = 0;
+    let movements = 0;
+    for (let t = 1; t <= FORMED_AT; t++) {
+      const before = perspective(state.relationships, OWNER, OTHER).affinity;
+      const lastBefore = pairView(state.relationships, OWNER, OTHER).lastInteractionTick;
+      state = tick(state, 1).state;
+      const after = perspective(state.relationships, OWNER, OTHER).affinity;
+      if (after === before) continue;
+      movements++;
+      expect(pairView(state.relationships, OWNER, OTHER).lastInteractionTick).toBe(t);
+      if (lastBefore !== null) expect(t - lastBefore).toBeLessThan(RELATIONSHIP_TUNING.atrophyGraceTicks);
+      total += after - before;
+      if (t < FORMED_AT) expect(ownerPool(state).some(isTarget)).toBe(false);
     }
-    expect(moves).toEqual([
-      { tick: FIRST_CONFRONTATION, c3ToC2: delta, c2ToC3: delta },
-      { tick: FORMED_AT, c3ToC2: delta, c2ToC3: delta },
-    ]);
-    // Same end state as the run the other tests use, and the memory forms on the second Confrontation.
+    expect(movements).toBeGreaterThan(0);
     expect(serialize(state)).toBe(serialize(atFormation));
-    expect(perspective(state.relationships, "c3", "c2").affinity - baseline).toBe(2 * delta);
-    expect(owner(state).relationshipAffinityBaselines.c2).toBe(perspective(state.relationships, "c3", "c2").affinity);
+    // The baseline was the pair's starting affinity (0, absent pair) and is reset to the current
+    // affinity when the memory forms; the interaction movement alone reaches the threshold.
+    expect(perspective(atFormation.relationships, OWNER, OTHER).affinity).toBeCloseTo(total, 9);
+    expect(total).toBeGreaterThanOrEqual(MEMORY_TUNING.relationshipChangeSignificance);
+    expect(owner(atFormation).relationshipAffinityBaselines[OTHER]).toBe(perspective(atFormation.relationships, OWNER, OTHER).affinity);
   }, 60_000);
 
-  it("removing only that memory flips c3's later choice; everything else in the decision is identical", () => {
+  it("requirement 2: removing only that memory one tick before flips c1's later choice; every other decision row is identical", () => {
+    expect(ownerPool(beforeDecision).some(isTarget)).toBe(true); // still in the pool at the decision
     const start = beforeDecision.decisionLog.length;
     const a = withMemory.decisionLog.slice(start);
     const b = withoutMemory.decisionLog.slice(start);
     expect(a.map((r) => r.tick)).toEqual(b.map((r) => r.tick));
     const diverging = a.map((r, i) => [r, b[i]!] as const).filter(([ra, rb]) => JSON.stringify(ra) !== JSON.stringify(rb));
-    expect(diverging).toHaveLength(1); // only c3's decision differs
+    expect(diverging).toHaveLength(1); // only c1's decision differs
     const [ra, rb] = diverging[0]!;
     expect(ra.tick).toBe(DECISION_TICK);
     if (ra.outcome.kind !== "commit" || rb.outcome.kind !== "commit") throw new Error("expected commits");
-    expect(ra.outcome.goal.key).toBe("voluntary:social:conversation:c1");
+    expect(ra.outcome.goal.key).toBe("voluntary:social:conversation:c3"); // the remembered supporter is sought
     expect(rb.outcome.goal.key).toBe("voluntary:social:conversation:c2"); // the flip
     // Same candidates in the same order, same draw.
     expect(ra.outcome.composedWeights.map((w) => w.key)).toEqual(rb.outcome.composedWeights.map((w) => w.key));
     expect(ra.outcome.draws.map((d) => d.value)).toEqual(rb.outcome.draws.map((d) => d.value));
-    // Only candidates naming c2 carry the removed memory, with a negative sign; every other
+    // Only candidates naming c3 carry the removed memory, with a positive sign; every other
     // candidate composes to exactly the same weight in both runs.
     ra.outcome.composedWeights.forEach((wa, i) => {
       const wb = rb.outcome.kind === "commit" ? rb.outcome.composedWeights[i]! : wa;
       const hit = wa.memoryContributions.find((c) => c.memoryId === target.id);
       expect(wb.memoryContributions.some((c) => c.memoryId === target.id)).toBe(false);
-      if (wa.key.endsWith(":c2")) {
-        expect(hit?.influence).toBeLessThan(0);
-        expect(wa.composed).toBeLessThan(wb.composed);
+      if (wa.key.endsWith(`:${OTHER}`)) {
+        expect(hit?.influence).toBeGreaterThan(0);
+        expect(wa.composed).toBeGreaterThan(wb.composed);
       } else {
         expect(hit).toBeUndefined();
         expect(wa.composed).toBe(wb.composed);
@@ -774,8 +736,8 @@ describe("#170 — an interaction-formed relational memory changes a later choic
     // ChatGPT implementation review of PR #175, P1: −1 × 0 is −0 in JavaScript, which JSON
     // writes as 0, and the replay comparator uses Object.is — so a faded negative memory would
     // make a same-build replay from a save report a false divergence. Inject a negative memory
-    // about c1 aged past full fade (recency 0 after 1/recencyDecayPerTick ticks) into c3's pool,
-    // replacing one entry so the pool stays at capacity, then let c3's decision at DECISION_TICK run.
+    // about c2 aged past full fade (recency 0 after 1/recencyDecayPerTick ticks) into c1's pool,
+    // replacing one entry so the pool stays at capacity, then let c1's decision at DECISION_TICK run.
     const fadeTicks = Math.ceil(1 / MEMORY_TUNING.recencyDecayPerTick);
     expect(fadeTicks).toBeLessThanOrEqual(2000);
     const pool = ownerPool(beforeDecision);
@@ -783,23 +745,24 @@ describe("#170 — an interaction-formed relational memory changes a later choic
     const faded: MemoryEntry = {
       id: nextId,
       type: "relational",
-      context: { otherId: "c1", direction: "negative" },
+      context: { otherId: "c2", direction: "negative" },
       formedAtTick: DECISION_TICK - 2000,
       impact: 0.2,
     };
+    const keep = pool.filter((m) => m.id !== target.id);
     const injected: SimulationState = {
       ...beforeDecision,
       colonists: beforeDecision.colonists.map((c) =>
-        c.colonist.identity.id !== "c3" ? c : { ...c, colonist: { ...c.colonist, memory: [...c.colonist.memory.slice(1), faded] } },
+        c.colonist.identity.id !== OWNER ? c : { ...c, colonist: { ...c.colonist, memory: [...keep.slice(keep.length >= pool.length ? 1 : 0), target, faded].slice(-pool.length) } },
       ),
     };
     const final = run(injected, 1).finalState;
-    // Memory ids are per colonist, so pick the contributions by id, value and the c1-naming key
-    // together: only c3's faded memory contributes a zero-magnitude entry to a ":c1" candidate.
+    // Memory ids are per colonist, so pick the contributions by id, value and the c2-naming key
+    // together: only c1's faded memory contributes a zero-magnitude entry to a ":c2" candidate.
     const fadedContributions = final.decisionLog
       .slice(beforeDecision.decisionLog.length)
       .flatMap((r) => (r.outcome.kind === "commit" ? r.outcome.composedWeights : []))
-      .filter((w) => w.key.endsWith(":c1"))
+      .filter((w) => w.key.endsWith(":c2"))
       .flatMap((w) => w.memoryContributions)
       .filter((c) => c.memoryId === faded.id && c.influence === 0); // === matches both +0 and −0
     expect(fadedContributions.length).toBeGreaterThan(0); // the faded memory still person-matches at the decision
@@ -807,20 +770,20 @@ describe("#170 — an interaction-formed relational memory changes a later choic
     expect(verifyReplay(injected, deserialize(serialize(final))).kind).toBe("match");
   });
 
-  it("save/load after formation and before the decision keeps the memory and the choice byte-identical", () => {
+  it("requirement 3: save/load after formation and before the decision keeps the memory and the choice byte-identical", () => {
     const span = DECISION_TICK - FORMED_AT;
     const uninterrupted = run(atFormation, span).finalState;
     const continued = continueRun(serialize(atFormation), span);
     expect(continued.save).toBe(serialize(uninterrupted));
     expect(continued.replay.kind).toBe("match");
-    // The continued run ends in exactly the state the in-memory run reached, which holds c3's
-    // memory-tilted choice (talking with c1, not c2) at the decision tick.
+    // The continued run ends in exactly the state the in-memory run reached, which holds c1's
+    // memory-tilted choice (talking with c3, not c2) at the decision tick.
     expect(continued.save).toBe(serialize(withMemory));
     const reloaded = deserialize(continued.save);
     const start = beforeDecision.decisionLog.length;
     const flipped = withMemory.decisionLog.slice(start).find((r, i) => JSON.stringify(r) !== JSON.stringify(withoutMemory.decisionLog[start + i]))!;
     const reloadedRecord = reloaded.decisionLog.find((r) => r.seq === flipped.seq)!;
     expect(reloadedRecord).toEqual(flipped);
-    expect(reloadedRecord.outcome.kind === "commit" && reloadedRecord.outcome.goal.key).toBe("voluntary:social:conversation:c1");
+    expect(reloadedRecord.outcome.kind === "commit" && reloadedRecord.outcome.goal.key).toBe("voluntary:social:conversation:c3");
   });
 });
