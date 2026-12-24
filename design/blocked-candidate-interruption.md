@@ -241,7 +241,7 @@ Answered by the Human on 2026-12-25 (#193 thread), confirming ChatGPT round 1's 
 
 - **Card:** #193
 - **Status:** plan Approved (round 2 at `ad9a4d1`); Q1–Q4 decided; ADR-28 Accepted
-- **Changed files:** `design/blocked-candidate-interruption.md` (new), `ai-studio/adr/0028-actionable-interruption-rule.md` (new, Proposed)
+- **Changed files:** `design/blocked-candidate-interruption.md` (new), `ai-studio/adr/0028-actionable-interruption-rule.md` (new, Accepted)
 - **Next:** code PR per §11 once #177's baseline is on `main`
 
 ## Changelog
