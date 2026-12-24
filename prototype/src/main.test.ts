@@ -10,7 +10,7 @@ import { advance, createClock } from "./core/clock.js";
 import { createPrng } from "./core/prng.js";
 import { createColonist, withCurrentGoal, withNeeds, withStress } from "./colonist/colonist.js";
 import { createNeeds } from "./colonist/needs.js";
-import { applyInteraction, createRelationshipStore, perspective } from "./colonist/relationships.js";
+import { applyInteraction, createRelationshipStore, pairView, perspective } from "./colonist/relationships.js";
 import { commitGoal } from "./decision/goals.js";
 import { beginExecution } from "./task/execution.js";
 import { taskDefinition } from "./task/tasks.js";
@@ -666,6 +666,55 @@ describe("#170 — an interaction-formed relational memory changes a later choic
     expect(perspective(atFormation.relationships, "c3", "c2").affinity - baseline).toBe(2 * CONFLICT_TUNING.directConflictAffinityDelta);
     expect(2 * Math.abs(CONFLICT_TUNING.directConflictAffinityDelta)).toBeGreaterThanOrEqual(MEMORY_TUNING.relationshipChangeSignificance);
   });
+
+  it("tick by tick from the previous formation to this one, c3's view of c2 moves only at the two Confrontations, by a full −12 each, from Confrontation alone", () => {
+    // Review of PR #194, P1: the net −12/−24 above could hide offsetting moves (atrophy, declines,
+    // positive interactions) or a clamped Confrontation. Step the real seed-31 run one tick at a
+    // time and pin every movement of c3→c2 (and c2→c3), its source, and c3's baseline for c2.
+    const delta = CONFLICT_TUNING.directConflictAffinityDelta;
+    const baseline = owner(atPrevious).relationshipAffinityBaselines.c2!;
+    let state = atPrevious;
+    const moves: { tick: number; c3ToC2: number; c2ToC3: number }[] = [];
+    for (let t = PREVIOUS_FORMATION + 1; t <= FORMED_AT; t++) {
+      const beforeC3 = perspective(state.relationships, "c3", "c2").affinity;
+      const beforeC2 = perspective(state.relationships, "c2", "c3").affinity;
+      const historyBefore = pairView(state.relationships, "c2", "c3").history.length;
+      const result = tick(state, 1);
+      state = result.state;
+      expect(state.clock.tick).toBe(t);
+      const afterC3 = perspective(state.relationships, "c3", "c2").affinity;
+      const afterC2 = perspective(state.relationships, "c2", "c3").affinity;
+      if (t < FORMED_AT) {
+        // The baseline is never reset in between (it resets only when a memory about c2 forms).
+        expect(owner(state).relationshipAffinityBaselines.c2).toBe(baseline);
+      }
+      if (afterC3 === beforeC3 && afterC2 === beforeC2) {
+        expect(pairView(state.relationships, "c2", "c3").history.length).toBe(historyBefore);
+        continue;
+      }
+      moves.push({ tick: t, c3ToC2: afterC3 - beforeC3, c2ToC3: afterC2 - beforeC2 });
+      // Every movement is a Confrontation on this pair this tick: its event, and exactly one new
+      // directConflict history entry carrying the full delta in both directions (nothing clamped).
+      expect(
+        result.events.filter(
+          (e) => e.kind === "confrontationOccurred" && [e.colonistAId, e.colonistBId].sort().join() === "c2,c3",
+        ),
+      ).toHaveLength(1);
+      const history = pairView(state.relationships, "c2", "c3").history;
+      const entry = history[history.length - 1]!; // written this tick (tick === t below)
+      expect(entry).toMatchObject({ tick: t, changeSource: "directConflict", minTowardMaxDelta: delta, maxTowardMinDelta: delta });
+      expect(beforeC3 + delta).toBeGreaterThan(-100);
+      expect(beforeC2 + delta).toBeGreaterThan(-100);
+    }
+    expect(moves).toEqual([
+      { tick: FIRST_CONFRONTATION, c3ToC2: delta, c2ToC3: delta },
+      { tick: FORMED_AT, c3ToC2: delta, c2ToC3: delta },
+    ]);
+    // Same end state as the run the other tests use, and the memory forms on the second Confrontation.
+    expect(serialize(state)).toBe(serialize(atFormation));
+    expect(perspective(state.relationships, "c3", "c2").affinity - baseline).toBe(2 * delta);
+    expect(owner(state).relationshipAffinityBaselines.c2).toBe(perspective(state.relationships, "c3", "c2").affinity);
+  }, 60_000);
 
   it("removing only that memory flips c3's later choice; everything else in the decision is identical", () => {
     const start = beforeDecision.decisionLog.length;
