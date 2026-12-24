@@ -2,7 +2,8 @@
 // pair-record store: one record per materialized colonist pair, never one record per
 // colonist-direction (Option A, rejected — see ADR-20 Options Considered). Ownership
 // discipline (ADR-20 Required Invariant 1): this module is the sole owner of affinity,
-// derived-state rules, atrophy, and pair history. No other module computes or stores this data.
+// derived-state rules, atrophy, the hostility cool-off (ADR-26), and pair history. No other
+// module computes or stores this data.
 //
 // Build step 1: identity, the pair-record type, the absent-pair default, the two reads
 // (`perspective`, `pairView`). Build step 2: `applyInteraction`/`applyAtrophy` (D7) — pure,
@@ -242,6 +243,19 @@ export type RelationshipConsequence =
       readonly maxTowardMinDelta: number;
       readonly resultingMinTowardMaxAffinity: number;
       readonly resultingMaxTowardMinAffinity: number;
+    }
+  | {
+      /**
+       * ADR-26 D3: the hostility cool-off's fact-only consequence. In-memory only — never
+       * persisted, never a `TickEvent`; it lives inside one `tick()` call. It never forms a
+       * Relational memory (ADR-26 D4); `tick.ts` only shifts the owner's baseline by its delta.
+       */
+      readonly kind: "coolOff";
+      readonly pair: PairKey;
+      readonly minTowardMaxDelta: number;
+      readonly maxTowardMinDelta: number;
+      readonly resultingMinTowardMaxAffinity: number;
+      readonly resultingMaxTowardMinAffinity: number;
     };
 
 export interface RelationshipWriteResult {
@@ -384,6 +398,91 @@ export function applyAtrophy(
       nextStore = withPairRecord(nextStore, min, max, updated);
       consequences.push({
         kind: "atrophy",
+        pair: [min, max],
+        minTowardMaxDelta: resultingMinTowardMaxAffinity - record.minTowardMaxAffinity,
+        maxTowardMinDelta: resultingMaxTowardMinAffinity - record.maxTowardMinAffinity,
+        resultingMinTowardMaxAffinity,
+        resultingMaxTowardMinAffinity,
+      });
+    }
+  }
+
+  return { store: nextStore, consequences };
+}
+
+/**
+ * ADR-26 D3 — the pair's cool-off anchor: the `tick` of the newest entry in its persisted
+ * bounded history (any change source), else its `lastInteractionTick`, else `null` (no anchor).
+ * Under #176 C1's guard (only `directConflict` writes history, ADR-26 D6 item 1) the newest
+ * history entry is the pair's last Confrontation, so declines (which move `lastInteractionTick`
+ * but never enter history) cannot restart the cool-off of a pair that has confronted; a pair
+ * with empty history anchors on `lastInteractionTick`, so each decline on it restarts Q.
+ */
+export function coolOffAnchor(record: PairRecord): number | null {
+  let newest: number | null = null;
+  for (const entry of record.history) {
+    if (newest === null || entry.tick > newest) newest = entry.tick;
+  }
+  return newest ?? record.lastInteractionTick;
+}
+
+/** One direction's cool-off step (ADR-26 D1): up by `step`, never above the cap; a direction at or above the cap is left exactly as it is. */
+function cooledAffinity(affinity: number, step: number): number {
+  const cap = RELATIONSHIP_TUNING.coolOffCapAffinity;
+  if (affinity >= cap) return affinity;
+  return Math.min(cap, affinity + step);
+}
+
+/**
+ * ADR-26 D1/D3 — the hostility cool-off, M10's third write path (amends ADR-20 D7). Every
+ * materialized pair with a direction below `coolOffCapAffinity` (−40, the Tense/Hostile
+ * boundary) whose anchor (`coolOffAnchor`) is at least `coolOffDelayTicks` (Q) old moves each
+ * such direction up by `coolOffPerTick` (r) per elapsed tick, never above the cap. Directions
+ * at or above the cap are never moved, up or down (Required Invariant 11).
+ *
+ * In canonical pair order, after atrophy in Phase 3 (ADR-26 D3 update order); skips the same
+ * `excludedPairs` atrophy skips. Never writes pair history, never changes `lastInteractionTick`,
+ * never materializes a pair (Required Invariant 12). A pair with no anchor (empty history and
+ * `lastInteractionTick === null`) is never moved — a normal run cannot make such a pair
+ * Hostile, but a valid v9 save may hold one, and it is skipped, not rejected or repaired
+ * (ADR-26 D3, D6 item 3). Pure, atomic per pair record, no PRNG; emits one `"coolOff"`
+ * consequence per pair it moved. No-ops when `elapsedDuration` is not positive.
+ */
+export function applyCoolOff(
+  store: RelationshipStore,
+  currentTick: number,
+  elapsedDuration: number,
+  excludedPairs?: readonly PairKey[],
+): RelationshipWriteResult {
+  if (elapsedDuration <= 0) return { store, consequences: [] };
+
+  const cap = RELATIONSHIP_TUNING.coolOffCapAffinity;
+  const step = RELATIONSHIP_TUNING.coolOffPerTick * elapsedDuration;
+  const consequences: RelationshipConsequence[] = [];
+  let nextStore = store;
+  const excludedKeys = new Set((excludedPairs ?? []).map(([min, max]) => `${min}\0${max}`));
+
+  const minIds = Object.keys(store.pairs).sort((a, b) => (a < b ? -1 : a > b ? 1 : 0));
+  for (const min of minIds) {
+    const maxIds = Object.keys(store.pairs[min]!).sort((a, b) => (a < b ? -1 : a > b ? 1 : 0));
+    for (const max of maxIds) {
+      if (excludedKeys.has(`${min}\0${max}`)) continue;
+      const record = store.pairs[min]![max]!;
+      if (record.minTowardMaxAffinity >= cap && record.maxTowardMinAffinity >= cap) continue; // nothing below the cap
+      const anchor = coolOffAnchor(record);
+      if (anchor === null) continue; // ADR-26 D3: no anchor, never eligible
+      if (currentTick - anchor < RELATIONSHIP_TUNING.coolOffDelayTicks) continue; // still inside Q
+
+      const resultingMinTowardMaxAffinity = cooledAffinity(record.minTowardMaxAffinity, step);
+      const resultingMaxTowardMinAffinity = cooledAffinity(record.maxTowardMinAffinity, step);
+      const updated: PairRecord = {
+        ...record,
+        minTowardMaxAffinity: resultingMinTowardMaxAffinity,
+        maxTowardMinAffinity: resultingMaxTowardMinAffinity,
+      };
+      nextStore = withPairRecord(nextStore, min, max, updated);
+      consequences.push({
+        kind: "coolOff",
         pair: [min, max],
         minTowardMaxDelta: resultingMinTowardMaxAffinity - record.minTowardMaxAffinity,
         maxTowardMinDelta: resultingMaxTowardMinAffinity - record.maxTowardMinAffinity,

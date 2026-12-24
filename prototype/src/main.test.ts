@@ -675,7 +675,9 @@ describe("#170 — an interaction-formed relational memory changes a later choic
     // Step the real seed-26 run one tick at a time. A movement counts as an interaction only if the
     // pair's lastInteractionTick is that tick; atrophy could apply only once the pair has gone
     // atrophyGraceTicks without an interaction (#176 C1), which is checked to be false at every
-    // movement — so no atrophy share, and C2's cool-off does not exist on this build.
+    // movement — so no atrophy share. ADR-26's cool-off (#176 C2) is on in this build but never
+    // shares in it either: it moves only directions below −40, and c1's view of c3 is checked to
+    // stay at or above −40 at every movement.
     let state = initial;
     let total = 0;
     let movements = 0;
@@ -686,6 +688,7 @@ describe("#170 — an interaction-formed relational memory changes a later choic
       const after = perspective(state.relationships, OWNER, OTHER).affinity;
       if (after === before) continue;
       movements++;
+      expect(before).toBeGreaterThanOrEqual(RELATIONSHIP_TUNING.coolOffCapAffinity);
       expect(pairView(state.relationships, OWNER, OTHER).lastInteractionTick).toBe(t);
       if (lastBefore !== null) expect(t - lastBefore).toBeLessThan(RELATIONSHIP_TUNING.atrophyGraceTicks);
       total += after - before;
