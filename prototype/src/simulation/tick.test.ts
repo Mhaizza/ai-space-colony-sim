@@ -2122,6 +2122,7 @@ describe("Stage 2 Slice 9 — accepted Comfort real-run consequences (validation
     expect(affinity).toBeGreaterThan(0); // positive and both-directional, as D7's table requires
     expect(perspective(steps[steps.length - 1]!.state.relationships, "zeke", "c1").affinity).toBeGreaterThan(0);
     expect(affinity).toBeGreaterThanOrEqual(MEMORY_TUNING.relationshipChangeSignificance);
+    expect(affinity).toBeCloseTo(19.16, 6); // = the pre-#193 build's own Purpose-0.9 result (design §6.2)
     expect(steps.some((s) => s.events.some((e) => e.kind === "memoryFormed" && e.memoryType === "relational"))).toBe(true);
   });
 
