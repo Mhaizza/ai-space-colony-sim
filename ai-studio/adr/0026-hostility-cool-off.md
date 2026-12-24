@@ -1,6 +1,6 @@
 # ADR-26 - Hostility Cool-off: a Time-based Return to Tense
 
-**Status:** Proposed (draft revision 1, awaiting ChatGPT architecture review and Human acceptance)
+**Status:** Proposed (draft revision 2: spike on `main` `ed5ec5b` added; awaiting ChatGPT architecture review and Human acceptance)
 **Date:** 2026-12-24
 **Phase:** Phase 3 - Stage 3 prerequisite (#176 Option C, part C2)
 **Deciders:** Project owner, Technical Architect
@@ -43,16 +43,65 @@ From the Gate C1 run recorded in PR #194 (spike roster, 14 days, seeds 1, 2, 3, 
 
 At 8 colonists the rate rises every day and no pair leaves Hostile. Gate C1's M1a (≤ 1 per colonist on any single day) still holds through day 14, but the trend contradicts the binding target "conflict events must be exceptional punctuation, not daily noise" (ADR-18 "Deferred to engineering", engineering spec §10). The plan's §3.1 predicted this.
 
-### Evidence for a cool-off (earlier spike)
+### Earlier evidence (plan §3.1, pre-C1 scratch spike)
 
-The plan's §3.1 rerun (scratch copy of pre-C1 `main`, same G/F/W as C1, plus a cool-off toggle) measured, over 12 days at 8 colonists, seeds 1-2:
+The plan's §3.1 rerun (scratch copy of pre-C1 `main`, the v0.2.1 anchor `lastInteractionTick`, save v8) measured at 8 colonists over 12 days: C1 0.25-0.34 Confrontations per colonist per day (days 3-12) with 13-14/28 pairs Hostile on day 12; C1 + cool-off 0.13-0.26 with 1-3/28. That supported the structure but was not a measurement of this ADR's rule on today's code. The next section is.
 
-| Arm | Conf/col/day, mean days 3-12 | Days 10-12 | Hostile+ pairs, day 12 | Lowest, day 12 |
+### Spike on `main` `ed5ec5b` (C1 + save v9), 2026-12-24
+
+**Setup.** Two throwaway copies of `main` `ed5ec5b`, outside the repository; nothing committed, nothing under `prototype/src` changed. *Baseline* = `main` plus a read-only hook that exposes each tick's relationship consequences and relational-memory formations. *Cool-off* = baseline plus D1-D4 exactly as written below: `applyCoolOff` after atrophy, the same `excludedPairs`, Q = 720, r = 0.02, cap −40, anchor per D3, and the D4 baseline shift. W = 4,320 and every other value unchanged; no tuning was changed. Roster = the #176 spike roster (colonist-1 without traits, the others cycling driven / resilient / gregarious / wary), 14 days, seeds 1, 2, 3, 17. Scripts and raw results: project files `adr-26-cool-off/spike/` (not committed).
+
+**8 colonists** (per seed 1 / 2 / 3 / 17):
+
+| # | Metric | Target | Baseline (C1 + v9) | Cool-off |
 |---|---|---|---|---|
-| C1 | 0.25-0.34 | 0.50-0.54 | 13-14/28 | −78 |
-| C1 + cool-off | 0.13-0.26 | 0.17-0.33 | 1-3/28 | −53 |
+| M1 | Confrontations per colonist per day, mean days 3-14 | ≤ 0.25 | 0.240 / 0.344 / 0.271 / 0.396 | 0.219 / 0.177 / 0.219 / **0.260 (miss)** |
+| M1a | Worst single day, per colonist | ≤ 1 | 0.625 / 0.75 / 0.5 / 0.625 | 0.5 / 0.5 / 0.375 / 0.625 |
+| - | Days 13-14, per colonist | - | 0.5-0.75 | 0-0.5 |
+| - | Hostile-or-worse pairs on day 14 (of 28) | - | 12 / 15 / 12 / 16, rising every day | 1 / 1 / 3 / 4; never more than 4-5 on any day |
+| - | Lowest affinity on day 14 | - | −77.5 to −80.5 | −40.5 to −52.5 |
+| M2 | Same pair twice within W | never | 0 | 0 |
+| M3 | Hostile with no negative event | never | 0 | 0 |
+| M4 | Recovery later than Q + (−40 − score)/r + 25 per decline + 1 tick | never | - (no recoveries) | 0 |
+| M4b-1 | Confrontation on a pair continuously below −40 since its previous one | expected 0 | 11 / 18 / 14 / 22 | **0** |
+| M4b-2 | Confrontation on a pair that had recovered (new episode) | reported | 0 | 3 / 3 / 4 / 7 |
+| M4c | Relational memory on a tick whose only consequence for that pair is `"coolOff"` | never | - | 0 (of 130-142 relational memories per run) |
+| M5 | Pairs at −100 on day 14 | 0 | 0 | 0 |
+| M6 | Conflict still happens | ≥ 1 | 23 / 33 / 26 / 38 | 21 / 17 / 21 / 25 |
+| M7 | Save/load, replay | identical | all match | all match |
 
-**Limits of that evidence, stated plainly:** it ran on a scratch copy of pre-C1 code, it used the v0.2.1 anchor (`lastInteractionTick`) rather than the v0.2.2 anchor this ADR adopts (D3), and it predates save v9. Its numbers support the structure; they are not C2 results. Gate C2 (§ Validation) is measured on the real C2 implementation.
+**3 colonists** (per seed 1 / 2 / 3 / 17): M1 baseline 0.056 / 0.056 / 0.083 / 0.056, cool-off 0.056 / 0.028 / 0.056 / 0.028; Confrontations 2 / 2 / 3 / 2 vs 2 / 1 / 2 / 1; Hostile pairs on day 14 1 / 1 / 1 / 1 vs 1 / 0 / 1 / 0; lowest affinity −66.5 to −79.5 vs −40 to −40.1; M4b-1 1 / 1 / 2 / 1 vs 0; M4b-2 0 vs 1 / 0 / 1 / 0; M2, M3, M4, M4c, M5 as at 8 colonists.
+
+**First recovery and the state when W ends are separate results:**
+
+- *First recovery* (both directions back at ≥ −40 after a Confrontation): every Confrontation that still had at least 1,369 ticks of run left recovered. 8 colonists: 77 of 84; the 7 that did not all started in the last 121 ticks of day 14. 3 colonists: 6 of 6. Recovery came 1,324-1,369 ticks after the Confrontation (median 1,344 = Q + 12.5 / r, because most Confrontations take a pair from −40.5 to −52.5).
+- *State at T + W* (episodes whose W ended inside the run): 8 colonists 2 of 53 Hostile, 3 colonists 0 of 6. Neither is a failed recovery: both pairs had recovered at T + 1,344 and a decline tipped them back in the last ticks of W. Seed 1 was at −40.14 at T + W. Seed 17 was at −40.16 and **confronted again at exactly T + W** (−52.16 after). This is the "late decline" case in D6 item 4.
+
+**Food.** At 8 colonists food runs out on day 3.3-3.5 and the first Confrontation comes on day 5-6, so every 8-colonist Confrontation above happened after food ran out (#193 conditions). At 3 colonists food runs out on day 8.8 and the first Confrontation comes on day 5 or 10.
+
+**Determinism, save/load and replay** (all 16 runs, both arms): the day-7 save round-trips byte-identical; loading it and continuing to day 14 gives the same bytes as the uninterrupted run; `verifyReplay` from the initial state returns `match`. Rerunning cool-off seeds 1, 3 and 17 at 8 colonists gave the same final hash. Wall time for 8 colonists × 14 days: cool-off 55-57 s, baseline 51-53 s. Save on day 14: about 147 MB at 8 colonists in both arms (save size is #177's subject, not this ADR's).
+
+**Focused checks** (spike test file, 10 of 10 pass):
+
+- Boundary tick: the first cool-off step happens at exactly T + Q, never at T + Q − 1. From −100 the pair is Tense at T + Q + 3,000: the 3,001st step lands on the cap because 3,000 floating-point steps of 0.02 end a hair below −40. Refractory is still true at T + W − 1 and false at T + W.
+- Empty history: the anchor is `lastInteractionTick`; a decline before Q ends restarts Q.
+- With a `directConflict` entry: a decline while cooling leaves the anchor at T and delays recovery by exactly 25 ticks.
+- A direction at or above −40 is never moved.
+- 30 declines from −100: never Tense in (T, T + W]; −43 just before tick T + W's own step and −42.98 after it; eligible at T + W.
+- 30 declines from −90: recovers by T + 3,970.
+- Late decline at T + W − 1 on a recovered pair: Hostile when W ends, eligible at T + W, and it cools again from the next tick with no new Q, because the anchor is still T; Tense at T + W + 24.
+- The cool-off never writes history and never moves `lastInteractionTick`.
+- Memory baseline, through real `tick()` calls: on all 3,049 ticks where the pair's only consequence was `"coolOff"`, (affinity − baseline) did not change at all, no relational memory formed, and the pair reached Tense. Saving mid-cooling, loading and continuing gave byte-identical state.
+
+**Full test suite** (`bun test` in both copies): baseline 772 of 772 pass. Cool-off: 767 pass, 0 fail, 1 error. The error is the #170 evidence test in `main.test.ts`, which fails while setting up, so its 5 tests do not run. Nothing else changes.
+
+**Why #170's evidence test breaks, and its replacement.** In the test's run (seed 31, default roster), the c2|c3 pair confronts at 5,666. With cool-off it is back at −40 by tick 7,010 and stays Tense until a decline at 14,329, then confronts once more at 14,339. The test needs two Confrontations after c3's baseline reset at 5,666 (−24 ≥ 15); with cool-off there is only one (−12.5), so no memory forms at 14,404. This is the plan's §6.6 situation again, so the C2 PR must re-pin it under the same four requirements. Re-running the plan's §6.6 search under cool-off (default roster, seeds 1-50, 14 days) found 185 interaction-formed relational memories. Of the 25 negative ones that include a Confrontation, 20 flip a later choice when that one memory is removed and every other decision row of that tick is unchanged. One example meets all four requirements: in seed 19, c2's negative memory of c3 forms at 17,161 from interaction deltas alone (−15 since 5,755, from declines plus a Confrontation). At 17,179 c2 chooses a conversation with c1; without that memory it chooses one with c3. Saving at 17,178, loading and continuing for 1 and for 200 ticks gives byte-identical state. In the same window the cool-off moved that direction up by +27. Without D4's baseline shift that +27 would have cancelled the memory, so this example also shows D4 working.
+
+**What the spike found that this ADR does not fix** (no tuning or structure change made; each is a Human decision, see Open Questions):
+
+- **M1 misses on one seed:** seed 17 at 0.260 against ≤ 0.25. Plan §3.1 saw the same on one seed (0.26).
+- **Cooled pairs park exactly on the boundary.** A pair that cooled sits at −40, so one decline (−0.5) makes it Hostile again. Decline-made Hostile crossings at 8 colonists: baseline 21-30 per run, cool-off 55-69. The new episodes (M4b-2) come from this. Hostility no longer piles up, but the rate stays near 0.2-0.4 per colonist per day on later days, not lower.
+- **Late decline in W:** a decline in the last ticks of W can make a recovered pair eligible and Hostile at T + W (seen once in 53 episodes).
 
 ### Why an ADR
 
@@ -130,7 +179,7 @@ This narrows ADR-16's input; it adds no formation criterion, memory type or impa
 
 `relationshipAffinityBaselines` is already persisted per colonist (ADR-22). Only its values move, never its shape, so save/load stays bit-identical (D5).
 
-**Atrophy is not changed by this ADR.** Atrophy consequences still reach `considerRelationalFormation`, as on `main` (#170 rated atrophy-formed memories as partial evidence). The asymmetry is recorded in Consequences and Open Questions; changing atrophy's memory behavior is outside #176 C2.
+**Atrophy is not changed by this ADR.** Atrophy consequences still reach `considerRelationalFormation`, as on `main` (#170 rated atrophy-formed memories as partial evidence). The asymmetry is recorded in Consequences; the Human kept atrophy as it is (Human Decision 4), and changing it is outside #176 C2.
 
 ### D5 - Storage, save format and replay: nothing persisted changes
 
@@ -141,13 +190,14 @@ This narrows ADR-16's input; it adds no formation criterion, memory type or impa
 - Load rules (ADR-20 D8, ADR-22, ADR-25 D4, ADR-27 D4) unchanged: a pair record is valid or invalid exactly as before.
 - **Determinism:** the cool-off is a pure function of persisted state (pair history, `lastInteractionTick`, clock) and tuning. Same seed → identical run; canonical pair order unchanged; input-order independence holds.
 - **PRNG stream:** the cool-off draws nothing, but it changes which pairs are Hostile, so Confrontation eligibility and offer acceptance change from the first tick a pair cools. Any test that pins a seed-specific trace past that point needs a new pin (C2 PR, Validation).
-- **Replay:** same-build replay only (the rule already used for #170 and C1). A v9 save written by a pre-C2 build loads in a C2 build and continues under the cool-off, so its continuation is not expected to match the pre-C2 continuation. This is the same posture C1 took (behavior change without a version bump). See Open Question 3.
+- **Replay:** same-build replay only (the rule already used for #170 and C1). A v9 save written by a pre-C2 build loads in a C2 build and continues under the cool-off, so its continuation is not expected to match the pre-C2 continuation. This is the same posture C1 took (behavior change without a version bump); the Human kept v9 (Human Decision 3).
 
 ### D6 - Preconditions the cool-off depends on, made explicit
 
 1. **Only `directConflict` writes pair history** (C1's §6.2 guard test: every non-`directConflict` per-application affinity delta in tuning is below `significantChangeThreshold`). D3's anchor means "the last Confrontation" only while this holds. If the guard ever fails, the anchor semantics are revisited together with the refractory window (plan F4: a persisted `lastConflictTick`, an ADR-20 shape amendment and a save bump). The cool-off is never silently re-anchored.
 2. **Ordering constraint, tested as a constant:** `W ≥ Q + (−40 − (−100)) / r + declineMargin`, with `declineMargin = 600` ticks. With W = 4,320, Q = 720, r = 0.02 that is 4,320 ≥ 720 + 3,000 + 600.
 3. **Guarantee, stated narrowly (plan §6.3):** a pair that confronted at T and then receives k declines while cooling reaches `≥ −40` in both directions by `T + Q + (60 + 0.5k) / r`. With the values above that is `≤ T + W` for k ≤ 24. Beyond 24 declines on that one pair inside W, the pair can still be Hostile when W ends and may confront again. That is accepted, measured (M4b-1) and tested (test f); it is a bound, not a failure threshold (test f′).
+4. **Late decline in W:** the guarantee is about first recovery, not about the state at T + W. A pair that recovered can be tipped back below −40 by a decline in the last ticks of W, and is then eligible and Hostile at T + W. Its anchor is still T, so it cools again from the next tick with no new Q (25 ticks per decline). Accepted and tested (test f″); the spike saw it once in 53 episodes.
 
 ### D7 - What this ADR does not change
 
@@ -218,11 +268,14 @@ Additional to ADR-20's Required Invariants 1-10, which all continue to hold. Num
 - Seed-specific trace pins after the first cooled pair must be re-pinned in the C2 PR.
 - Atrophy and cool-off now treat memory differently (atrophy can form memories, cool-off cannot). This is a known asymmetry, left for a separate decision.
 - A pair that keeps receiving declines can stay Hostile past W (> 24 declines from −100); this is measured, not hidden.
+- Cooled pairs sit exactly on −40, so one decline makes them Hostile again (spike: decline-made crossings 55-69 per 8-colonist run against 21-30 without cool-off). Hostility stops piling up, but the rate on later days stays at about 0.2-0.4 per colonist per day, and M1 missed on one seed of four (0.260).
+- A decline in the last ticks of W can make a recovered pair eligible again at T + W (seen once in 53 spike episodes).
+- #170's evidence test must be re-pinned in the C2 PR (seed 31's scenario no longer forms its memory).
 
 ### Neutral / Deferred
 
 - Q and r values (tuning, Human-approved per PR).
-- Atrophy's memory behavior (Open Question 4).
+- Atrophy's memory behavior (kept as on `main`, Human Decision 4).
 - Avoidance behavior (F5), dropping Hostile offer candidates at creation (F6), stress saturation (F3).
 - Persisted conflict timestamps (F4), only if the guard fails.
 
@@ -230,19 +283,20 @@ Additional to ADR-20's Required Invariants 1-10, which all continue to hold. Num
 
 Measured and tested in the C2 PR, which starts only after this ADR is Accepted. Tests (plan §6.3):
 
-- (a) A Confrontation-made Fractured pair at −100 reaches −40 by T + Q + 3,000 and is not conjunction-eligible before T + W.
+- (a) A Confrontation-made Fractured pair at −100: the first cool-off step is at exactly T + Q (none at T + Q − 1); it is Tense at T + Q + 3,000 (the 3,001st step lands on the cap, spike); it is refractory at T + W − 1 and eligible at T + W.
 - (b) A decline-made Hostile pair with **empty history** cools from `lastInteractionTick`; a decline on it restarts Q.
 - (c) A pair with a `directConflict` history entry at T: a decline during cooling does not move the anchor (still T) and delays arrival at −40 by exactly 25 ticks. Fixture keeps every value strictly between −100 and −40.
 - (d) A direction at or above −40 is never moved by the cool-off, up or down.
 - (e) Constants test: `W ≥ Q + 60 / r + declineMargin` (declineMargin = 600).
-- (f) Continuous failure, deterministic and non-clamped: pair at −88/−88, Confrontation at T → −100/−100; declines at T + Q + 100·i for i = 1…30. No tick in (T, T + W] has either direction ≥ −40; at T + W both directions are −43 and the pair is eligible.
+- (f) Continuous failure, deterministic and non-clamped: pair at −88/−88, Confrontation at T → −100/−100; declines at T + Q + 100·i for i = 1…30. No tick in (T, T + W] has either direction ≥ −40; both directions are −43 just before tick T + W's own cool-off step (−42.98 after it), and the pair is eligible at T + W.
 - (f′) Same 30-decline schedule starting at −78/−78 → −90 at T: reaches −40 at T + 3,970 ≤ T + W.
 - (g) A full cool-off from −100 to −40 forms no Relational memory for either side, and a real interaction afterwards still forms one from the shifted baseline.
+- (f″) Late decline: a pair that recovered, then gets a decline at T + W − 1, is Hostile and eligible at T + W, and cools again from the next tick with no new Q (anchor still T).
 - (h) `applyCoolOff` never writes history and never changes `lastInteractionTick` (Invariant 12); it skips `excludedPairs`; it runs after atrophy in canonical pair order.
 - (i) Save after a pair has partly cooled, load, continue: byte-identical to the uninterrupted run (Invariant 15).
-- Full `npm --prefix prototype test`, `tsc --noEmit`, `node tools/ai-workflow/validate-workflow-pack.mjs .`, `git diff --check`. The C1 §6.2 guard test and the #170 evidence test stay green (re-pinned only if the cool-off changes their trace, with the same four requirements of plan §6.6).
+- Full `npm --prefix prototype test`, `tsc --noEmit`, `node tools/ai-workflow/validate-workflow-pack.mjs .`, `git diff --check`. The C1 §6.2 guard test stays green. **The #170 evidence test in `main.test.ts` is known to break under the cool-off (spike)** and must be re-pinned in the C2 PR to a scenario that meets plan §6.6's four requirements. The spike found one in seed 19 (see Context). If the real implementation changes that trace, run the search again; if seeds 1-50 give nothing, stop and bring it to the Human (plan §6.6 (c)).
 
-Gate C2 metrics (plan §8), spike roster, 3 and 8 colonists, 14 days, seeds 1, 2, 3, 17, reported with pre-C2 (C1 + v9) numbers from the same seeds side by side:
+Gate C2 metrics (plan §8), spike roster, 3 and 8 colonists, 14 days, seeds 1, 2, 3, 17, reported with pre-C2 (C1 + v9) numbers from the same seeds side by side, with first recovery and the state at T + W reported separately (as in the spike):
 
 | # | Metric | Target |
 |---|---|---|
@@ -271,27 +325,34 @@ If M1 or any other target misses, the C2 PR reports the miss and stops; it does 
 
 ---
 
-## Open Questions for the Human
+## Human Decisions Recorded (2026-12-24, #176 ADR-26 task thread)
 
-1. **ADR-12's change-source table.** ADR-12 lives in the frozen `design/architecture-decision-set.md`, not as a file under `ai-studio/adr/`. This ADR records the cool-off as a new movement rule by reference and leaves ADR-12's table text as it is. Do you want ADR-12's table to gain an explicit row ("Cooling after Hostility | Positive, up to Tense only | Low, time-based") in the acceptance change, or is the reference here enough?
-2. **Exclusion set.** D3 makes the cool-off skip the same `excludedPairs` atrophy skips. It has no effect today (those pairs are never below −40). Confirm, or prefer no exclusion.
-3. **Pre-C2 saves.** D5 keeps save v9 and lets a pre-C2 save continue under the cool-off, as C1 did. Alternative: bump to v10 with no shape change, purely to mark the behavior change. Recommended: keep v9 (no format change, same-build replay rule already governs).
-4. **Atrophy and memory.** Atrophy can still form Relational memories while cool-off cannot. Leave as is for #176 C2 (recommended), or open a separate issue to decide whether atrophy should stop forming memories too.
-5. **Fresh C2 evidence before review.** The cool-off numbers above come from a pre-C1 scratch spike with the older anchor. I can run a throwaway scratch spike on current `main` (C1 + v9) with the D3 anchor, outside the repository and with nothing committed, so the reviewer sees numbers from the real base. This is evidence only, not C2 code. Should I?
-6. **Header notes on acceptance.** Following the ADR-25 / ADR-27 precedent, the acceptance change would add "Amended by ADR-26 (D6)" to ADR-18's header and "Amended by ADR-26 (D7, Phase 3 line)" to ADR-20's header, and update the plan's §6.5 save line from v8 to v9. Confirm that scope.
+Decided by the Human on revision 1's open questions:
 
----
+1. **ADR-12** is referenced through this ADR. The frozen table in `design/architecture-decision-set.md` is not edited.
+2. **`excludedPairs`:** the cool-off skips the same pairs atrophy skips (D3, unchanged).
+3. **Save format:** stays v9 (D5, unchanged).
+4. **Atrophy's memory behavior** stays as on `main` (D4, unchanged).
+5. **On acceptance:** add "Amended by ADR-26 (D6)" to ADR-18's header and "Amended by ADR-26 (D7, Phase 3 line)" to ADR-20's header, and correct the save line in `design/confrontation-runaway-fix.md` §6.5 from v8 to v9.
+6. **No tuning changes** (Q, r, W, G, F), and none made automatically by a gate result.
+
+## Open Questions for the Human (from the spike)
+
+1. **M1 on seed 17 is 0.260 against ≤ 0.25.** The three choices are: accept it as within noise for this gate, tune in the C2 PR with your approval, or treat it as a structure question (question 2). This ADR changes nothing either way.
+2. **Boundary parking.** A cooled pair stops at exactly −40, one decline from Hostile. That keeps new episodes coming (M4b-2 = 3-7 per 8-colonist run). The choices are: keep −40 (this draft), stop a little above −40 (which changes D1, since the cap would no longer be the Tense boundary), or deal with declines toward Hostile partners (plan F6, a separate design). This draft keeps −40.
+3. **Late decline in W.** A recovered pair can be tipped back in the last ticks of W and confront at exactly T + W. This draft accepts it (it is rare and stays within M2). Confirm.
 
 ## Kanban Update
 
 **Card:** [Phase 3] ADR-26 - Hostility Cool-off (#176 C2)
-**Status:** Proposed - draft revision 1, local only; not pushed. Awaiting the Human's go-ahead to open a Draft PR, then ChatGPT architecture review, then Human acceptance.
+**Status:** Proposed - draft revision 2 (spike on `main` `ed5ec5b` added), local only; not pushed. Next: ChatGPT architecture review of this draft, then the Human's go-ahead to open a Draft PR, then Human acceptance.
 **Changed Files:**
   NEW ai-studio/adr/0026-hostility-cool-off.md
-**Validation:** Doc-only. `node tools/ai-workflow/validate-workflow-pack.mjs .` and `git diff --check`. No `prototype/src` change; no tuning change.
+**Validation:** Doc-only. `node tools/ai-workflow/validate-workflow-pack.mjs .` and `git diff --check`. No `prototype/src` change; no tuning change. Spike evidence: scratch copies outside the repository, results in project files `adr-26-cool-off/spike/`.
 **Gate kept:** No C2 code until this ADR is Accepted. Push, Draft PR and merge each need the Human's explicit OK; separate PR from #177 and #193.
-**Follow-up Tasks:** On acceptance: header notes on ADR-18 and ADR-20 (Open Question 6); then the C2 implementation PR per plan §9 and the Validation section above.
+**Follow-up Tasks:** On acceptance: header notes on ADR-18 and ADR-20 and the plan §6.5 v8 → v9 line (Human Decision 5); then the C2 implementation PR per plan §9 and the Validation section above, including the #170 re-pin.
 
 ## Revision History
 
+- **Revision 2 (2026-12-24):** spike on `main` `ed5ec5b` (C1 + v9) with D1-D4 applied in a scratch copy: Gate C2 table at 3 and 8 colonists, first recovery and state at T + W reported apart, focused boundary / decline / memory-baseline / save-load checks, full test suite, #170 breakage and a replacement candidate (seed 19). Human decisions on revision 1's open questions recorded; new open questions from the spike. Validation tests (a) and (f) corrected to the measured ticks; test (f″) added. No decision text changed.
 - **Revision 1 (2026-12-24):** first draft from `design/confrontation-runaway-fix.md` v0.2.6 §6.3/§6.4 and the C1 Gate results in PR #194, on `main` `ed5ec5b` (C1 + save v9).
