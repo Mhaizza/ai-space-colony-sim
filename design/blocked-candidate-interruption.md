@@ -1,8 +1,8 @@
 # Design — Blocked Higher-Tier Candidates Must Not Interrupt (#193)
 
-**Version:** 0.2.0 (closes ChatGPT review round 1 of PR #198 at `5ac23fc`: P1 ×2, P2 ×1; see Changelog)
+**Version:** 0.2.1 (records the Human's decisions; content otherwise as v0.2.0, ChatGPT round 2 Approved at `ad9a4d1`)
 **Phase:** Phase 3 — Stage 3 (food-out decision churn)
-**Status:** Proposed. Option A recommended; ChatGPT review round 1 (PR #198 at `5ac23fc`) returned Changes requested with Option A kept; v0.2.0 addresses it and awaits round 2, then the Human's answers to Q1–Q4. Plan only: no `prototype/src` change is made by this document. The rule itself is drafted as ADR-28 (`ai-studio/adr/0028-actionable-interruption-rule.md`, Proposed, in this PR); code starts only after ADR-28 is Accepted and #177's baseline is on `main`.
+**Status:** Approved (plan and ADR only). ChatGPT review round 1 (PR #198 at `5ac23fc`) returned Changes requested; v0.2.0 addressed it; round 2 at `ad9a4d1` Approved for the plan and ADR-28. Human decisions 2026-12-25 (#193 thread): Q1–Q4 answered as in §12, ADR-28 Accepted. Plan only: no `prototype/src` change is made by this document. The code is a separate PR for review, started only once #177's baseline is on `main`; no tuning change, no merge without the Human's word.
 **Author:** Claude (Planner)
 **Tracks:** GitHub issue #193. Related: #177 (Stage 3 measurement — runs first, per Human), #176 (C1 merged as #194; C2 waits for ADR-26), #186 / ADR-27 (save v9, merged as #195).
 **Authority (treated as authoritative):** ADR-01 priority resolution order and "Critical: colonist overrides shift assignment and immediately seeks satisfaction" (`design/architecture-decision-set.md`); ADR-02 "all events are condition-triggered, not clock-triggered"; `design/decision-loop.md` v0.1.0 §2 (re-decision triggers, commitment stickiness), §3 (actionability, fall-through), §5 (task failure), DQ-D5; `design/goal-system.md` v0.1.0 lifecycle (Interrupted = suspend, not destroy) and Risk 3 (oscillation).
@@ -163,7 +163,7 @@ Search order, as in C1 §6.6: (a) a positive interaction-formed memory that flip
 
 ## 7. Documents, ADR, save format
 
-- **ADR-28 (new, Proposed, in this PR):** `ai-studio/adr/0028-actionable-interruption-rule.md` records R1, R2, the tier-1 exception, the snapshot argument and the options weighed (A–D). `ai-studio/governance/change-management.md` ("What Triggers an ADR") requires an ADR for "a choice where multiple reasonable alternatives existed and were evaluated", which this is (review P2). Number: 0026 is held by the C2 cool-off ADR (drafted in its own thread, not on `main` yet) and 0027 is save v9, so this takes 0028; checked against `main` `ed5ec5b` and open PRs on 2026-12-24. ADR-28 must be Accepted before the code PR starts.
+- **ADR-28 (new, Accepted 2026-12-25, in this PR):** `ai-studio/adr/0028-actionable-interruption-rule.md` records R1, R2, the tier-1 exception, the snapshot argument and the options weighed (A–D). `ai-studio/governance/change-management.md` ("What Triggers an ADR") requires an ADR for "a choice where multiple reasonable alternatives existed and were evaluated", which this is (review P2). Number: 0026 is held by the C2 cool-off ADR (drafted in its own thread, not on `main` yet) and 0027 is save v9, so this takes 0028; checked against `main` `ed5ec5b` and open PRs on 2026-12-24. ADR-28 must be Accepted before the code PR starts.
 - **`design/decision-loop.md` amendment (Tier 3, v0.1.0 → v0.2.0)**, made in the code PR after ADR-28 is Accepted, proposed text:
   - §2 trigger 2: "A higher-priority condition appears — a candidate of a higher tier exists that is **actionable** (§3's definition), or is a tier-1 survival candidate (tier 1 is never filtered by actionability, ADR-01). A blocked tier 2–4 candidate does not interrupt; it becomes a trigger on the tick it becomes actionable (ADR-28)."
   - §2 trigger 6: "Resolution of the condition that caused a suspension — no candidate of a higher tier than the suspended goal remains that is actionable or tier 1 (the same test as trigger 2, ADR-28)."
@@ -191,7 +191,7 @@ A was evaluated first because it is the smallest change, adds no state, and §5 
 
 ## 10. Acceptance criteria for the code PR
 
-- [ ] ADR-28 Accepted by the Human, and #177's baseline merged to `main`, before the code PR starts.
+- [x] ADR-28 Accepted by the Human (2026-12-25). [ ] #177's baseline merged to `main` before the code PR starts.
 - [ ] R1 and R2 implemented through one exported pure predicate (candidates, tier, skills, snapshot → boolean), used at both call sites in `tick.ts`; no other `prototype/src` behaviour change; no tuning constant changed; no new state.
 - [ ] Predicate-level tests: an actionable lower-tier-number candidate outranks; a blocked tier 2–4 candidate does not; a synthetic **tier-1** candidate with no serving task **does** outrank; a candidate of equal or lower priority never does.
 - [ ] Scenario tests S1–S4c added to `simulation/tick.test.ts` with the expectations in §4.
@@ -218,14 +218,14 @@ A was evaluated first because it is the smallest change, adds no state, and §5 
 
 Separate PR from this design document and from ADR-28. Sequencing, per the Human: #177's baseline (C1 + v9, before this fix) lands on `main` first, so Stage 3 keeps a measured before/after; ADR-28 is Accepted before any code.
 
-## 12. Open questions for Human
+## 12. Human decisions (were open questions Q1–Q4)
 
-ChatGPT round 1 recommended answers, shown here for the Human to confirm or change (none is a Human decision yet):
+Answered by the Human on 2026-12-25 (#193 thread), confirming ChatGPT round 1's recommendations:
 
-- **Q1:** Adopt Option A (R1 + R2) as the rule for #193? *Recommended: yes, R1 + R2, no tuning and no new state.*
-- **Q2:** Amend `decision-loop.md` only, or write a short ADR as well? *Recommended: both — ADR-28 (drafted in this PR) plus the amendment, with ADR-28 Accepted before code.*
-- **Q3:** Accept that the Slice 9 Comfort finding reverses? *Recommended: yes, keeping the old evidence as history with the variable and the counterfactual stated (§6.2).*
-- **Q4:** Keep the F1 guard code and re-target its three tests? *Recommended: yes, plus the pre-#193 v9 regression tests of §6.1.*
+- **Q1:** Option A, R1 + R2. No tuning change and no new state.
+- **Q2:** ADR-28 Accepted, and `decision-loop.md` amended as in §7 (in the code PR).
+- **Q3:** The new Comfort result is accepted; the old Slice 9 observation is kept as history with the variable and the counterfactual stated (§6.2).
+- **Q4:** The F1 guard code stays; its three tests are re-targeted and the pre-#193 v9 regression fixtures are added (§6.1).
 
 ## 13. Decision Log
 
@@ -235,16 +235,18 @@ ChatGPT round 1 recommended answers, shown here for the Human to confirm or chan
 | 2026-12-24 | Option A recommended (this document) | Claude (Planner) — pending Human |
 | 2026-12-24 | Open this as a plan-only Draft PR after #177's Draft PR (#197); answer Q1–Q4 before any code; critical-edge eat/sleep goes to its own issue (#199) | Human (#193 thread) |
 | 2026-12-25 | Round 1 Changes requested: fix the plan and send round 2; no implementation or merge now; #177's baseline on `main` before #193 code | Human (#193 thread) |
+| 2026-12-25 | Round 2 Approved at `ad9a4d1` (plan and ADR only). Q1–Q4 as in §12; ADR-28 Accepted. Code PR separate, after #177's baseline is on `main`; no tuning change, no merge without the Human's word | Human (#193 thread) |
 
 ## 14. Kanban Update
 
 - **Card:** #193
-- **Status:** design v0.2.0; awaiting ChatGPT review round 2, then Human answers to Q1–Q4 and ADR-28 acceptance
+- **Status:** plan Approved (round 2 at `ad9a4d1`); Q1–Q4 decided; ADR-28 Accepted
 - **Changed files:** `design/blocked-candidate-interruption.md` (new), `ai-studio/adr/0028-actionable-interruption-rule.md` (new, Proposed)
-- **Next:** round 2 review; code PR per §11 after ADR-28 Accepted and #177's baseline on `main`
+- **Next:** code PR per §11 once #177's baseline is on `main`
 
 ## Changelog
 
+- **0.2.1 (2026-12-25):** records the Human's decisions: round 2 Approved at `ad9a4d1`, Q1–Q4 answered (§12), ADR-28 Accepted; Status and Decision Log updated. No other content change.
 - **0.2.0 (2026-12-25):** closes ChatGPT round 1 (PR #198 at `5ac23fc`). P1-1: §6.1 keeps real F1 guard tests — pre-#193 v9 fixtures (expiry and parked execution, spike-checked on the Option A build with validation and byte-identical save/load) and pure-function tests for the cancellation branch, which a loaded state cannot reach (ADR-21 D5); §10.1 no longer lets a run scan stand in for them. P1-2: §6.3 restates C1 §6.6's four #170 requirements in full, with the stop rule. P2: §3 and §7 state the tier-1 exception exactly in R1/R2 and in the amendment text, §10 adds predicate-level tests, and ADR-28 is drafted (change-management requires an ADR when alternatives were evaluated). §6.2 states the Comfort variable and keeps the old note as history. §12 records round 1's recommended answers, pending the Human.
 - **0.1.1 (2026-12-24):** §6.2 adds the Comfort counterfactual on `main` (Purpose 0.9 → 479 ticks, 19.16, memory forms); §10.1 adds the three review checks the Human asked for (F1, Comfort, #170). Plan-only PR per Human; code waits for Q1–Q4.
 - **0.1.0 (2026-12-24):** first draft — root cause re-checked on `ed5ec5b`, Option A rule, scenario tests, same-commit measurements, test impact, documentation/ADR determination.

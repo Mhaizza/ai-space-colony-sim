@@ -1,6 +1,6 @@
 # ADR-28 - Only an Actionable Higher-Tier Candidate Interrupts or Holds a Suspension
 
-**Status:** Proposed (drafted with `design/blocked-candidate-interruption.md` v0.2.0, PR #198; awaiting ChatGPT review and Human acceptance)
+**Status:** Accepted (ChatGPT review round 2 Approved at `ad9a4d1`; Human acceptance 2026-12-25, issue #193, PR #198)
 **Date:** 2026-12-25
 **Phase:** Phase 3 - Stage 3 (food-out decision churn)
 **Deciders:** Project owner, Technical Architect
@@ -56,7 +56,7 @@ No new state; save format v9 unchanged; no tuning constant. Same-build replay on
 
 ## Options Considered
 
-### Option A - Count only actionable candidates (chosen)
+### Option A - Count only actionable candidates (chosen, Human 2026-12-25)
 Smallest change, no state, keeps ADR-01/ADR-02 and decision-loop §3. Spike: post-food-out decisions 21–26 per colonist-day at 8 colonists (0.85–1.13× the pre-food-out rate); day-10 save 88 → 22 MB; determinism, save/load and replay unchanged.
 
 ### Option B - Edge-triggered interruption (interrupt once per new blocked key)
@@ -92,3 +92,4 @@ Mitigation only: keeps the per-tick decisions and log growth. Rejected.
 ## Revision History
 
 - **2026-12-25:** first draft, from ChatGPT review round 1 of PR #198 (P2: write an ADR, state the tier-1 exception exactly).
+- **2026-12-25:** Accepted by the Human after ChatGPT round 2 Approved at `ad9a4d1`; no content change.
