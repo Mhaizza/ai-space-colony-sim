@@ -2,13 +2,17 @@
 // (conjunction D1/D2, PRNG D4, multi-pair ordering D10).
 
 import { describe, expect, it } from "vitest";
-import { CONFLICT_TUNING, STRESS_TUNING } from "../config/tuning.js";
+import * as TUNING from "../config/tuning.js";
+import { CONFLICT_TUNING, RELATIONSHIP_TUNING, STRESS_TUNING } from "../config/tuning.js";
+import { BASE_TICKS_PER_STEP } from "../config/constants.js";
 import { applyInteraction, createRelationshipStore } from "../colonist/relationships.js";
 import { createPrng, next } from "../core/prng.js";
 import {
   conflictSeverityForPair,
   detectConfrontations,
   evaluateConflictConjunction,
+  isConfrontationRefractory,
+  lastConfrontationTick,
   type ConflictObservation,
 } from "./conflictDetection.js";
 
@@ -24,6 +28,12 @@ function hostileStore(aId: string, bId: string, affinity = -50): ReturnType<type
     bTowardADelta: affinity,
   }).store;
 }
+
+/**
+ * These fixtures build hostility with a `directConflict` entry at tick 0, so detection must run
+ * at or after the end of that entry's refractory window (#176 C1) to test the conjunction alone.
+ */
+const PAST_FIXTURE_REFRACTORY = CONFLICT_TUNING.confrontationRefractoryTicks;
 
 function fracturedStore(aId: string, bId: string): ReturnType<typeof createRelationshipStore> {
   return hostileStore(aId, bId, -80);
@@ -131,7 +141,7 @@ describe("detectConfrontations PRNG (design D4 / D10)", () => {
       obs("carol", null, 0.9), // null module — never eligible with anyone
     ];
     const start = createPrng(1);
-    const result = detectConfrontations(observations, hostileStore("alice", "bob"), start, 1);
+    const result = detectConfrontations(observations, hostileStore("alice", "bob"), start, PAST_FIXTURE_REFRACTORY, 1);
     expect(result.eligible).toHaveLength(1);
     expect(result.prng.draws).toBe(start.draws + 1);
     // carol pairs with alice/bob are ineligible — no extra draws
@@ -140,9 +150,9 @@ describe("detectConfrontations PRNG (design D4 / D10)", () => {
 
   it("fire when draw < probability; no fire at or above", () => {
     const observations = [obs("alice", "workstation", 0.7), obs("bob", "workstation", 0.7)];
-    const always = detectConfrontations(observations, hostileStore("alice", "bob"), createPrng(1), 1);
+    const always = detectConfrontations(observations, hostileStore("alice", "bob"), createPrng(1), PAST_FIXTURE_REFRACTORY, 1);
     expect(always.fired).toHaveLength(1);
-    const never = detectConfrontations(observations, hostileStore("alice", "bob"), createPrng(1), 0);
+    const never = detectConfrontations(observations, hostileStore("alice", "bob"), createPrng(1), PAST_FIXTURE_REFRACTORY, 0);
     expect(never.fired).toHaveLength(0);
     expect(never.eligible).toHaveLength(1);
   });
@@ -150,8 +160,8 @@ describe("detectConfrontations PRNG (design D4 / D10)", () => {
   it("different seeds can change fire outcomes but not eligibility", () => {
     const observations = [obs("alice", "workstation", 0.7), obs("bob", "workstation", 0.7)];
     const store = hostileStore("alice", "bob");
-    const a = detectConfrontations(observations, store, createPrng(1), 0.5);
-    const b = detectConfrontations(observations, store, createPrng(999), 0.5);
+    const a = detectConfrontations(observations, store, createPrng(1), PAST_FIXTURE_REFRACTORY, 0.5);
+    const b = detectConfrontations(observations, store, createPrng(999), PAST_FIXTURE_REFRACTORY, 0.5);
     expect(a.eligible).toEqual(b.eligible);
     // At least confirm both ran one draw
     expect(a.prng.draws).toBe(1);
@@ -189,8 +199,8 @@ describe("detectConfrontations PRNG (design D4 / D10)", () => {
     ];
     // Same colonists, different array construction order but still sorted for the API contract
     const sorted = [...forward].sort((x, y) => (x.id < y.id ? -1 : 1));
-    const r1 = detectConfrontations(sorted, store, createPrng(42), 1);
-    const r2 = detectConfrontations(sorted, store, createPrng(42), 1);
+    const r1 = detectConfrontations(sorted, store, createPrng(42), PAST_FIXTURE_REFRACTORY, 1);
+    const r2 = detectConfrontations(sorted, store, createPrng(42), PAST_FIXTURE_REFRACTORY, 1);
     expect(r1.eligible.map((p) => [p.colonistAId, p.colonistBId])).toEqual([
       ["alice", "bob"],
       ["alice", "carol"],
@@ -204,5 +214,113 @@ describe("detectConfrontations PRNG (design D4 / D10)", () => {
     const d2 = next(prng);
     expect(r1.fired[0]!.drawValue).toBe(d1.value);
     expect(r1.fired[1]!.drawValue).toBe(d2.value);
+  });
+});
+
+describe("Confrontation refractory window (#176 C1, design/confrontation-runaway-fix.md §6.2)", () => {
+  const W = CONFLICT_TUNING.confrontationRefractoryTicks;
+  const T = 10_000;
+  const observations = [obs("alice", "workstation", 0.9), obs("bob", "workstation", 0.9)];
+
+  function confrontedAt(tick: number, store = createRelationshipStore()): ReturnType<typeof createRelationshipStore> {
+    return applyInteraction(store, {
+      colonistAId: "alice",
+      colonistBId: "bob",
+      tick,
+      changeSource: "directConflict",
+      initiatorId: null,
+      responderId: null,
+      aTowardBDelta: -50,
+      bTowardADelta: -50,
+    }).store;
+  }
+
+  it("a pair is not eligible and draws nothing for W ticks after its Confrontation, and is eligible again at T + W", () => {
+    const store = confrontedAt(T);
+    for (const tick of [T, T + 1, T + W - 1]) {
+      const start = createPrng(7);
+      const result = detectConfrontations(observations, store, start, tick, 1);
+      expect(result.eligible).toEqual([]);
+      expect(result.fired).toEqual([]);
+      expect(result.prng).toEqual(start); // zero draws (protocol D4 draw discipline)
+    }
+    const after = detectConfrontations(observations, store, createPrng(7), T + W, 1);
+    expect(after.eligible).toHaveLength(1);
+    expect(after.fired).toHaveLength(1);
+    expect(after.prng.draws).toBe(1);
+  });
+
+  it("the window counts from the newest directConflict entry in the pair's history", () => {
+    const store = confrontedAt(T + 500, confrontedAt(T));
+    expect(lastConfrontationTick(store, "alice", "bob")).toBe(T + 500);
+    expect(lastConfrontationTick(store, "bob", "alice")).toBe(T + 500);
+    expect(isConfrontationRefractory(store, "alice", "bob", T + W)).toBe(true);
+    expect(isConfrontationRefractory(store, "alice", "bob", T + 500 + W)).toBe(false);
+  });
+
+  it("a Hostile pair with no directConflict history (decline-made) is never refractory", () => {
+    const store = applyInteraction(createRelationshipStore(), {
+      colonistAId: "alice",
+      colonistBId: "bob",
+      tick: T,
+      changeSource: "forcedProximityMutualStress",
+      initiatorId: null,
+      responderId: null,
+      aTowardBDelta: -50,
+      bTowardADelta: -50,
+    }).store;
+    expect(lastConfrontationTick(store, "alice", "bob")).toBeNull();
+    expect(isConfrontationRefractory(store, "alice", "bob", T)).toBe(false);
+    expect(detectConfrontations(observations, store, createPrng(7), T, 1).fired).toHaveLength(1);
+  });
+
+  it("refractory on one pair does not affect another pair's eligibility or draw order", () => {
+    let store = confrontedAt(T);
+    store = applyInteraction(store, {
+      colonistAId: "alice",
+      colonistBId: "carol",
+      tick: 0,
+      changeSource: "directConflict",
+      initiatorId: null,
+      responderId: null,
+      aTowardBDelta: -50,
+      bTowardADelta: -50,
+    }).store;
+    const three = [obs("alice", "workstation", 0.9), obs("bob", "workstation", 0.9), obs("carol", "workstation", 0.9)];
+    const result = detectConfrontations(three, store, createPrng(42), T + 1, 1);
+    expect(result.eligible.map((p) => [p.colonistAId, p.colonistBId])).toEqual([["alice", "carol"]]);
+    expect(result.fired[0]!.drawValue).toBe(next(createPrng(42)).value);
+  });
+
+  it("GUARD (§6.2): every non-directConflict per-application affinity delta in tuning is below the history significance threshold", () => {
+    // M2 ("the same pair never fires twice within W") rests on nothing but directConflict being
+    // able to write a pair-history entry, so a Confrontation's entry is never evicted inside W.
+    // If this fails, do NOT loosen it: the Human chooses between a persisted lastConflictTick
+    // (F4: ADR-20 shape amendment, save v9) and a weaker M2.
+    const found: string[] = [];
+    for (const [blockName, block] of Object.entries(TUNING)) {
+      if (typeof block !== "object" || block === null) continue;
+      for (const [key, value] of Object.entries(block as Record<string, unknown>)) {
+        if (!/AffinityDelta/.test(key) || typeof value !== "number") continue;
+        found.push(`${blockName}.${key}`);
+        if (key === "directConflictAffinityDelta") {
+          expect(Math.abs(value)).toBeGreaterThanOrEqual(RELATIONSHIP_TUNING.significantChangeThreshold);
+          continue;
+        }
+        const perApplication = /PerTick$/.test(key) ? value * BASE_TICKS_PER_STEP : value;
+        expect(Math.abs(perApplication), `${blockName}.${key}`).toBeLessThan(RELATIONSHIP_TUNING.significantChangeThreshold);
+      }
+    }
+    // The scan must actually see the sources it guards (decline friction and companionship drift).
+    expect(found).toEqual(
+      expect.arrayContaining([
+        "CONFLICT_TUNING.directConflictAffinityDelta",
+        "SOCIAL_OFFER_TUNING.declineAffinityDelta",
+        "TASK_TUNING.conversationAffinityDeltaPerTick",
+        "TASK_TUNING.sharedDowntimeAffinityDeltaPerTick",
+        "TASK_TUNING.sharedMealAffinityDeltaPerTick",
+        "TASK_TUNING.comfortAffinityDeltaPerTick",
+      ]),
+    );
   });
 });

@@ -12,7 +12,7 @@ import { buildSnapshot, type WorldSnapshot } from "../world/snapshot.js";
 import type { GoalCandidate } from "./goals.js";
 import { decideFromCandidates, decideNext } from "./decide.js";
 import { createNeeds } from "../colonist/needs.js";
-import { MEMORY_TUNING, WEIGHT_TUNING } from "../config/tuning.js";
+import { MEMORY_TUNING, RELATIONSHIP_TUNING, WEIGHT_TUNING } from "../config/tuning.js";
 import { influence, type MemoryPool } from "../colonist/memory.js";
 import { applyInteraction, createRelationshipStore, perspective } from "../colonist/relationships.js";
 import { createDecisionLog, createEventLog } from "../records/logs.js";
@@ -486,7 +486,9 @@ describe("#170 — relational memories tilt social candidates by person-match (A
     relatedColonistId: "ana",
     relatedSocialTaskId: "conversation",
   };
-  const SIGNIFICANT_TICKS = 800; // atrophyPerTick 0.02 × 800 ≫ relationshipChangeSignificance 15
+  // atrophyPerTick 0.02 × 800 ≫ relationshipChangeSignificance 15, once atrophy starts after its
+  // grace window from the tick-0 interaction (#176 C1). A mechanism test, not #170's evidence.
+  const SIGNIFICANT_TICKS = RELATIONSHIP_TUNING.atrophyGraceTicks + 800;
 
   function atrophyStateThatFormsRelationalMemory(): SimulationState {
     const colonist = withNeeds(createColonist("c1", "Maya"), createNeeds());

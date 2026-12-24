@@ -1,8 +1,8 @@
 # Design — Confrontation and `In Conflict` Protocol (Stage 2 Slice 8)
 
-**Version:** 0.2.0 (revision 2 — closes Codex review round 1 findings B1/B2/W1–W3; see Changelog)
+**Version:** 0.3.0 (D4 gains a per-pair refractory window — #176 C1, `design/confrontation-runaway-fix.md` §6.2; see Changelog)
 **Phase:** Phase 3 — Stage 2 Slice 8
-**Status:** Human-approved 2026-07-29 (PR #156; Codex Approved with nits at `f1ff024`; nit-fix head `e61ae83`) — awaiting ADR-25 Accepted before implementation
+**Status:** v0.2.0 Human-approved 2026-07-29 (PR #156; Codex Approved with nits at `f1ff024`; nit-fix head `e61ae83`) and implemented (Stage 2 Slice 8). v0.3.0 revises D4 only, as part of #176 Option C (Human-chosen 2026-12-19, plan `design/confrontation-runaway-fix.md` v0.2.6 §6.2/§6.4: no ADR); in review with the C1 implementation PR.
 **Author:** Claude (design task)
 **Tracks:** GitHub issue #155 (parent #119)
 **Companion architecture artifact:** `ai-studio/adr/0025-conflict-runtime-state-and-save-format-v8.md` (Accepted 2026-07-29)
@@ -69,7 +69,9 @@ fracturedConflictStressThreshold < hostileConflictStressThreshold
 
 ## 5. D4 — Seeded, attributed PRNG draw
 
-One `next(prng)` draw **per conjunction-eligible pair**, in the fixed pair-iteration order (D10), attributed in the tick's event trace as `"confrontationTrigger"` (mirroring the existing `"socialOfferResponse"`-style attribution discipline). A pair whose conjunction does not hold (any of D1's three conjuncts false) consumes **zero** draws — identical in spirit to how an offer that fails D4's eligibility gate today consumes no acceptance draw. The draw is compared against the single `conflictFireProbability` (D2); below it, Confrontation fires this tick for that pair; at or above it, it does not, and the pair is simply not evaluated again until a later tick's conjunction re-holds (there is no "cooldown" state — the conjunction itself, re-evaluated fresh each tick from Phase-3-updated stress and the current shared basis, is the only gate; a pair whose stress or relationship has not moved re-evaluates identically next tick, which is intentional: nothing in ADR-18 asks for hysteresis on non-firing, and Stage 2's existing offer-based actions have no analogous "recently declined, don't ask again" state either).
+One `next(prng)` draw **per conjunction-eligible pair**, in the fixed pair-iteration order (D10), attributed in the tick's event trace as `"confrontationTrigger"` (mirroring the existing `"socialOfferResponse"`-style attribution discipline). A pair whose conjunction does not hold (any of D1's three conjuncts false) consumes **zero** draws — identical in spirit to how an offer that fails D4's eligibility gate today consumes no acceptance draw. The draw is compared against the single `conflictFireProbability` (D2); below it, Confrontation fires this tick for that pair; at or above it, it does not, and the pair is simply not evaluated again until a later tick's conjunction re-holds (on **non-firing** there is no hysteresis — the conjunction itself, re-evaluated fresh each tick from Phase-3-updated stress and the current shared basis, is the gate; a pair whose stress or relationship has not moved re-evaluates identically next tick, which is intentional: nothing in ADR-18 asks for hysteresis on non-firing, and Stage 2's existing offer-based actions have no analogous "recently declined, don't ask again" state either).
+
+**Refractory window after a firing (v0.3.0, #176 C1).** A pair is not conjunction-eligible while fewer than `CONFLICT_TUNING.confrontationRefractoryTicks` (W, provisional 4,320 = 3 days) have passed since the tick of its newest `directConflict` entry in its persisted pair history (ADR-20 D6). Such a pair is skipped exactly like a pair whose conjunction fails: it is not in the eligible set and consumes **zero** `confrontationTrigger` draws, so the draw discipline above is unchanged. W is derived from persisted state, never persisted itself (no save change). v0.2.0's sentence "there is no cooldown state" is replaced by this paragraph: without a refractory window, a Hostile pair under saturated stress re-draws every co-located tick and fires every few ticks (`design/confrontation-runaway-fix.md` §2 RC3), which contradicts ADR-18's "exceptional punctuation" target. The rule that the same pair never fires twice within W is a hard invariant; it holds because no other change source can write a pair-history entry (guarded by a constants test — §6.2 of that plan).
 
 ## 6. D5 — Negative relationship, stress, and relational-memory consequences; non-repair confirmed
 
@@ -247,6 +249,8 @@ git diff --check
 ---
 
 ## Changelog
+
+**v0.3.0 — #176 C1 (`design/confrontation-runaway-fix.md` v0.2.6 §6.2):** D4 gains the per-pair refractory window W, derived from the newest `directConflict` pair-history entry; refractory pairs are ineligible and draw nothing. Replaces v0.2.0's "no cooldown state" sentence. No change to D1–D3 or D5–D10, the event shape, or the save format.
 
 **v0.2.0 — revision 2, closing Codex design/architecture review round 1 (Changes Required):**
 - **B1 (blocker):** `confrontationOccurred` was named as a new `TickEvent` variant (§10) but not governed by ADR-25's persisted-validation-site enumeration. Fixed: ADR-25 now has D2a governing this event's full payload schema and load-rejection rules, and its site is added to D3's table (now three sites) and Required Invariants (new #19). §10 here updated to point at ADR-25 D2a as the authority.

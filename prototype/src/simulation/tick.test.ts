@@ -11,7 +11,8 @@ import { createPrng } from "../core/prng.js";
 import { deserialize, serialize } from "../core/serialization.js";
 import { createDefaultPolicy } from "../world/policy.js";
 import { createWorld, setModuleFunctional } from "../world/world.js";
-import { CONFLICT_TUNING, MEMORY_TUNING, SOCIAL_OFFER_TUNING, STRESS_TUNING, TASK_TUNING } from "../config/tuning.js";
+import { CONFLICT_TUNING, MEMORY_TUNING, RELATIONSHIP_TUNING, SOCIAL_OFFER_TUNING, STRESS_TUNING, TASK_TUNING } from "../config/tuning.js";
+import { TICKS_PER_DAY } from "../config/constants.js";
 import { createColonist, withCurrentGoal, withNeeds, withStress, withSuspendedGoal } from "../colonist/colonist.js";
 import type { TraitId } from "../colonist/traits.js";
 import { createNeeds } from "../colonist/needs.js";
@@ -103,8 +104,9 @@ function eatingExecutionState(
   roster = [zeke],
   relationships = createRelationshipStore(),
   world = createWorld(),
+  startTick = 0, // a whole number of days keeps the tick of day at 0 (used to start past atrophy's grace window, #176 C1)
 ): SimulationState {
-  const base = stateAtTickOfDay(0, { hunger: { level: 0.35, ticksBelowLow: 10 }, social: { level: 0.45, ticksBelowLow: 0 }, purpose: { level: 0.5, ticksBelowLow: 0 } }, 13);
+  const base = stateAtTickOfDay(startTick, { hunger: { level: 0.35, ticksBelowLow: 10 }, social: { level: 0.45, ticksBelowLow: 0 }, purpose: { level: 0.5, ticksBelowLow: 0 } }, 13);
   const goal = commitGoal({ source: "criticalNeed", tier: 1, key: "criticalNeed:hunger", baseUrgency: 1, relatedNeed: "hunger" }, "test hunger", base.clock.tick);
   return {
     ...withOthers(withRuntime(base, {
@@ -394,7 +396,8 @@ describe("shared meal overlay (Stage 2 Slice 4)", () => {
       bTowardADelta: 0,
     }).store;
     const depleted = { ...createWorld(), foodStock: 0 };
-    const initial = eatingExecutionState([zeke], withAffinity, depleted);
+    // #176 C1: atrophy needs the pair's last interaction (tick 0) to be at least a grace window old.
+    const initial = eatingExecutionState([zeke], withAffinity, depleted, Math.ceil(RELATIONSHIP_TUNING.atrophyGraceTicks / TICKS_PER_DAY) * TICKS_PER_DAY);
     const final = tick(initial, 1).state;
 
     expect(perspective(final.relationships, "c1", "zeke").affinity).toBeLessThan(perspective(withAffinity, "c1", "zeke").affinity);
@@ -1519,11 +1522,12 @@ describe("suspended-pair invariant (review fix 2, 2026-07-10)", () => {
 });
 
 describe("relational memory formation via real ticks (Stage 2 build step 8, ADR-20 D7)", () => {
-  // atrophyPerTick is 0.02/tick (relationships.ts); relationshipChangeSignificance is 15
-  // (config/tuning.ts) — cumulative drift needs ~750 ticks past the first-sighting tick to
-  // cross it. Starting affinity of 50 stays well clear of clamping the whole way.
-  const SIGNIFICANT_TICKS = 800;
-  const NON_SIGNIFICANT_TICKS = 100; // 100 * 0.02 = 2, well below the 15 threshold
+  // atrophyPerTick is 0.02/tick; relationshipChangeSignificance is 15 (config/tuning.ts) —
+  // cumulative drift needs ~750 ticks past the first-sighting tick to cross it. #176 C1: atrophy
+  // starts only once the pair's last interaction (tick 0) is atrophyGraceTicks old, so both runs
+  // cover the grace window first. Starting affinity of 50 stays clear of the −40 floor throughout.
+  const SIGNIFICANT_TICKS = RELATIONSHIP_TUNING.atrophyGraceTicks + 800;
+  const NON_SIGNIFICANT_TICKS = RELATIONSHIP_TUNING.atrophyGraceTicks + 100; // 100 atrophy ticks * 0.02 = 2, well below the 15 threshold
 
   function seededState(): SimulationState {
     const colonist = withNeeds(createColonist("c1", "Maya"), createNeeds());
@@ -1760,7 +1764,7 @@ describe("Stage 2 Slice 8 — Confrontation / In Conflict (design §14)", () => 
       colonistAId: "c1",
       colonistBId: "zeke",
       tick: 0,
-      changeSource: "directConflict",
+      changeSource: "forcedProximityMutualStress", // #176 C1: Hostile with no Confrontation history, so the pair is not refractory
       initiatorId: null,
       responderId: null,
       aTowardBDelta: -50,
@@ -1839,7 +1843,7 @@ describe("Stage 2 Slice 8 — Confrontation / In Conflict (design §14)", () => 
       colonistAId: "c1",
       colonistBId: "zeke",
       tick: 0,
-      changeSource: "directConflict",
+      changeSource: "forcedProximityMutualStress", // #176 C1: Hostile with no Confrontation history, so the pair is not refractory
       initiatorId: null,
       responderId: null,
       aTowardBDelta: -80,

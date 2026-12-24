@@ -90,6 +90,37 @@ export const CONFLICT_TUNING = {
   inConflictDisplayTicks: 3,
   /** provisional — design DQ-4: symmetric negative affinity via directConflict (both directions). */
   directConflictAffinityDelta: -12,
+  /**
+   * provisional — #176 C1 (design/confrontation-runaway-fix.md §6.2, W): ticks after a pair's
+   * newest `directConflict` history entry during which that pair is not conjunction-eligible
+   * (protocol D4 v0.3.0). 3 days; §5 explains why W must cover cool-off recovery from −100.
+   */
+  confrontationRefractoryTicks: 4320,
+} as const;
+
+/**
+ * Relationship-store calibration (all provisional). Moved here from the module-local block in
+ * colonist/relationships.ts by #176 C1 (design/confrontation-runaway-fix.md §6.1).
+ */
+export const RELATIONSHIP_TUNING = {
+  /** provisional — minimum absolute delta in either direction for an interaction to enter bounded history (ADR-12 "significant interaction"). */
+  significantChangeThreshold: 5,
+  /** provisional — bounded history capacity per pair record (ADR-20 D6/Required Invariant 5). */
+  historyBound: 12,
+  /** provisional — extended-avoidance atrophy magnitude applied per elapsed tick, each direction (ADR-12: "Extended avoidance... Negative drift... Low"). */
+  atrophyPerTick: 0.02,
+  /**
+   * provisional — #176 C1 §6.1 (G): atrophy applies only once at least this many ticks have
+   * passed since the pair's `lastInteractionTick` ("extended" avoidance, ADR-18 Consequences).
+   * 1 day.
+   */
+  atrophyGraceTicks: 1440,
+  /**
+   * provisional — #176 C1 §6.1 (F): atrophy never moves a direction below this affinity (the
+   * Tense/Hostile boundary), and never touches a direction already below it. Avoidance alone
+   * can make a pair Tense, never Hostile.
+   */
+  atrophyFloorAffinity: -40,
 } as const;
 
 /** Weight-composition calibration (all provisional — DQ-D1 weight portion; bounds enforce bound-never-veto, locked #25). */
