@@ -1,6 +1,6 @@
 # Design — Blocked Higher-Tier Candidates Must Not Interrupt (#193)
 
-**Version:** 0.1.0
+**Version:** 0.1.1
 **Phase:** Phase 3 — Stage 3 (food-out decision churn)
 **Status:** Proposed. Option A recommended; awaiting ChatGPT design review and Human choice. No `prototype/src` change is made by this document; the code change is a separate PR after the Human picks a rule.
 **Author:** Claude (Planner)
@@ -134,7 +134,7 @@ Their fixture (`lowPurposeOfferState`) reaches the F1 path through a blocked `lo
 | c1 → zeke affinity at the end | 13.32 | 19.16 |
 | Relational memory formed | no | yes |
 
-On `main` the Comfort ends at step 333 because a blocked `lowNeed:purpose` interrupts it and the re-decision picks `voluntary:idle` (probe: every one of the 3 interruptions lists `lowNeed:purpose` as the only blocked candidate). So the recorded Stage 2 observation "Comfort's provisional delta cannot reach significance across a whole free period" was produced by this bug, not by the tuning; the validation plan's revision-4 note that hunger-decay interruption explains the shortfall does not match this probe. Under Option A an accepted Comfort sustained through the free period does form a relational memory, which is the first branch of `stage-2-validation-plan.md` §10 ("forms a relational memory … when ADR-16's significance criteria are met"). No tuning changes. The code PR would flip this test's expectation and correct the plan's note. Open question Q3.
+On `main` the Comfort ends at step 333 because a blocked `lowNeed:purpose` interrupts it and the re-decision picks `voluntary:idle` (probe: every one of the 3 interruptions lists `lowNeed:purpose` as the only blocked candidate). Counterfactual on `main` itself, no rule change: the same fixture with c1's Purpose started at 0.9 instead of 0.5 (so it never drops below its low threshold, 0.4, within the free period, and no blocked `lowNeed:purpose` candidate exists) gives 479 Comfort ticks, affinity 19.16 and a relational memory, identical to Option A. So the difference is caused by the blocked-candidate interruption alone. So the recorded Stage 2 observation "Comfort's provisional delta cannot reach significance across a whole free period" was produced by this bug, not by the tuning; the validation plan's revision-4 note that hunger-decay interruption explains the shortfall does not match this probe. Under Option A an accepted Comfort sustained through the free period does form a relational memory, which is the first branch of `stage-2-validation-plan.md` §10 ("forms a relational memory … when ADR-16's significance criteria are met"). No tuning changes. The code PR would flip this test's expectation and correct the plan's note. Open question Q3.
 
 ### 6.3 #170 real-run pin (`main.test.ts` "#170 — an interaction-formed relational memory changes a later choice in a real run")
 
@@ -165,7 +165,7 @@ A was evaluated first because it is the smallest change, adds no state, and §5 
 - "Food returns" is tested only in a hand-built scenario (S2). No real run restocks food, so post-food-out real-run numbers are permanent starvation.
 - A colonist at hunger 0 keeps working with no visible signal (DQ-D5 second half). Not changed here.
 - Wall time is single-run and rough; the 3-colonist runs show no clear gain.
-- **Noticed, out of scope — critical-edge oscillation** (§5.4): a critical-need goal ends when the need leaves "critical", not at its satisfaction point, because the resume check lets the parked tier-3 goal back in as soon as only a tier-4 candidate remains. Present on `main` before food-out. It is now the largest source of back-to-back re-decisions. Proposed as its own issue; it is a decision-loop §2 / goal-system Risk 3 question, not part of #193.
+- **Noticed, out of scope — critical-edge oscillation** (§5.4): a critical-need goal ends when the need leaves "critical", not at its satisfaction point, because the resume check lets the parked tier-3 goal back in as soon as only a tier-4 candidate remains. Present on `main` before food-out. It is now the largest source of back-to-back re-decisions. Opened as its own issue on the Human's request; it is a decision-loop §2 / goal-system Risk 3 question, not part of #193.
 - **Noticed for #177:** time per simulated day still grows within a run on both builds (8 colonists optA: 242 ms on day 1 → 1,058 ms on day 10).
 
 ## 10. Acceptance criteria for the code PR
@@ -177,6 +177,12 @@ A was evaluated first because it is the smallest change, adds no state, and §5 
 - [ ] Same-build determinism (two processes, same SHA-256), save/load round trip and `verifyReplay` from a mid-run save, on 8 colonists × 10 days.
 - [ ] Full `prototype` suite and `tsc` pass in CI.
 - [ ] `decision-loop.md` amended (or ADR written) per Q2, with Human approval recorded.
+
+### 10.1 Review checks the Human asked for (must be shown in the code PR, not only asserted)
+
+- **F1 does not regress.** #184's guard code stays unchanged. The PR shows (a) the three F1 tests' fixtures now take the normal path and why (§6.1), (b) the code-level argument in §6.1 checked against the final diff, and (c) no crash and no current-plus-suspended duplicate of one key in the real runs of §5 (8 colonists × 10 days and 3 colonists × 14 days, seeds 1–3), counted by a scan of every tick.
+- **Comfort changes because of the new rule.** The PR includes the §6.2 counterfactual as a test or a recorded run on the PR's base: on `main`, the same fixture without a low Purpose already reaches 479 Comfort ticks and significance; with a low Purpose it stops at 333 only because of blocked `lowNeed:purpose` interruptions. The Option A result must equal the no-low-Purpose `main` result.
+- **The new #170 seed shows the whole cause and effect, not just a passing test.** The re-pinned test must assert each link on the new seed: the relational memory forms from real interactions (which ones, at which ticks), removing exactly that memory one tick before the decision flips the later choice away from the remembered person (ADR-18 D9 person-match), and save/load continuation stays byte-identical. The PR reports how many seeds were searched and how many qualified, and that no tuning or fixture was hand-tuned.
 
 ## 11. Implementation scope after approval
 
@@ -200,6 +206,7 @@ Separate PR from this design document. Sequencing: #177's baseline (C1 + v9, bef
 |---|---|---|
 | 2026-12-24 | Evaluate Option A first; keep the tier 1 exception; one rule for interruption and suspension-resume; compare against C1 + v9 on the same seeds; no tuning change | Human (task brief) |
 | 2026-12-24 | Option A recommended (this document) | Claude (Planner) — pending Human |
+| 2026-12-24 | Open this as a plan-only Draft PR after #177's Draft PR (#197); answer Q1–Q4 before any code; critical-edge eat/sleep goes to its own issue | Human (#193 thread) |
 
 ## 14. Kanban Update
 
@@ -210,4 +217,5 @@ Separate PR from this design document. Sequencing: #177's baseline (C1 + v9, bef
 
 ## Changelog
 
+- **0.1.1 (2026-12-24):** §6.2 adds the Comfort counterfactual on `main` (Purpose 0.9 → 479 ticks, 19.16, memory forms); §10.1 adds the three review checks the Human asked for (F1, Comfort, #170). Plan-only PR per Human; code waits for Q1–Q4.
 - **0.1.0 (2026-12-24):** first draft — root cause re-checked on `ed5ec5b`, Option A rule, scenario tests, same-commit measurements, test impact, documentation/ADR determination.
