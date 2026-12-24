@@ -367,6 +367,29 @@ describe("Stage 2 Slice 9 — issue #163: serialize() is byte-stable across a Me
   });
 });
 
+describe("issue #186 — byte-stable save round trip at 8 colonists", () => {
+  it("an 8-colonist one-day save survives serialize→deserialize→serialize unchanged, with the live decisionLog", () => {
+    // ADR-27 Validation: the round trip must hold at 3 and 8 colonists. Same roster shape as the
+    // #186 size measurement (colonist-1..8, traits cycling after an untraited first colonist),
+    // kept to one in-game day so the suite stays fast.
+    const traits = ["driven", "resilient", "gregarious", "wary"] as const;
+    const roster = Array.from({ length: 7 }, (_, i) => ({
+      id: `colonist-${i + 2}`,
+      name: `C${i + 2}`,
+      skills: [],
+      baseTraits: [traits[(i + 1) % 4]!],
+    }));
+    const live = run(createInitialState(1, "colonist-1", "C1", [], [], roster), 1440).finalState;
+    expect(live.colonists).toHaveLength(8);
+    expect(live.decisionLog.length).toBeGreaterThan(0);
+
+    const save = serialize(live);
+    const loaded = deserialize(save);
+    expect(loaded.decisionLog).toEqual(live.decisionLog);
+    expect(serialize(loaded)).toBe(save);
+  });
+});
+
 describe("Stage 2 Slice 9 — multi-action fixed-seed replay integration (validation plan §5)", () => {
   // Seed chosen by the same seed-hunt pattern tick.test.ts's Confrontation block already uses,
   // and for the same reason: a fired Confrontation and social activity both have to appear in one

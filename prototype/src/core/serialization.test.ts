@@ -17,7 +17,9 @@ import { MEMORY_TUNING } from "../config/tuning.js";
 import { applyInteraction, createRelationshipStore } from "../colonist/relationships.js";
 import type { ColonistIdentity } from "../colonist/colonist.js";
 import { createPendingOffer } from "../task/socialOffers.js";
-import { deserialize, SAVE_FORMAT_VERSION, serialize } from "./serialization.js";
+import { createNeeds } from "../colonist/needs.js";
+import { createStress, evaluateStress } from "../colonist/stress.js";
+import { deserialize, SAVE_FORMAT_VERSION, serialize, STRESS_CHANNEL_IDS } from "./serialization.js";
 
 // reason: these fixtures are deliberately mutated into shapes deserialize() must REJECT (a
 // missing field, a wrong enum, a corrupted nested payload) — that is the entire point of this
@@ -295,11 +297,16 @@ describe("unsupported version rejection", () => {
     expect(() => deserialize(JSON.stringify(saved))).toThrow();
   });
 
-  it("rejects a v7 save at the version gate (not a field error)", () => {
-    const state = createInitialState(1, "c1", "Maya");
-    const saved = JSON.parse(serialize(state)) as Record<string, unknown>;
-    saved.version = 7;
-    expect(() => deserialize(JSON.stringify(saved))).toThrow(/Unsupported save format version: 7 \(expected 8\)/);
+  it("rejects a v8 save at the version gate (not a field error) — ADR-27 D3", () => {
+    // A genuinely v8-shaped document: a persisted decisionLog and stressEvaluated in the v8
+    // `contributions` form. It must fail on the version, before either field is looked at.
+    const state = run(createInitialState(1, "c1", "Maya", ["engineering"], ["driven"]), 700).finalState;
+    const saved: RawSave = JSON.parse(serialize(state));
+    saved.version = 8;
+    saved.decisionLog = state.decisionLog;
+    saved.eventLog = state.eventLog;
+    expect(saved.eventLog.some((r: RawSave) => r.event.kind === "stressEvaluated" && Array.isArray(r.event.contributions))).toBe(true);
+    expect(() => deserialize(JSON.stringify(saved))).toThrow(/^Unsupported save format version: 8 \(expected 9\)$/);
   });
 });
 
@@ -719,6 +726,102 @@ describe("valid logs still round-trip identically after the hardening pass", () 
   });
 });
 
+describe("ADR-27 serialize preconditions (D1, D2): serialize() refuses and returns no string", () => {
+  const base = (): SimulationState => {
+    const state = run(createInitialState(1, "c1", "Maya", ["engineering"], ["driven"]), 700).finalState;
+    expect(state.decisionLog.length).toBeGreaterThanOrEqual(2); // sanity: room to corrupt one record
+    expect(state.eventLog.some((r) => r.event.kind === "stressEvaluated")).toBe(true);
+    return state;
+  };
+
+  describe("D1: decisionLog must be exactly the list rebuilt from eventLog's decision events", () => {
+    it("positive control: an outcome that is equal but not the same object still serializes", () => {
+      const state = base();
+      const [first, ...rest] = state.decisionLog;
+      expect(() => serialize({ ...state, decisionLog: [{ ...first!, outcome: structuredClone(first!.outcome) }, ...rest] })).not.toThrow();
+    });
+
+    it("refuses when a decision record is missing from decisionLog", () => {
+      const state = base();
+      expect(() => serialize({ ...state, decisionLog: state.decisionLog.slice(1) })).toThrow(/ADR-27 D1/);
+    });
+
+    it("refuses an extra record in decisionLog", () => {
+      const state = base();
+      const last = state.decisionLog[state.decisionLog.length - 1]!;
+      expect(() => serialize({ ...state, decisionLog: [...state.decisionLog, { ...last, seq: last.seq + 1000 }] })).toThrow(/ADR-27 D1/);
+    });
+
+    it("refuses when a decision event is removed from eventLog while decisionLog keeps it", () => {
+      const state = base();
+      const index = state.eventLog.findIndex((r) => r.event.kind === "decision");
+      expect(() => serialize({ ...state, eventLog: state.eventLog.filter((_, i) => i !== index) })).toThrow(/ADR-27 D1/);
+    });
+
+    it("refuses a record whose seq differs", () => {
+      const state = base();
+      const [first, ...rest] = state.decisionLog;
+      expect(() => serialize({ ...state, decisionLog: [{ ...first!, seq: first!.seq + 1 }, ...rest] })).toThrow(/ADR-27 D1/);
+    });
+
+    it("refuses a record whose tick differs", () => {
+      const state = base();
+      const [first, ...rest] = state.decisionLog;
+      expect(() => serialize({ ...state, decisionLog: [{ ...first!, tick: first!.tick + 1 }, ...rest] })).toThrow(/ADR-27 D1/);
+    });
+
+    it("refuses a record whose outcome differs", () => {
+      const state = base();
+      const [first, ...rest] = state.decisionLog;
+      const changed: RawSave = structuredClone(first!.outcome);
+      expect(changed.composedWeights.length).toBeGreaterThan(0);
+      changed.composedWeights[0].composed += 1;
+      expect(() => serialize({ ...state, decisionLog: [{ ...first!, outcome: changed }, ...rest] })).toThrow(/ADR-27 D1/);
+    });
+  });
+
+  describe("D2: stressEvaluated carries the seven channels in order, each with a finite rawDelta", () => {
+    const withStressContributions = (state: SimulationState, contributions: RawSave): SimulationState => {
+      const index = state.eventLog.findIndex((r) => r.event.kind === "stressEvaluated");
+      const eventLog = state.eventLog.map((r, i) => (i === index ? { ...r, event: { kind: "stressEvaluated" as const, contributions } } : r));
+      return { ...state, eventLog };
+    };
+    const canonical = (): RawSave => STRESS_CHANNEL_IDS.map((id) => ({ id, rawDelta: 0 }));
+
+    it("refuses channels out of order", () => {
+      expect(() => serialize(withStressContributions(base(), canonical().reverse()))).toThrow(/ADR-27 D2/);
+    });
+
+    it("refuses a missing channel", () => {
+      expect(() => serialize(withStressContributions(base(), canonical().slice(0, 6)))).toThrow(/ADR-27 D2/);
+    });
+
+    it("refuses an extra channel", () => {
+      expect(() => serialize(withStressContributions(base(), [...canonical(), { id: "overwork", rawDelta: 0 }]))).toThrow(/ADR-27 D2/);
+    });
+
+    it("refuses a sparse contributions array whose length is still seven (PR #195 review r1)", () => {
+      // forEach/map skip a hole, so a length check alone would let this through and the slot
+      // would be written as null in d — a file serialize() produced that load then rejects.
+      const contributions = canonical();
+      delete contributions[3];
+      expect(contributions).toHaveLength(7);
+      expect(3 in contributions).toBe(false);
+      expect(() => serialize(withStressContributions(base(), contributions))).toThrow(/contributions\[3\] is missing \(ADR-27 D2\)/);
+    });
+
+    it.each([
+      ["NaN", Number.NaN],
+      ["Infinity", Number.POSITIVE_INFINITY],
+      ["-Infinity", Number.NEGATIVE_INFINITY],
+    ])("refuses a rawDelta of %s", (_label: string, value: number) => {
+      const contributions = canonical();
+      contributions[3].rawDelta = value;
+      expect(() => serialize(withStressContributions(base(), contributions))).toThrow(/ADR-27 D2/);
+    });
+  });
+});
+
 describe("purity", () => {
   it("serialize does not mutate the state passed in", () => {
     const state = run(createInitialState(1, "c1", "Maya"), 50).finalState;
@@ -795,7 +898,8 @@ describe("ADR-25 Confrontation / In Conflict persistence (save format v8)", () =
           tick: 0,
           event: {
             kind: "stressEvaluated" as const,
-            contributions: [{ id: "hostileProximityConflict" as const, rawDelta: 0.15 }],
+            // The full seven-channel set, as evaluateStress() always emits it (ADR-27 D2).
+            contributions: STRESS_CHANNEL_IDS.map((id) => ({ id, rawDelta: id === "hostileProximityConflict" ? 0.15 : 0 })),
           },
         },
       ],
@@ -830,7 +934,17 @@ describe("ADR-25 Confrontation / In Conflict persistence (save format v8)", () =
     expect(inject({ ...good, colonistBId: "yara" })).toThrow(/unknown colonist/);
   });
 
-  it("rejects unknown stress channel id on stressEvaluated", () => {
+  it("STRESS_CHANNEL_IDS matches the channel order evaluateStress() emits (ADR-27 D2 positional encoding)", () => {
+    // A persisted stressEvaluated event is bound to this order by position. If stress.ts and
+    // serialization.ts ever list the channels differently, a save would silently swap values
+    // between channels while still round-tripping, so the two lists are pinned to each other here.
+    const emitted = evaluateStress(createStress(), createNeeds(), 1).contributions.map((c) => c.id);
+    expect(emitted).toEqual([...STRESS_CHANNEL_IDS]);
+  });
+
+  it("rejects a stressEvaluated event in the v8 contributions form (ADR-27 D4)", () => {
+    // Replaces the v8-era "unknown stress channel id" test: v9 persists no channel ids, so the
+    // closed-list check becomes the length-seven rule (see the ADR-27 load-side block below).
     const state = createInitialState(1, "c1", "Maya");
     const saved = JSON.parse(serialize(state)) as {
       eventLog: Array<{ seq: number; tick: number; event: Record<string, unknown> }>;
@@ -842,6 +956,114 @@ describe("ADR-25 Confrontation / In Conflict persistence (save format v8)", () =
         event: { kind: "stressEvaluated", contributions: [{ id: "notAChannel", rawDelta: 1 }] },
       },
     ];
-    expect(() => deserialize(JSON.stringify(saved))).toThrow();
+    expect(() => deserialize(JSON.stringify(saved))).toThrow(/contributions/);
+  });
+});
+
+describe("ADR-27 save format v9: persisted form, read directly from the document", () => {
+  const distinct = [0.1, 0.2, 0.3, 0.4, 0.5, 0.6, 0.7];
+  const stateWithOneStressEvent = (): SimulationState => {
+    const state = createInitialState(1, "c1", "Maya");
+    return {
+      ...state,
+      eventLog: [
+        {
+          seq: 0,
+          tick: 0,
+          event: { kind: "stressEvaluated", contributions: STRESS_CHANNEL_IDS.map((id, i) => ({ id, rawDelta: distinct[i]! })) },
+        },
+      ],
+    };
+  };
+
+  it("writes stressEvaluated as d = the seven rawDelta values in STRESS_CHANNEL_IDS order", () => {
+    // A writer and reader that swapped the same two channels would still round-trip, so the
+    // persisted array itself is checked here.
+    const saved: RawSave = JSON.parse(serialize(stateWithOneStressEvent()));
+    expect(saved.eventLog[0].event).toEqual({ kind: "stressEvaluated", d: distinct });
+    expect(Object.keys(saved.eventLog[0].event)).toEqual(["kind", "d"]);
+  });
+
+  it("reads each value of a hand-written d onto the matching channel id", () => {
+    const saved: RawSave = JSON.parse(serialize(createInitialState(1, "c1", "Maya")));
+    saved.eventLog = [{ seq: 0, tick: 0, event: { kind: "stressEvaluated", d: distinct } }];
+    const event = deserialize(JSON.stringify(saved)).eventLog[0]!.event;
+    expect(event.kind).toBe("stressEvaluated");
+    expect(event.kind === "stressEvaluated" && event.contributions).toEqual([
+      { id: "psychNeedDeprivation", rawDelta: 0.1 },
+      { id: "biologicalStrain", rawDelta: 0.2 },
+      { id: "overwork", rawDelta: 0.3 },
+      { id: "restAdequacy", rawDelta: 0.4 },
+      { id: "needsSatisfied", rawDelta: 0.5 },
+      { id: "positiveSocialProximity", rawDelta: 0.6 },
+      { id: "hostileProximityConflict", rawDelta: 0.7 },
+    ]);
+  });
+
+  it("writes no decisionLog key, and load rebuilds decisionLog equal to the live run's", () => {
+    const live = run(createInitialState(1, "c1", "Maya", ["engineering"], ["driven"]), 700).finalState;
+    expect(live.decisionLog.length).toBeGreaterThan(0);
+    const save = serialize(live);
+    expect(Object.hasOwn(JSON.parse(save), "decisionLog")).toBe(false);
+    const loaded = deserialize(save);
+    expect(loaded.decisionLog).toEqual(live.decisionLog);
+    // Rebuilt records share the decision event's outcome object, as appendTickRecords does live.
+    const firstDecision = loaded.eventLog.find((r) => r.event.kind === "decision")!;
+    expect(firstDecision.event.kind === "decision" && firstDecision.event.outcome).toBe(loaded.decisionLog[0]!.outcome);
+    expect(serialize(loaded)).toBe(save);
+  });
+});
+
+describe("ADR-27 save format v9: load rejects, never repairs (D4)", () => {
+  const validV9 = (): RawSave => {
+    const saved: RawSave = JSON.parse(serialize(run(createInitialState(1, "c1", "Maya", ["engineering"], ["driven"]), 700).finalState));
+    expect(saved.eventLog.some((r: RawSave) => r.event.kind === "stressEvaluated")).toBe(true);
+    return saved;
+  };
+  const firstStressEvent = (saved: RawSave): RawSave => saved.eventLog.find((r: RawSave) => r.event.kind === "stressEvaluated").event;
+
+  it("positive control: the unmodified v9 document loads", () => {
+    expect(() => deserialize(JSON.stringify(validV9()))).not.toThrow();
+  });
+
+  it("rejects a v9 document that contains a decisionLog key, even an empty one", () => {
+    const saved = validV9();
+    saved.decisionLog = [];
+    expect(() => deserialize(JSON.stringify(saved))).toThrow(/decisionLog/);
+  });
+
+  it("rejects a stressEvaluated event that has contributions alongside d", () => {
+    const saved = validV9();
+    firstStressEvent(saved).contributions = STRESS_CHANNEL_IDS.map((id) => ({ id, rawDelta: 0 }));
+    expect(() => deserialize(JSON.stringify(saved))).toThrow(/contributions/);
+  });
+
+  it("rejects a stressEvaluated event with no d", () => {
+    const saved = validV9();
+    delete firstStressEvent(saved).d;
+    expect(() => deserialize(JSON.stringify(saved))).toThrow(/\.d"/);
+  });
+
+  it.each([6, 8])("rejects a d of length %i", (length: number) => {
+    const saved = validV9();
+    firstStressEvent(saved).d = Array.from({ length }, () => 0);
+    expect(() => deserialize(JSON.stringify(saved))).toThrow(/exactly 7 numbers/);
+  });
+
+  it.each([
+    ["null", null],
+    ["a numeric string", "0.1"],
+  ])("rejects a d entry that is %s", (_label: string, value: unknown) => {
+    const saved = validV9();
+    firstStressEvent(saved).d[2] = value;
+    expect(() => deserialize(JSON.stringify(saved))).toThrow(/d\[2\]/);
+  });
+
+  it("rejects a d entry that overflows to Infinity when parsed (1e999)", () => {
+    const saved = validV9();
+    firstStressEvent(saved).d[0] = 12345;
+    const json = JSON.stringify(saved).replace('"d":[12345,', '"d":[1e999,');
+    expect(json).toContain("1e999");
+    expect(() => deserialize(json)).toThrow(/d\[0\]/);
   });
 });
