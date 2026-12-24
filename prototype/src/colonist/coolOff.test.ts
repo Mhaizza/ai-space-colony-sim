@@ -69,6 +69,13 @@ function firstRecovery(s: RelationshipStore, from: number, to: number, declineAt
   return hit;
 }
 
+/** firstRecovery that fails the test when the pair never recovers, so a missing recovery can never pass a "≤ tick" check (review round 1, P2). */
+function recoveryTick(s: RelationshipStore, from: number, to: number, declineAt?: ReadonlySet<number>): number {
+  const hit = firstRecovery(s, from, to, declineAt);
+  expect(hit).not.toBeNull();
+  return hit as number;
+}
+
 describe("ADR-26 cool-off — constants (test e, D6 item 2)", () => {
   it("W ≥ Q + (−40 − (−100)) / r + declineMargin (600), with Human Decision 10's values", () => {
     expect(Q).toBe(720);
@@ -108,8 +115,8 @@ describe("ADR-26 cool-off — anchor and declines (tests b, c, d, f, f′, f″,
   it("(c) with a directConflict entry at T, a decline while cooling keeps the anchor at T and delays arrival by exactly 25 ticks", () => {
     const T = 1000;
     const s0 = confront(start(-60, 900), T); // −72, strictly between −100 and −40
-    const control = firstRecovery(s0, T, T + W)!;
-    const withDecline = firstRecovery(s0, T, T + W, new Set([T + 1500]))!;
+    const control = recoveryTick(s0, T, T + W);
+    const withDecline = recoveryTick(s0, T, T + W, new Set([T + 1500]));
     expect(withDecline - control).toBe(25);
     expect(coolOffAnchor(rec(step(s0, T, T + 1500, new Set([T + 1500]))))).toBe(T);
   });
@@ -143,7 +150,7 @@ describe("ADR-26 cool-off — anchor and declines (tests b, c, d, f, f′, f″,
     const T = 1000;
     const s0 = confront(start(-78, 900), T);
     const declines = new Set(Array.from({ length: 30 }, (_, i) => T + Q + 100 * (i + 1)));
-    const recovered = firstRecovery(s0, T, T + W, declines)!;
+    const recovered = recoveryTick(s0, T, T + W, declines);
     expect(recovered).toBeLessThanOrEqual(T + 3970);
     expect(recovered).toBeLessThanOrEqual(T + W);
   });

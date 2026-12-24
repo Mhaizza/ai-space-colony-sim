@@ -81,6 +81,29 @@ function isCoolOffOnly(prev: Sample, cur: Sample): boolean {
   return moved && (prev.c1ToC2 < CAP || prev.c2ToC1 < CAP) && cur.c1ToC2 >= prev.c1ToC2 && cur.c2ToC1 >= prev.c2ToC1;
 }
 
+/** The cool-off's share of one direction's movement on a tick: one step (capped), if the direction was below the cap and the pair was out of Q. */
+function coolShare(prevAffinity: number, tickNumber: number, anchor: number): number {
+  if (prevAffinity >= CAP || tickNumber - anchor < RELATIONSHIP_TUNING.coolOffDelayTicks) return 0;
+  return Math.min(CAP, prevAffinity + RELATIONSHIP_TUNING.coolOffPerTick) - prevAffinity;
+}
+
+/**
+ * Over samples (from, to], the movement of one direction that came from interactions alone: on
+ * each tick that recorded an interaction, the affinity change minus that tick's cool-off share.
+ */
+function interactionMovement(samples: readonly Sample[], from: number, to: number, view: "c1" | "c2", anchor = 0): number {
+  let total = 0;
+  for (let i = from + 1; i <= to; i++) {
+    const prev = samples[i - 1]!;
+    const cur = samples[i]!;
+    if (cur.lastInteractionTick === prev.lastInteractionTick) continue;
+    const before = view === "c1" ? prev.c1ToC2 : prev.c2ToC1;
+    const after = view === "c1" ? cur.c1ToC2 : cur.c2ToC1;
+    total += after - before - coolShare(before, cur.tick, anchor);
+  }
+  return total;
+}
+
 describe("ADR-26 cool-off through tick() — D4 memory rule and save/load (tests g, i)", () => {
   const T0 = 4000;
   const fixture = confrontedPair(5, -88);
@@ -107,6 +130,21 @@ describe("ADR-26 cool-off through tick() — D4 memory rule and save/load (tests
     // Nothing formed before the pair recovered: the only movements below the cap were cool-off steps and declines.
     const recoveredAt = samples.findIndex((s) => s.c1ToC2 >= CAP && s.c2ToC1 >= CAP);
     expect(samples.slice(0, recoveredAt).flatMap((s) => s.formed)).toEqual([]);
+  });
+
+  it("(g) over the whole episode, Q to recovery, the cool-off moves neither owner's (affinity − baseline): the gap changes by the declines alone, to 1e-10", () => {
+    const Q = RELATIONSHIP_TUNING.coolOffDelayTicks;
+    const recoveredAt = samples.findIndex((s) => s.c1ToC2 >= CAP && s.c2ToC1 >= CAP);
+    expect(recoveredAt).toBeGreaterThan(Q + 3000); // a full episode from −100, plus the declines' delay
+    const start = samples[Q]!; // first cool-off step; both baselines are seeded here (first sighting)
+    const end = samples[recoveredAt]!;
+    expect(start.c1ToC2 - start.c1Baseline!).toBe(0);
+    expect(start.c2ToC1 - start.c2Baseline!).toBe(0);
+    const c1Declines = interactionMovement(samples, Q, recoveredAt, "c1");
+    const c2Declines = interactionMovement(samples, Q, recoveredAt, "c2");
+    expect(c1Declines).toBeLessThan(0); // the run's declines while Hostile (after #193: four of −0.5)
+    expect(Math.abs(end.c1ToC2 - end.c1Baseline! - c1Declines)).toBeLessThan(1e-10);
+    expect(Math.abs(end.c2ToC1 - end.c2Baseline! - c2Declines)).toBeLessThan(1e-10);
   });
 
   it("(g) first sighting: a cool-off seeds the owner's baseline at the resulting affinity, so the step counts for nothing", () => {
@@ -140,8 +178,9 @@ describe("ADR-26 D4 strict threshold after a cool-off phase, through tick() (tes
   // Negative sign. Seed 5's run puts two declines (−1.0 in total) on the pair at tick 1012 and
   // seed 7's at tick 2401, each on a tick that also carries a cool-off step. c1's baseline is set
   // 14 above its post-Confrontation affinity, so exact arithmetic reaches −15 on that tick. The
-  // pinned outcome is the strict-double result on this build: the memory forms on the crossing
-  // tick, never before it.
+  // pinned outcome is the strict-double result on this build. For these start values the doubles
+  // reach the threshold and the memory forms on the crossing tick, never before it; the next
+  // describe block pins start values where the doubles fall short and no memory forms.
   const negativeCases = [
     { seed: 5, crossingTick: 1012, starts: [-87.5, -88, -86.75, -85.25, -84.3] },
     { seed: 7, crossingTick: 2401, starts: [-87.5, -86.3] },
@@ -162,6 +201,35 @@ describe("ADR-26 D4 strict threshold after a cool-off phase, through tick() (tes
     }
   }
 
+  // Negative sign, strict miss (review round 1, P1). Same seed-7 run and crossing tick 2401,
+  // after 1,680 cool-off steps. Exact arithmetic gives −15 again, but for these start values the
+  // doubles give −14.999999999999993, so under the strict comparison (Human Decision 9) no memory
+  // forms and the baseline is not reset. The fixture is loaded from its own v9 save first.
+  for (const pre of [-85.6299, -85.5477, -85.4792]) {
+    it(`negative, strict miss: seed 7, ${pre} → ${pre - 12}, loaded from a v9 save — exact −15 on tick 2401, doubles −14.999999999999993, no memory, baseline kept`, () => {
+      const fixture = confrontedPair(7, pre, pre - 12 + 14);
+      const text = serialize(fixture);
+      const loaded = deserialize(text);
+      expect(serialize(loaded)).toBe(text); // a valid v9 document under the existing load rules
+      const { samples, final } = runSamples(loaded, 2401 + 5);
+      const before = samples[2400]!;
+      const at = samples[2401]!;
+      expect(at.lastInteractionTick).toBe(2401); // the run's own declines, not time
+      expect(before.c1ToC2 - before.c1Baseline!).toBeCloseTo(-14, 9); // the cool-off phase kept the gap
+      expect(before.tick - RELATIONSHIP_TUNING.coolOffDelayTicks).toBe(1680);
+      // The tick's own cool-off step moved the baseline with the affinity; the declines moved only the affinity.
+      expect(at.c1Baseline! - before.c1Baseline!).toBeCloseTo(RELATIONSHIP_TUNING.coolOffPerTick, 12);
+      expect(at.c1ToC2 - before.c1ToC2).toBeCloseTo(RELATIONSHIP_TUNING.coolOffPerTick - 1, 12);
+      const movement = at.c1ToC2 - at.c1Baseline!;
+      expect(movement).toBe(-14.999999999999993);
+      expect(Math.abs(movement)).toBeLessThan(SIGNIFICANCE);
+      expect(samples.flatMap((s) => s.formed)).toEqual([]); // no memory, from time or from the declines
+      expect(at.c1Baseline).not.toBe(at.c1ToC2); // the baseline was not reset
+      const c1 = final.colonists.find((c) => c.colonist.identity.id === "c1")!;
+      expect(c1.colonist.memory.filter((m) => m.type === "relational")).toEqual([]);
+    });
+  }
+
   it("positive: a baseline set at −52 (as a Confrontation-formed memory would), cooled to −40, then the run's positive interactions — forms on the first tick the strict comparison is met, on seed 11", () => {
     const { samples } = runSamples(confrontedPair(11, -40, -52), 3000);
     const formed = firstFormationOfC1(samples)!;
@@ -169,17 +237,10 @@ describe("ADR-26 D4 strict threshold after a cool-off phase, through tick() (tes
     // The cool-off phase carried c1 from −52 to the cap without moving the gap: at the cap, the
     // gap is exactly what the run's interactions (declines) moved it, cool-off shares removed.
     const capIndex = samples.findIndex((s) => s.c1ToC2 === CAP);
-    let interactionMovement = 0;
-    for (let i = 1; i <= capIndex; i++) {
-      const prev = samples[i - 1]!;
-      const cur = samples[i]!;
-      if (cur.lastInteractionTick === prev.lastInteractionTick) continue;
-      const coolShare = prev.c1ToC2 < CAP && cur.tick - RELATIONSHIP_TUNING.coolOffDelayTicks >= 0 ? RELATIONSHIP_TUNING.coolOffPerTick : 0;
-      interactionMovement += cur.c1ToC2 - prev.c1ToC2 - coolShare;
-    }
+    const declines = interactionMovement(samples, 0, capIndex, "c1");
     const atCap = samples[capIndex]!;
-    expect(interactionMovement).toBeLessThan(0); // the run's declines while Hostile
-    expect(atCap.c1ToC2 - atCap.c1Baseline!).toBeCloseTo(interactionMovement, 9);
+    expect(declines).toBeLessThan(0); // the run's declines while Hostile
+    expect(Math.abs(atCap.c1ToC2 - atCap.c1Baseline! - (samples[0]!.c1ToC2 - -52) - declines)).toBeLessThan(1e-10);
     // Up to formation, every sampled gap stayed strictly under the threshold; on the formation
     // tick the movement against the previous baseline meets it (no cool-off at that affinity).
     for (const s of samples.slice(0, formed.tick)) expect(Math.abs(s.c1ToC2 - s.c1Baseline!)).toBeLessThan(SIGNIFICANCE);
