@@ -781,14 +781,20 @@ function assertCanonicalStressEvents(eventLog: EventLog): void {
     if (contributions.length !== STRESS_CHANNEL_IDS.length) {
       cannotSerialize(`${field} has ${contributions.length} contributions, expected ${STRESS_CHANNEL_IDS.length} (ADR-27 D2)`);
     }
-    contributions.forEach((contribution, i) => {
+    // An index loop, not forEach/map: those skip the holes of a sparse array, so a seven-long array
+    // with a missing entry would pass here and then encode that slot as null (PR #195 review r1).
+    for (let i = 0; i < STRESS_CHANNEL_IDS.length; i += 1) {
+      const contribution = contributions[i];
+      if (contribution === undefined || contribution === null) {
+        cannotSerialize(`${field} contributions[${i}] is missing (ADR-27 D2)`);
+      }
       if (contribution.id !== STRESS_CHANNEL_IDS[i]) {
         cannotSerialize(`${field} contributions[${i}].id is "${contribution.id}", expected "${STRESS_CHANNEL_IDS[i]}" (ADR-27 D2)`);
       }
       if (!Number.isFinite(contribution.rawDelta)) {
         cannotSerialize(`${field} contributions[${i}].rawDelta is not a finite number (got ${String(contribution.rawDelta)}) (ADR-27 D2)`);
       }
-    });
+    }
   }
 }
 

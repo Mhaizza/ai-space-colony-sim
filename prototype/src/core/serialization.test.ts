@@ -800,6 +800,16 @@ describe("ADR-27 serialize preconditions (D1, D2): serialize() refuses and retur
       expect(() => serialize(withStressContributions(base(), [...canonical(), { id: "overwork", rawDelta: 0 }]))).toThrow(/ADR-27 D2/);
     });
 
+    it("refuses a sparse contributions array whose length is still seven (PR #195 review r1)", () => {
+      // forEach/map skip a hole, so a length check alone would let this through and the slot
+      // would be written as null in d — a file serialize() produced that load then rejects.
+      const contributions = canonical();
+      delete contributions[3];
+      expect(contributions).toHaveLength(7);
+      expect(3 in contributions).toBe(false);
+      expect(() => serialize(withStressContributions(base(), contributions))).toThrow(/contributions\[3\] is missing \(ADR-27 D2\)/);
+    });
+
     it.each([
       ["NaN", Number.NaN],
       ["Infinity", Number.POSITIVE_INFINITY],
