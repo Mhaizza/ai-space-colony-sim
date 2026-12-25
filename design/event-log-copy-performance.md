@@ -1,13 +1,14 @@
 # Event-log copy cost: design for issue #196
 
-**Status:** Draft design, revision R5 (no implementation). Base: `main` `74965bf52500613fb3e772b355b9851e0d3eae1f` (#202 C2).
+**Status:** Draft design, revision R6 (no implementation). Owner decision of 26 Dec 2026 04:15 ICT recorded in §5.2: B-run + H1 + F3 structural gate chosen, F1 ≤ 2.42 as a sanity guard only. Implementation is **not** approved yet (separate approval needed; #196 before #199). Base: `main` `74965bf52500613fb3e772b355b9851e0d3eae1f` (#202 C2).
 **Revision R2:** answers Reviewer round 1 (P1-1 H1 observer, P1-2 F3 counter, P2 tests). Changed: §2.1, new §2.4–§2.5, §4 B-run step 1, new §4.1 (H1 contract), §5 F3, §6, new §8. B-run / H1 / F3 remain a **proposal**; nothing here accepts an ADR or approves code.
 **Revision R3:** answers Reviewer round 2 (N1–N5) and Jarvis's finding on §6 test 10. Changed: §1 item 5, §2.1 runner, new §2.6–§2.8, §4.1 rule 6, §5, §5.1, §6 tests 6, 10 and 11, new §8.1. B-run / H1 / F3 and every number offered for F1 are still a **proposal** for the owner, not a pass or an approval.
 **Revision R4:** answers Reviewer round 3 (R3-1 – R3-7). Changed: header, §2.1 runner (new `reproduce-r4.sh`), §2.6 (R4 scanner: cached-length loops, element reads in loops, `push.apply`, `for-in`, `Object.entries`/`keys`, counted allowlist, transitive per-tick closure, honest limits), §2.7 (m4 day 1, append-only vs whole-day timing, new §2.7.1 day-level probe), §5, §5.1, §6 tests 6 and 11, new §8.2. The R3 scanner, allowlist, fixtures and logs are kept unchanged as R3 evidence. No threshold was changed or chosen; B-run / H1 / F3 / F1 stay a **proposal**.
 **Revision R5:** answers Reviewer round 4 (R4-1 – R4-5). Changed: header, §2.6.1 limits, new §2.6.2 (R5 scanner: per-tick guard for F3-d, replay and inspector functions; H1 boundary exception defined but not enabled; `inLoop` pinned for every allowlist entry; more marked misses), §2.7.1 table (2.416), §5 F1 guard wording, §5.1 m3/m4 wording and F3-d row, §6 test 11, a line-number note on §8.1/§8.2, new §8.3. The R3/R4 scanners, allowlists, fixtures, outputs and logs are kept unchanged. No threshold or other criterion was changed; B-run / H1 / F3 / F1 stay a **proposal**, and the H1 exception is **not** chosen or accepted.
+**Revision R6:** records the owner's decision (26 Dec 2026 04:15 ICT, §5.2) and the two P3 findings of Reviewer round 5 as non-blocking limits (R5-1, R5-2; §2.6.2, §8.4). Changed: header, §2.6.2 (guarded-name note, limits), §2.7.1 limits wording, §4 B-run / H1 / proposal line, §5 F1 text, new §5.2, §5.1 F3-d row and gate, §6 tests 6 and 11, §8 R2 reading-only item, new §8.4. Text only: no scanner, fixture, evidence file or source was changed or rerun. The "proposal" wording of R2–R5 above is kept as history; from R6 the choice is a decision, not an implementation, a pass or an ADR acceptance.
 **Tracks:** GitHub issue #196 (phase-3, performance).
-**Scope:** root cause, baseline measurement, Options A–D, a proposed option, candidate "flat" criteria for the owner to choose, and a code-phase test plan. No source, test, tuning or save-format change is made here.
-**ADR:** none proposed. The recommended option (B scoped to `run()`) does not change the `SimulationState` log shape (see §4). If the owner picks A or C instead, an ADR (next free number 0029; 0030 is reserved by #199) is needed before code.
+**Scope:** root cause, baseline measurement, Options A–D, the option the owner chose (R6, §5.2), the "flat" criteria and the code-phase test plan. No source, test, tuning or save-format change is made here.
+**ADR:** none proposed. The chosen option (B scoped to `run()`, with the optional H1 observer) does not change the `SimulationState` log shape or `TickResult` (see §4), so this document finds no ADR need. If the code phase finds that H1 or B-run needs a state-shape or `TickResult` change, stop and ask the owner before any ADR (next free number 0029; 0030 is reserved by #199); this document creates none. If the owner had picked A or C, an ADR would be needed before code.
 
 Raw evidence lives in `_evidence-196/` next to this branch's root (see §2.1).
 
@@ -353,8 +354,9 @@ The R4 files stay unchanged as R4 evidence. R5 adds:
 - A call of a guarded name from **any** function in the transitive per-tick closure (the R4 name-based call graph from `tick`, `finish`, `run`, `appendTickRecords`, `appendTickRecordsOwned`) FAILs with its path, for example `via run -> stepOnce -> checkDay -> assertDecisionLogMatchesEventLog`.
 - The guard allows a per-tick caller **no** site. Every site is its own FAIL, and a site inside a loop records `inLoop: true`. A call from outside the closure is reported as F3-d.
 - Guarded names not chosen, and why: generic helpers such as `detach`, `isPlainObject`, `definedKeys` and `firstDifference` are left out. Because the graph matches by name, guarding them would fail any same-named per-tick helper. `firstStateDivergence` and `compareTraces`, which reach `firstDifference`, are guarded.
+  - (R6, Reviewer R5-2, non-blocking) `jsonValueEqual` (`core/serialization.ts:726` at 74965bf) is also **not** guarded and was missing from this list. It is a generic value compare. A per-tick call of it is not a guard FAIL; it would show only through the argument-pass rule (a log passed to it) or through a guarded caller. Not fixed in the scanner; recorded as a limit.
 
-**H1 boundary exception: defined, not enabled, not chosen (R4-1).** H1 (§4.1) would put one `serialize(state)` inside `run()` for the opt-in `saveBytes` at a day boundary. Under the guard that site would FAIL. The exception that H1 would need is written down in `perTickBoundaryExceptions.H1-saveBytes`, with `enabled: false`:
+**H1 boundary exception: defined, not enabled, not chosen (R4-1; R6: H1 is now chosen, the exception is still not enabled, see the last bullet).** H1 (§4.1) would put one `serialize(state)` inside `run()` for the opt-in `saveBytes` at a day boundary. Under the guard that site would FAIL. The exception that H1 would need is written down in `perTickBoundaryExceptions.H1-saveBytes`, with `enabled: false`:
 - It admits exactly one edge, `measureBoundarySaveBytes -> serialize`, in `simulation/run.ts`. The boundary function name is a placeholder for the code phase.
 - It admits at most `n = 1` site, and that site must not be inside a loop of the boundary function (`inLoop: false`).
 - When enabled, that one edge is not followed by the per-tick closure. `serialize`'s own O(L) reads are then F3-d `serializeRead` (reported, not gated, §5.1).
@@ -364,6 +366,7 @@ The R4 files stay unchanged as R4 evidence. R5 adds:
   - a site in a loop.
 - What the lexical rule cannot check: that the boundary function runs only once per day boundary and only when `measureSaveBytes` is on. That stays with code review and with the F3-d count (L per boundary).
 - **The exception is not applied at src.** Only the owner can change `enabled`, by choosing H1; this document does not. The three fixture entries that are enabled are `fixtureOnly`, and a scan of `src` ignores them.
+- (R6) The owner chose H1 on 26 Dec 04:15 ICT (§5.2). That is a design decision only. `copy-scan-allowlist-r5.json` is raw R5 evidence and still says `enabled: false`; it is not edited. Turning the exception on belongs to the code phase, under its own approval, together with the boundary function it names.
 
 **`inLoop` for every entry (R4-3).**
 - Every `otherFiles` entry now pins `inLoop`, to the position seen at 74965bf. Examples: `recentEvents`/`recentDecisions` `slice` `false`; `rebuildDecisionLog` `push` and the `replay.ts`/`serialization.ts:751` element reads `true`.
@@ -398,6 +401,9 @@ The R4 files stay unchanged as R4 evidence. R5 adds:
   - same-named functions are merged, and `.name(` counts as a call of `name` (this can over-report).
 - The guard checks names. A copy of the same work written inline in a per-tick function is a copy-form question (§2.6.1), not a guard question.
 - The H1 exception cannot check "once per day boundary"; see above.
+- (R6, Reviewer R5-1, non-blocking) The guard's call pattern (`copy-scan-r5.script.ts:307`) does not match a generic call `name<T>(` or an optional call `name?.(`, although the call-graph edges (`:275`) do match `<T>`. A guarded name called in those two forms from the closure is not a FAIL.
+- (R6, Reviewer R5-1, non-blocking) The overall result (`copy-scan-r5.script.ts:400`) does not treat `guardedInClosure > 0` as FAIL on its own; it relies on the per-site FAILs. At 74965bf `guardedInClosure` is 0, so the R5 result is unaffected, but a reader must check that field as well as the FAIL count.
+- Neither limit is fixed in R6 and no fixture was rerun (owner decision, §5.2). A code-phase scan should fix both or keep them listed here.
 
 ### 2.7 Hidden-copy probe: m1 vs m4 vs F1 (R3, N1, measured)
 
@@ -449,7 +455,7 @@ Readings (only what this evidence shows):
 - **Estimated whole day, hidden slice:** R 2.04 and 2.416 in rounds 3 and 1, **below** 2.42, and 3.10 in round 2. So a whole-day F1 at 2.42 would **not** reliably catch a discarded `slice` at 3 × 14. m3 and m4 catch it (§2.6, §2.7).
 - **Estimated whole day, clean:** 1.15–1.95, under 2.42, but round 2 is close (1.95). The 2.42 option is not changed here, and this probe does not choose it.
 - **Base tick:** with the base copy still in `tick()`, R is 8–15 for every version. That is the cost #196 is about; it hides the difference between the versions.
-- **Limits.** `dayEst` is an estimate by subtraction, not a B-run (no B-run code exists; none is approved). On days 13–14 `baseCopyMs` jumps to 1.1–3.7 s; part of the garbage-collection cost of the base copy may fall outside the timed `concat`, so `tickMs − baseCopyMs` may still hold some base-copy cost. The wrapper adds a small cost to every `concat`. Three versions' owned arrays are alive together, which uses memory a B-run would not. One machine, one config, one seed.
+- **Limits.** `dayEst` is an estimate by subtraction, not a B-run (no B-run code exists; R6: B-run is chosen as the design, but its implementation is not approved yet). On days 13–14 `baseCopyMs` jumps to 1.1–3.7 s; part of the garbage-collection cost of the base copy may fall outside the timed `concat`, so `tickMs − baseCopyMs` may still hold some base-copy cost. The wrapper adds a small cost to every `concat`. Three versions' owned arrays are alive together, which uses memory a B-run would not. One machine, one config, one seed.
 - **Consequence:** whole-day F1 is a backstop, not the detector; m3 and m4 are the detectors, and a hidden copy may stay under an F1 threshold.
 
 ### 2.8 Supplementary baseline for §6 test 10 (R3, Jarvis finding, measured)
@@ -511,7 +517,7 @@ The log becomes a structure that shares old chunks (for example a rope of frozen
 Append in place when the caller owns the array; copy otherwise.
 
 - **B-tick (ownership across `tick()` calls)** fails K-IMM. Any in-place push into an array that an earlier returned state also holds makes that earlier state see the new record (its `eventLog.length` grows). A "copy if length differs" check catches branching from an old state but not the old state *observing* growth. Fixing that needs a per-state length view, which is shape change A again.
-- **B-run (ownership scoped to `run()`) — recommended.** Inside `run(initial, totalTicks)`:
+- **B-run (ownership scoped to `run()`) — recommended; chosen by the owner in R6 (§5.2), not implemented.** Inside `run(initial, totalTicks)`:
   1. When `totalTicks > 0`, `run()` copies `initial.eventLog` **and** `initial.decisionLog` into run-owned arrays **before the first step, without any condition**. The copy does not wait for the first event or the first decision, so `initial` is never touched. §2.5 shows why this matters: at base a step with no decision hands the caller's `decisionLog` on by reference, and day 1 has steps with no events at all. When `totalTicks === 0`, `run()` returns `{ finalState: initial, events: [] }` with no copy, as at base (`checks-74965bf.json`: identity ✓).
   2. Later steps append in place to those run-owned arrays through an internal tick path (for example an internal `appendTickRecordsOwned` or an internal option of `finish`), with the same seq/tick/event records in the same order.
   3. Intermediate states never leave `run()`; only `finalState` (and the `events` array) is returned, so no caller can hold a state whose log later grows.
@@ -519,8 +525,8 @@ Append in place when the caller owns the array; copy otherwise.
 - K-IMM: yes for every state a caller can see. K-REP: yes, `verifyReplay` passes `initial` to `run()`, which copies before the first push; `expected` is only read. K-INS: unchanged. K-SAVE / K-V9 / K-BEH: same records, same order, same serialize code, so the bytes should be identical (to be proven by the SHA gate, §6).
 - Shape: unchanged (`readonly EventRecord[]`), so **no ADR is required** under the work order's rule.
 - Cost: O(events) per tick plus one O(L₀) copy per `run()` call.
-- Open point H (owner/Reviewer decision): the #177 harness `colonyHealth.ts` calls `tick()` directly per step and so would **not** get faster with B-run, and the flat criterion in §5 is measured with that harness. Choices:
-  - **H1 (proposed; full contract in §4.1):** `run()` (or an internal sibling) accepts an optional observer. Each step it receives a **detached projection**: clock, food and deep copies of the step's events. At set boundaries (each day for the harness) it also receives relationship extrema, both log lengths and an optional save size computed inside `run()`. It never receives the state, a log or any object that the log holds. `colonyHealth` uses it.
+- Open point H (owner/Reviewer decision; R6: the owner chose **H1**, §5.2): the #177 harness `colonyHealth.ts` calls `tick()` directly per step and so would **not** get faster with B-run, and the flat criterion in §5 is measured with that harness. Choices:
+  - **H1 (chosen in R6, not implemented; full contract in §4.1):** `run()` (or an internal sibling) accepts an optional observer. Each step it receives a **detached projection**: clock, food and deep copies of the step's events. At set boundaries (each day for the harness) it also receives relationship extrema, both log lengths and an optional save size computed inside `run()`. It never receives the state, a log or any object that the log holds. `colonyHealth` uses it.
   - **H2:** `colonyHealth` advances day by day with `run()` and only replays the transition day tick by tick to find `foodOutTick`.
   - **H3:** a separate run-scoped stepper object that owns the arrays and exposes `step()` plus a final `finish()`.
   H1 is the smallest change that keeps per-tick food-out detection; H1–H3 all touch `src/testing/colonyHealth.ts` and so are code-phase work.
@@ -619,9 +625,9 @@ interface RunObserver {
 
 (✓ for A/C on save means reachable with care, not free; A's "—" for the inspector means the inspector code must change even if its output does not.)
 
-**Proposal:** B-run, with harness choice H1 (§4.1) and gate F3 (§5.1), all subject to the owner's decision. No ADR, because neither the `SimulationState` log shape nor `TickResult` changes; the H1 observer is a new **optional** parameter of `run()`. If the owner prefers A or C, or if the code phase finds that the observer needs a state-shape change, stop and open ADR 0029 first.
+**Decision (R6, owner, 26 Dec 2026 04:15 ICT; §5.2):** B-run, with harness choice H1 (§4.1) and the F3 structural gate (§5.1). This was the R2–R5 proposal; it is now chosen as the design. No code exists, and implementation needs a separate approval. No ADR, because neither the `SimulationState` log shape nor `TickResult` changes; the H1 observer is a new **optional** parameter of `run()`. If the owner prefers A or C, or if the code phase finds that the observer needs a state-shape change, stop and open ADR 0029 first.
 
-## 5. Candidate "flat" criteria (owner decides; no number chosen here)
+## 5. Candidate "flat" criteria (R6: the owner's choice is in §5.2)
 
 Noise seen in the baseline (18 processes, 3 rounds per config/seed):
 
@@ -633,7 +639,7 @@ Candidates:
 
 | ID | Criterion | What the baseline gives | Note |
 |---|---|---|---|
-| F1 | Timing ratio R ≤ x on every config/seed, 3 rounds, day 1 excluded | baseline 4.95–22.2; same-run noise band 1.11–2.42 | x from the noise band: e.g. its max (2.42) or median (≈1.73). Noisy on a laptop. R3: F1 or F2 is a **required** sanity guard; R ≤ 2.42 is offered as an option only (below). |
+| F1 | Timing ratio R ≤ x on every config/seed, 3 rounds, day 1 excluded | baseline 4.95–22.2; same-run noise band 1.11–2.42 | x from the noise band: e.g. its max (2.42) or median (≈1.73). Noisy on a laptop. R3: F1 or F2 is a **required** sanity guard; R ≤ 2.42 is offered as an option only (below). R6: the owner chose F1 R ≤ 2.42 as the sanity guard (§5.2). |
 | F2 | Slope of ms/day against day (days 2..N, 3 rounds) has a 95% CI that includes 0, or is below y% of the mean per day | baseline slope clearly positive | Needs a fixed regression recipe; more robust than one ratio. |
 | F3 | Deterministic copy counter of both logs (definition below), not a timer | §2.4: 8×10 s1 copies 31.1 M → 264.8 M event records per day (773–13,008 × the records appended); 1.06–1.37 billion per run | Same on every machine and round (§2.1 rerun: byte-identical). |
 
@@ -651,14 +657,33 @@ F1 and F2 (R2) are **time sanity checks only**. Each compares the code-phase run
   - Timing **may** see it: in §2.7.1 the estimated whole day (`dayEst`, an estimate by subtraction, not a B-run; one config, 3 colonists × 14 days, seed 1, 3 rounds) gave hidden-loop R 2.70–3.86, lowest 2.70, above 2.42 in 3 of 3 rounds.
   - That is not shown for other configs, other seeds, other loop forms or a real B-run. So F1/F2 is a backstop for this case, not a proof that it is caught.
 
-**F1 option for the owner (not a pass and not an approval):** R ≤ **2.42** on every config/seed and every round.
+**F1 option for the owner (R2–R5 text; R6: chosen as the sanity guard, §5.2; still not a pass):** R ≤ **2.42** on every config/seed and every round.
 - 2.42 is the top of the same-run noise band above.
 - In §2.7 the **append call alone** gave R = 0.69–1.50 (clean) and R = 5.3–6.2 (hidden loop). These are append-only ratios, not whole-day F1 (R4, R3-2).
 - In §2.7.1 the **estimated whole day** gave R = 1.15–1.95 (clean), 2.70–3.86 (hidden loop) and 2.04–3.10 (hidden slice, under 2.42 in 2 of 3 rounds). So at this threshold F1 does not reliably catch every hidden copy; it is a guard, and m3/m4 are the detectors. These are estimates, not a B-run.
-- Other values the owner may pick instead: ≈ 1.73 (median of the band), or an F2 slope rule.
-- No value is chosen in this document.
+- Other values the owner could have picked: ≈ 1.73 (median of the band), or an F2 slope rule. (R6: not chosen.)
+- This document does not choose a value; the owner chose 2.42 in R6 (§5.2). No F1 run on B-run exists, so nothing has passed it.
 
-**Suggestion (proposal, not a decision):** F3 as the hard gate, with F1 or F2 as the required sanity guard. The owner picks the x or y for F1/F2.
+**Suggestion (R2–R5 proposal; R6: chosen by the owner, §5.2):** F3 as the hard gate, with F1 or F2 as the required sanity guard. The owner picks the x or y for F1/F2 (R6: F1 with x = 2.42).
+
+### 5.2 Owner decision log (R6)
+
+**26 Dec 2026 04:15 ICT, owner (boss), relayed by Jarvis and the MPT Manager.** The #196 part, in the owner's words:
+
+> #196 เลือก B-run + H1 + F3 structural gate; F1 ≤2.42 เป็น sanity guard (ทุก config/seed/round, วัน 1 excluded, same runtime/machine) ไม่ใช่หลักฐานเดียว; ต้อง K-IMM/K-REP/K-SAVE/K-BEH และ m1–m4.
+>
+> #196 ต้องทำ implementation ก่อน #199 หลังอนุมัติแยกอีกครั้ง.
+
+Same decision, in this document's terms:
+- **Chosen:** B-run (§4 B), harness H1 (§4.1), and the F3 structural gate (§5.1) as the hard gate.
+- **F1 R ≤ 2.42** is a **sanity guard** only, never the only evidence. It applies on every config/seed and every round, with day 1 excluded, on the same runtime and the same machine as §2.2.
+- **Also required:** K-IMM, K-REP, K-SAVE and K-BEH (§3), and the measures m1–m4 (§5.1).
+- **Not yet done or approved:**
+  - No B-run or H1 implementation exists. Implementation needs its own approval.
+  - #196 is implemented before #199.
+  - Nothing here is a pass. No gate has been run on B-run code, and no ADR is accepted or created (see the header ADR line).
+- **Non-blocking limits recorded with this decision (Reviewer round 5):** R5-1 (guard call pattern and `guardedInClosure` result) and R5-2 (`jsonValueEqual` not guarded) in §2.6.2. The owner ruled that a text-only fix is enough, with no scanner change and no fixture rerun.
+- **Consequence for the gate:** the F1/F2 choice in §5.1 and §6 test 6 is F1 R ≤ 2.42, under the conditions above. The H1 `saveBytes` boundary exception (§2.6.2) stays disabled in the R5 evidence. Enabling it is code-phase work under the implementation approval.
 
 ### 5.1 F3 definition (R2, answers Reviewer P1-2)
 
@@ -670,7 +695,7 @@ F1 and F2 (R2) are **time sanity checks only**. Each compares the code-phase run
 | F3-b `stepCopiedℓ(s)` | records that existed before step s and were written again into any array during step s | `= 0` for every step s of the run |
 | F3-b′ `appendedℓ(s)` | new records added during step s | `=` the step's events (ℓ = eventLog) or its decision events (ℓ = decisionLog), i.e. bounded by the new records of the step |
 | F3-c `projectionCopied` | event objects deep-copied for the H1 observer | `≤` events of the step; 0 with no observer. Reported, not gated. |
-| F3-d `serializeRead` | records read by the opt-in `saveBytes` serialize at a boundary, and by any snapshot outside the run (`inspector` `slice(-limit)`, `serialize` by the caller, `reconstructTrace` over both logs, `verifyReplay`'s `compareTraces`) | reported on its own; **not** part of the gate; L per boundary when `measureSaveBytes` is on, 0 otherwise. `reconstructTrace` is outside-run only: a call from a per-tick function fails m3 (§2.6). (R5) The same holds for every name in the R5 guard list (`serialize`, the replay and inspector helpers, §2.6.2); the H1 `saveBytes` boundary serialize would need the `H1-saveBytes` exception, which is defined but disabled and not chosen (§2.6.2) |
+| F3-d `serializeRead` | records read by the opt-in `saveBytes` serialize at a boundary, and by any snapshot outside the run (`inspector` `slice(-limit)`, `serialize` by the caller, `reconstructTrace` over both logs, `verifyReplay`'s `compareTraces`) | reported on its own; **not** part of the gate; L per boundary when `measureSaveBytes` is on, 0 otherwise. `reconstructTrace` is outside-run only: a call from a per-tick function fails m3 (§2.6). (R5) The same holds for every name in the R5 guard list (`serialize`, the replay and inspector helpers, §2.6.2); the H1 `saveBytes` boundary serialize would need the `H1-saveBytes` exception, which is defined but disabled in the R5 evidence (§2.6.2). R6: H1 is chosen (§5.2); enabling the exception is code-phase work |
 
 **Structural limit.** For one `run(initial, T)` call with N new event records and M new decision records:
 
@@ -721,15 +746,16 @@ No single measure proves the budget, so it is checked by four measures together:
 | no copy in the run path in the forms m3 recognises (§2.6, §2.6.1); not every written form | m3 (per-function counted allowlist in `logs.ts` and other files, transitive per-tick closure) |
 | a copy that all of the above miss | F1/F2 guard (timing) may see it, but not reliably (§2.7.1: a hidden `slice` stayed under 2.42 in 2 of 3 rounds); code review covers the rest |
 
-**Gate (proposal).** The gate runs on the 6 configs of §2.4, in one process per config, on Bun:
+**Gate (R2–R5 proposal; R6: chosen by the owner, §5.2; not run, because no B-run code exists).** The gate runs on the 6 configs of §2.4, in one process per config, on Bun:
 
 - F3-a and F3-b′ hold exactly, F3-b is 0 on every step, and the structural-limit sum holds.
 - m2 passes for `run(x, 1)`, `run(x, 1440)` and continue-after-load.
 - m3 (ii) passes, with the per-function allowlist for `logs.ts`, and the scan still meets every fixture expectation.
 - m4 counts 0 armed elements on the run path.
-- The F1 or F2 guard that the owner picks passes (same runtime, same machine, 6 configs, 3 rounds, day 1 excluded).
+- The F1 sanity guard the owner chose (R6) passes: whole-day R ≤ 2.42 on every config/seed and every round (same runtime, same machine, 6 configs, 3 rounds, day 1 excluded). It is a guard, never the only evidence.
 - K-SAVE holds: final save SHA-256 equals §2.2.
 - K-BEH holds: per-day counts equal the §2.2 jsonl.
+- K-IMM and K-REP hold (§6 tests 1, 4, 7 and 8).
 
 **Before and after.** The same `copies` mode, run on the code-phase branch on its direct-`tick()` path, must reproduce `copy-probe-74965bf.jsonl` byte for byte, because the public `tick()` keeps its contract. The run-path numbers come from m1 inside `run()`.
 
@@ -740,13 +766,13 @@ No single measure proves the budget, so it is checked by four measures together:
 3. **Save/load mid-run.** Serialize at a mid-run day (before and after the knee, e.g. day 3 and day 7 for 8×10), `deserialize`, `continueRun` to the end; the final save must equal the uninterrupted run's bytes (and the baseline SHA). Include `checkColonyDeterminism` from `colonyHealth.ts`.
 4. **verifyReplay.** `verifyReplay(initial, expected)` reports a full match; hash `initial` and `expected` before and after to show neither is mutated; no expected value in any test is edited.
 5. **Existing purity tests.** `records/logs.test.ts` (including `:87-93` "does not mutate the input log" and the not-frozen assertion) and the tick/run purity tests stay unchanged and green; the full suite and `tsc --noEmit` pass.
-6. **Flat gate.** F3 as defined in §5.1 (m1 + m2 + m3 + m4), plus the required F1/F2 guard the owner picks, on the same runtime as §2.2 (same machine, 6 configs, 3 rounds, day 1 excluded). `initMs` is reported on its own (§4.1 rule 6). The results are recorded next to this baseline. Each output gets a new name through `reproduce-r3.sh` or (R4) `reproduce-r4.sh`, which write only after success (§2.1). F1 is computed on the **whole day** (as §2.7.1), not on the append call alone, and reported next to the append-only ratio.
+6. **Flat gate.** F3 as defined in §5.1 (m1 + m2 + m3 + m4), plus the required F1 sanity guard the owner chose in R6 (R ≤ 2.42 on every config/seed and round, §5.2), on the same runtime as §2.2 (same machine, 6 configs, 3 rounds, day 1 excluded). `initMs` is reported on its own (§4.1 rule 6). The results are recorded next to this baseline. Each output gets a new name through `reproduce-r3.sh` or (R4) `reproduce-r4.sh`, which write only after success (§2.1). F1 is computed on the **whole day** (as §2.7.1), not on the append call alone, and reported next to the append-only ratio.
 7. **(P2) First step with no events, and first step with no decision.**
    - Take two real states as fixtures:
      - a day-1 state whose next step has 0 events (§2.4: 304–726 such steps on day 1);
      - the tick-1440 state of 3 colonists, seed 1, whose next step has events but 0 decisions (§2.5).
    - For each fixture, call `run(x, 1)` and `run(x, 2)`. Assert that `x.eventLog` and `x.decisionLog` keep their length, contents and SHA-256 of `serialize(x)`.
-   - Assert that no write trap fires when the logs are Proxy-wrapped (m2). This proves that the copy in §4 step 1 is unconditional.
+   - Assert that no write trap fires when the logs are Proxy-wrapped (m2). This checks, for these two fixtures, that the copy in §4 step 1 is unconditional.
    - Also assert F3-a = L₀ for both logs in both cases, including the log that gains nothing on that step.
 8. **(P2) `run(x, 0)` identity.**
    - `run(x, 0).finalState === x` (same object, not just equal) and `events.length === 0`.
@@ -764,7 +790,7 @@ No single measure proves the budget, so it is checked by four measures together:
     - With `measureSaveEachDay`, in a separate run whose timing is not compared, the per-day `saveBytes` must equal `baseline-savebytes-74965bf.jsonl`.
     - `finalState` saves must equal the §2.2 SHA-256.
 11. **(P1-2 / N2) Static copy guard.** This is the m3 (ii) scan of §2.6, in its R5 form (§2.6.1, §2.6.2).
-    - It passes on the code-phase tree, with `logs.ts` judged by its per-function counted allowlist (`n`, `inLoop`), every allowlist entry pinned for `inLoop`, and `outsideRunOnly` and guarded (`forbiddenInPerTick`) calls judged against the transitive per-tick closure. If the owner chooses H1, the `H1-saveBytes` exception is enabled by that decision only, and its `n = 1`/`inLoop: false` limits are checked.
+    - It passes on the code-phase tree, with `logs.ts` judged by its per-function counted allowlist (`n`, `inLoop`), every allowlist entry pinned for `inLoop`, and `outsideRunOnly` and guarded (`forbiddenInPerTick`) calls judged against the transitive per-tick closure. The owner chose H1 in R6 (§5.2). In the code phase, under its own approval, the `H1-saveBytes` exception is enabled for the real boundary function only, and its `n = 1`/`inLoop: false` limits are checked. The R5-1 limits (§2.6.2) are fixed or stay listed, and `guardedInClosure` must be 0.
     - It still meets every expectation in `_evidence-196/scan-fixtures/`, `_evidence-196/scan-fixtures-r4/` and `_evidence-196/scan-fixtures-r5/` (direct, transitive and counted guarded calls, H1 exception disabled/enabled/misused, a slice moved into a loop, an unpinned entry, cached-length loops, element reads in loops, `push.apply`, `for…in`, `Object.entries`, count and loop-position cases, transitive call):
       - the clean owned append passes;
       - the hidden slice and hidden loop fail;
@@ -799,7 +825,7 @@ No single measure proves the budget, so it is checked by four measures together:
 **From reading the code only:**
 - the H1 needs table;
 - that B-run with H1 keeps K-IMM, K-REP, K-SAVE and K-BEH;
-- that the m3 scan list covers every copy path in `src`. At base the only log copies are `logs.ts:45,59` (spread, used only by tests), `logs.ts:121-122` (concat) and `inspector.ts:127,133` (`slice(-limit)`).
+- that the m3 scan list covers every copy path in `src` (R6: this R2 reading is **not** proven and is too broad; R3–R5 found more copy forms, and §2.6.1/§2.6.2 list forms the scan still misses). At base the only log copies are `logs.ts:45,59` (spread, used only by tests), `logs.ts:121-122` (concat) and `inspector.ts:127,133` (`slice(-limit)`).
 
 **Not tested:**
 - any B-run or H1 code (none exists);
@@ -915,3 +941,21 @@ Line numbers below are those of this R5 revision.
 - m3 stays a lexical heuristic; the R5 list of misses is not complete.
 - The guard uses the name-based graph: a function passed as a value, a renamed import or a function variable is not followed.
 - The H1 exception cannot check "once per day boundary"; that stays with code review and F3-d.
+- (R6) The guard misses `name<T>(` and `name?.(` calls, the result does not FAIL on `guardedInClosure > 0` by itself, and `jsonValueEqual` is not guarded (§2.6.2, §8.4).
+
+### 8.4 R6: owner decision and Reviewer round 5 P3 (R5-1, R5-2)
+
+R6 changes text only, in this file. The line numbers in §8.3 are those of the R5 revision (commit c7fda5b); R6 moved them.
+
+| Item | What changed | Where |
+|---|---|---|
+| Owner decision 26 Dec 04:15 ICT | Recorded in the owner's words, with what it means: B-run + H1 + F3 structural gate chosen; F1 R ≤ 2.42 a sanity guard only (every config/seed/round, day 1 excluded, same runtime and machine); K-IMM/K-REP/K-SAVE/K-BEH and m1–m4 required; implementation needs separate approval, #196 before #199. "Proposal" wording updated where it states current status; R2–R5 revision lines kept as history. No ADR need found; none created or accepted. | header; §4 B-run, H1 and decision line; §5 F1 text; new §5.2; §5.1 F3-d row and gate; §6 tests 6 and 11 |
+| R5-1 (P3, non-blocking) | Recorded as a limit: guard pattern misses `name<T>(` and `name?.(`; the result does not count `guardedInClosure > 0` as FAIL on its own. Scanner not changed, no fixture rerun. | §2.6.2 limits; §6 test 11 |
+| R5-2 (P3, non-blocking) | `jsonValueEqual` added to the list of unguarded helpers, with its effect. | §2.6.2 guarded-name note |
+| Wording that claimed more than the evidence | The R2 reading "covers every copy path" is marked as not proven; test 7 "proves" became "checks, for these two fixtures"; the `dayEst` limit says B-run is chosen but not built. | §8 R2 reading list; §6 test 7; §2.7.1 limits |
+
+**Proven by a real run (R6):** nothing. No scanner, fixture, probe or test was run.
+
+**From reading only (R6):** `copy-scan-r5.script.ts:275`, `:307` and `:400`, and `jsonValueEqual` at `core/serialization.ts:726` on 74965bf, to confirm the R5-1/R5-2 findings.
+
+**Not tested:** everything listed in §8.3, plus any B-run, H1 or gate run after the owner's decision.
