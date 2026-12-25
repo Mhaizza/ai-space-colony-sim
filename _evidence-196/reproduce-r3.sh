@@ -21,7 +21,7 @@ log="$here/run-log-r3.txt"
 mode="${1:?mode}"; name="${2:?output name}"; shift 2
 out="$here/$name"
 stamp() { date '+%Y-%m-%dT%H:%M:%S%z'; }
-echo "$(stamp) start: bash _evidence-196/reproduce-r3.sh $mode $name $*" >> "$log"
+echo "$(stamp) start: bash _evidence-196/reproduce-r3.sh $mode $name${*:+ $*}" >> "$log"
 if [ -e "$out" ]; then
   echo "refusing: $name exists" >&2
   echo "$(stamp) refused (exit 2): $name exists" >> "$log"
