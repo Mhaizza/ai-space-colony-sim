@@ -1,10 +1,10 @@
 # ADR-30 - A Critical-Need Goal Holds the Suspension Until It Completes or Is Blocked
 
-**Status:** Proposed (draft, work orders D-199, D-199-R2 and D-199-R3; MPT Reviewer round 1 and round 2 findings addressed; not accepted, no code approved)
+**Status:** Proposed (draft, work orders D-199, D-199-R2, D-199-R3 and D-199-R5; MPT Reviewer round 1 and round 2 findings addressed; owner chose R-A and Q1–Q7 as proposed on 2026-12-26, see Decision log, but this ADR stays Proposed until an exact PR is separately approved; not accepted, no code approved)
 **Date:** 2026-12-25
 **Phase:** Phase 3 - Stage 3 (critical-edge oscillation)
 **Deciders:** Project owner, Technical Architect
-**Tracks:** GitHub issue #199. Design: `design/critical-need-resume.md` v0.3.0 (this branch).
+**Tracks:** GitHub issue #199. Design: `design/critical-need-resume.md` v0.3.2 (this branch; owner decision in its §4.4).
 **Amends (on acceptance):** `design/decision-loop.md` §2 trigger 6 and §10 (Tier 3, v0.2.0 → v0.3.0, in the code PR). **ADR-28 (Accepted):** the literal text of its Required Invariant 1 (ADR-28 line 52) and its D5 sentence "Trigger 6 uses the same test" conflict with D1 below (see D5); the proposed ADR-28 revision entry is drafted in this ADR ("Proposed ADR-28 revision entry") and is **not** applied — ADR-28 is not edited in this branch. ADR-28 D1, D3, D4 and D6 are unchanged; D2's candidate test is unchanged.
 **Governed by:** ADR-01 (priority resolution; "Critical: colonist overrides shift assignment and immediately seeks satisfaction"; tier 1 overrides everything), ADR-02 (condition-triggered only), ADR-28 (actionable interruption and suspension resolution, tier-1 exception, no state), `design/decision-loop.md` §10 (need goals complete past their satisfaction point), `design/goal-system.md` (Interrupted = suspend, not destroy; Risk 3).
 
@@ -63,3 +63,13 @@ Recommended (proposal only, the Human decides): apply this entry to ADR-28 in th
 ## Acceptance path
 
 ChatGPT review of `design/critical-need-resume.md` and this ADR → Human decision on design §4.3 Q1–Q7 (Q6: the ADR-28 revision entry above) → Status Accepted, with the ADR-28 revision entry applied if Q6's default is chosen → code PR (after #196, per work order), carrying the decision-loop amendment text from design §4.2.
+
+## Decision log
+
+- **2026-12-26 04:15 ICT, project owner (relayed by Jarvis to MPT Manager; work order D-199-R5):** "#199 เลือก R-A critical need only, Q1–Q7 ตามข้อเสนอ: ไม่ขยาย R-B/เพิ่ม tuning/state, measure work-time effect before decision, ADR30 stays Proposed until exact PR separately approved; record proposed ADR28 amendment but do not edit Accepted ADR28 or accept ADR30 yet; separate lowNeed issue only if later authorized." Also: "#196 ต้องทำ implementation ก่อน #199 หลังอนุมัติแยกอีกครั้ง."
+  - Recorded: option A (critical-need goals only) and design §4.3 Q1–Q7 defaults are chosen; no widening to option B, no new tuning or state.
+  - **Status stays Proposed.** This ADR is not accepted; it can become Accepted only with an exact PR approved separately by the owner.
+  - The ADR-28 revision entry above stays a **proposed amendment**; ADR-28 (Accepted) is not edited.
+  - The work-time effect of full critical sleeps (Consequences) must be measured before the next decision; no measurement exists yet.
+  - No issue is opened for the lowNeed/voluntary overwrite unless later authorized.
+  - No implementation exists; M8 (design §5.4) stays BLOCKED; #199 code follows #196's implementation, after its own separate approval.
