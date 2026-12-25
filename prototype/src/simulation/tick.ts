@@ -45,6 +45,7 @@ import { decayNeeds, isCritical, isLow, isSatisfied, restoreNeedByAmount } from 
 import { considerConditionFormation, considerDeprivationFormation, considerRelationalFormation } from "../colonist/memory.js";
 import {
   applyAtrophy,
+  applyCoolOff,
   applyInteraction,
   assertSafeColonistId,
   canonicalPairId,
@@ -689,6 +690,12 @@ export function tick(state: SimulationState, deltaTicks: number): TickResult {
   const atrophyResult = applyAtrophy(relationships, clock.tick, deltaTicks, excludedPairs);
   relationships = atrophyResult.store;
   relationshipConsequences.push(...atrophyResult.consequences);
+  // ADR-26 D3: M10's cool-off runs after atrophy in Phase 3, over the same excludedPairs.
+  // Atrophy only moves directions at or above −40 and the cool-off only those below it, so the
+  // order changes no value today; it is fixed so a future change to either cannot make it matter.
+  const coolOffResult = applyCoolOff(relationships, clock.tick, deltaTicks, excludedPairs);
+  relationships = coolOffResult.store;
+  relationshipConsequences.push(...coolOffResult.consequences);
 
   // Bootstrap (review-fix carried over from Stage 1, now per colonist): fires once per colonist,
   // ONLY on the simulation's genuine first tick (state.hasBootstrapped === false) — every
@@ -1323,6 +1330,19 @@ export function tick(state: SimulationState, deltaTicks: number): TickResult {
       const otherId = ownerIsMin ? max : min;
       const ownAffinityDelta = ownerIsMin ? consequence.minTowardMaxDelta : consequence.maxTowardMinDelta;
       const currentAffinity = ownerIsMin ? consequence.resultingMinTowardMaxAffinity : consequence.resultingMaxTowardMinAffinity;
+      if (consequence.kind === "coolOff") {
+        // ADR-26 D4: the cool-off is time passing, not an event — it never reaches
+        // considerRelationalFormation. It shifts this owner's baseline by its own actual delta,
+        // so (affinity − baseline) is unchanged (up to double rounding). First sighting seeds the
+        // baseline at the resulting affinity, so the step counts for nothing (unlike an ordinary
+        // consequence, whose first sighting seeds just before its movement so the movement counts).
+        const prior = relationshipAffinityBaselines[otherId];
+        relationshipAffinityBaselines = {
+          ...relationshipAffinityBaselines,
+          [otherId]: prior === undefined ? currentAffinity : prior + ownAffinityDelta,
+        };
+        continue;
+      }
       // First sighting of this partner: seed the baseline as of just before this tick's own
       // movement, so cumulative drift is measured from there onward, not lost.
       const baseline = relationshipAffinityBaselines[otherId] ?? currentAffinity - ownAffinityDelta;

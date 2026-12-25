@@ -121,6 +121,20 @@ export const RELATIONSHIP_TUNING = {
    * can make a pair Tense, never Hostile.
    */
   atrophyFloorAffinity: -40,
+  /**
+   * ADR-26 D1 (Q, Human Decision 10): the cool-off moves a direction below
+   * `coolOffCapAffinity` only once at least this many ticks have passed since the pair's
+   * cool-off anchor (newest pair-history entry, else `lastInteractionTick`; ADR-26 D3). Half a day.
+   */
+  coolOffDelayTicks: 720,
+  /** ADR-26 D1 (r, Human Decision 10): cool-off magnitude per elapsed tick, each direction below the cap. */
+  coolOffPerTick: 0.02,
+  /**
+   * ADR-26 D1 (Human Decision 10): the cool-off never moves a direction above this affinity (the
+   * Tense/Hostile boundary) and never touches a direction already at or above it. Time alone
+   * returns a pair to Tense, never further.
+   */
+  coolOffCapAffinity: -40,
 } as const;
 
 /** Weight-composition calibration (all provisional — DQ-D1 weight portion; bounds enforce bound-never-veto, locked #25). */
