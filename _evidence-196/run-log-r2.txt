@@ -1,0 +1,15 @@
+checks: 2026-12-25T23:09:23 first attempt exit=1 (argv bug, left empty checks-74965bf.json); rerun 23:09:33-23:09:36 exit=0 via: cd prototype; BUN_RUNTIME_TRANSPILER_CACHE_PATH=0 bun -e "$(cat ../_evidence-196/copy-probe.script.ts)" -- checks > ../_evidence-196/checks-74965bf.json
+copies-matrix start 2026-12-25T23:09:46+07:00: bash _evidence-196/reproduce.sh copies-matrix copy-probe-74965bf.jsonl
+copies colonists=8 days=10 seed=1 at 2026-12-25T23:09:46+07:00
+copies colonists=8 days=10 seed=2 at 2026-12-25T23:10:16+07:00
+copies colonists=8 days=10 seed=3 at 2026-12-25T23:10:49+07:00
+copies colonists=3 days=14 seed=1 at 2026-12-25T23:11:19+07:00
+copies colonists=3 days=14 seed=2 at 2026-12-25T23:11:30+07:00
+copies colonists=3 days=14 seed=3 at 2026-12-25T23:11:39+07:00
+copies-matrix exit=0 end 2026-12-25T23:11:46+07:00
+start 2026-12-25T23:12:06+07:00: bash _evidence-196/reproduce.sh baseline-one rerun-baseline-74965bf.jsonl 3 14 1 1
+exit=0 end 2026-12-25T23:12:15+07:00
+start 2026-12-25T23:12:15+07:00: bash _evidence-196/reproduce.sh attribution rerun-attribution-concat-74965bf.jsonl 3 14 1
+exit=0 end 2026-12-25T23:12:26+07:00
+start 2026-12-25T23:12:26+07:00: bash _evidence-196/reproduce.sh copies rerun-copy-probe-74965bf.jsonl 3 14 1
+exit=0 end 2026-12-25T23:12:38+07:00

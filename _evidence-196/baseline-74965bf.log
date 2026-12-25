@@ -1,0 +1,20 @@
+start 2026-12-25T18:38:06+07:00
+run colonists=8 days=10 seed=1 round=1 at 2026-12-25T18:38:06+07:00
+run colonists=8 days=10 seed=2 round=1 at 2026-12-25T18:38:43+07:00
+run colonists=8 days=10 seed=3 round=1 at 2026-12-25T18:39:20+07:00
+run colonists=3 days=14 seed=1 round=1 at 2026-12-25T18:40:02+07:00
+run colonists=3 days=14 seed=2 round=1 at 2026-12-25T18:40:16+07:00
+run colonists=3 days=14 seed=3 round=1 at 2026-12-25T18:40:25+07:00
+run colonists=8 days=10 seed=1 round=2 at 2026-12-25T18:40:35+07:00
+run colonists=8 days=10 seed=2 round=2 at 2026-12-25T18:41:05+07:00
+run colonists=8 days=10 seed=3 round=2 at 2026-12-25T18:41:40+07:00
+run colonists=3 days=14 seed=1 round=2 at 2026-12-25T18:42:10+07:00
+run colonists=3 days=14 seed=2 round=2 at 2026-12-25T18:42:19+07:00
+run colonists=3 days=14 seed=3 round=2 at 2026-12-25T18:42:28+07:00
+run colonists=8 days=10 seed=1 round=3 at 2026-12-25T18:42:37+07:00
+run colonists=8 days=10 seed=2 round=3 at 2026-12-25T18:43:07+07:00
+run colonists=8 days=10 seed=3 round=3 at 2026-12-25T18:43:42+07:00
+run colonists=3 days=14 seed=1 round=3 at 2026-12-25T18:44:11+07:00
+run colonists=3 days=14 seed=2 round=3 at 2026-12-25T18:44:20+07:00
+run colonists=3 days=14 seed=3 round=3 at 2026-12-25T18:44:29+07:00
+end 2026-12-25T18:44:37+07:00

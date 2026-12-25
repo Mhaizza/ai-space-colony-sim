@@ -1,0 +1,259 @@
+{
+ "mode": "compare",
+ "base": "74965bf52500613fb3e772b355b9851e0d3eae1f",
+ "files": {
+  "normal": "../_evidence-196/baseline-supplement-74965bf.jsonl",
+  "savebytes": "../_evidence-196/baseline-savebytes-74965bf.jsonl",
+  "baseline": "../_evidence-196/baseline-74965bf.jsonl"
+ },
+ "countFieldsVsBaseline": [
+  "day",
+  "foodPhase",
+  "events",
+  "decisions",
+  "eventLogRecords",
+  "decisionLogRecords"
+ ],
+ "dayFieldsNormalVsSavebytes": [
+  "day",
+  "foodPhase",
+  "foodStockAtDayEnd",
+  "events",
+  "decisions",
+  "higherPriorityConditions",
+  "suspensionOverflows",
+  "blockages",
+  "completions",
+  "socialOffersCreated",
+  "socialOffersResolved",
+  "socialOffersAccepted",
+  "confrontations",
+  "pairsConfronting",
+  "pairsWithRecord",
+  "minAffinity",
+  "maxAffinity",
+  "hostileOrFracturedDirections",
+  "eventLogRecords",
+  "decisionLogRecords"
+ ],
+ "configs": 6,
+ "allOk": true,
+ "results": [
+  {
+   "config": "8x10s1",
+   "baseRounds": 3,
+   "vsBase": [
+    {
+     "round": 1,
+     "foodOutTick": true,
+     "finalSaveSha256": true,
+     "finalSaveBytes": true,
+     "dayCounts": true
+    },
+    {
+     "round": 2,
+     "foodOutTick": true,
+     "finalSaveSha256": true,
+     "finalSaveBytes": true,
+     "dayCounts": true
+    },
+    {
+     "round": 3,
+     "foodOutTick": true,
+     "finalSaveSha256": true,
+     "finalSaveBytes": true,
+     "dayCounts": true
+    }
+   ],
+   "vsSavebytesRun": {
+    "foodOutTick": true,
+    "finalSaveSha256": true,
+    "dayFields": true,
+    "lastDaySaveBytesEqualsFinalSaveBytes": true,
+    "everyDayHasSaveBytes": true,
+    "normalHasNoSaveBytes": true
+   },
+   "ok": true
+  },
+  {
+   "config": "8x10s2",
+   "baseRounds": 3,
+   "vsBase": [
+    {
+     "round": 1,
+     "foodOutTick": true,
+     "finalSaveSha256": true,
+     "finalSaveBytes": true,
+     "dayCounts": true
+    },
+    {
+     "round": 2,
+     "foodOutTick": true,
+     "finalSaveSha256": true,
+     "finalSaveBytes": true,
+     "dayCounts": true
+    },
+    {
+     "round": 3,
+     "foodOutTick": true,
+     "finalSaveSha256": true,
+     "finalSaveBytes": true,
+     "dayCounts": true
+    }
+   ],
+   "vsSavebytesRun": {
+    "foodOutTick": true,
+    "finalSaveSha256": true,
+    "dayFields": true,
+    "lastDaySaveBytesEqualsFinalSaveBytes": true,
+    "everyDayHasSaveBytes": true,
+    "normalHasNoSaveBytes": true
+   },
+   "ok": true
+  },
+  {
+   "config": "8x10s3",
+   "baseRounds": 3,
+   "vsBase": [
+    {
+     "round": 1,
+     "foodOutTick": true,
+     "finalSaveSha256": true,
+     "finalSaveBytes": true,
+     "dayCounts": true
+    },
+    {
+     "round": 2,
+     "foodOutTick": true,
+     "finalSaveSha256": true,
+     "finalSaveBytes": true,
+     "dayCounts": true
+    },
+    {
+     "round": 3,
+     "foodOutTick": true,
+     "finalSaveSha256": true,
+     "finalSaveBytes": true,
+     "dayCounts": true
+    }
+   ],
+   "vsSavebytesRun": {
+    "foodOutTick": true,
+    "finalSaveSha256": true,
+    "dayFields": true,
+    "lastDaySaveBytesEqualsFinalSaveBytes": true,
+    "everyDayHasSaveBytes": true,
+    "normalHasNoSaveBytes": true
+   },
+   "ok": true
+  },
+  {
+   "config": "3x14s1",
+   "baseRounds": 3,
+   "vsBase": [
+    {
+     "round": 1,
+     "foodOutTick": true,
+     "finalSaveSha256": true,
+     "finalSaveBytes": true,
+     "dayCounts": true
+    },
+    {
+     "round": 2,
+     "foodOutTick": true,
+     "finalSaveSha256": true,
+     "finalSaveBytes": true,
+     "dayCounts": true
+    },
+    {
+     "round": 3,
+     "foodOutTick": true,
+     "finalSaveSha256": true,
+     "finalSaveBytes": true,
+     "dayCounts": true
+    }
+   ],
+   "vsSavebytesRun": {
+    "foodOutTick": true,
+    "finalSaveSha256": true,
+    "dayFields": true,
+    "lastDaySaveBytesEqualsFinalSaveBytes": true,
+    "everyDayHasSaveBytes": true,
+    "normalHasNoSaveBytes": true
+   },
+   "ok": true
+  },
+  {
+   "config": "3x14s2",
+   "baseRounds": 3,
+   "vsBase": [
+    {
+     "round": 1,
+     "foodOutTick": true,
+     "finalSaveSha256": true,
+     "finalSaveBytes": true,
+     "dayCounts": true
+    },
+    {
+     "round": 2,
+     "foodOutTick": true,
+     "finalSaveSha256": true,
+     "finalSaveBytes": true,
+     "dayCounts": true
+    },
+    {
+     "round": 3,
+     "foodOutTick": true,
+     "finalSaveSha256": true,
+     "finalSaveBytes": true,
+     "dayCounts": true
+    }
+   ],
+   "vsSavebytesRun": {
+    "foodOutTick": true,
+    "finalSaveSha256": true,
+    "dayFields": true,
+    "lastDaySaveBytesEqualsFinalSaveBytes": true,
+    "everyDayHasSaveBytes": true,
+    "normalHasNoSaveBytes": true
+   },
+   "ok": true
+  },
+  {
+   "config": "3x14s3",
+   "baseRounds": 3,
+   "vsBase": [
+    {
+     "round": 1,
+     "foodOutTick": true,
+     "finalSaveSha256": true,
+     "finalSaveBytes": true,
+     "dayCounts": true
+    },
+    {
+     "round": 2,
+     "foodOutTick": true,
+     "finalSaveSha256": true,
+     "finalSaveBytes": true,
+     "dayCounts": true
+    },
+    {
+     "round": 3,
+     "foodOutTick": true,
+     "finalSaveSha256": true,
+     "finalSaveBytes": true,
+     "dayCounts": true
+    }
+   ],
+   "vsSavebytesRun": {
+    "foodOutTick": true,
+    "finalSaveSha256": true,
+    "dayFields": true,
+    "lastDaySaveBytesEqualsFinalSaveBytes": true,
+    "everyDayHasSaveBytes": true,
+    "normalHasNoSaveBytes": true
+   },
+   "ok": true
+  }
+ ]
+}
