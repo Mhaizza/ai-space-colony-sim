@@ -1,0 +1,419 @@
+{
+ "mode": "scan",
+ "scanned": 30,
+ "findings": 41,
+ "fail": 0,
+ "result": "PASS",
+ "items": [
+  {
+   "file": "core/serialization.ts",
+   "line": 699,
+   "fn": "rebuildDecisionLog",
+   "rule": "push",
+   "receiver": "decisionLog",
+   "key": "push:decisionLog",
+   "verdict": "allowed",
+   "reason": "F3-d save/load: builds a NEW local decision log at load (O(L) once per load)"
+  },
+  {
+   "file": "core/serialization.ts",
+   "line": 710,
+   "fn": "encodeEventLog",
+   "rule": "map",
+   "receiver": "eventLog",
+   "key": "map:eventLog",
+   "verdict": "allowed",
+   "reason": "F3-d save/load: O(L) encode at serialize time, once per save, never per tick"
+  },
+  {
+   "file": "core/serialization.ts",
+   "line": 692,
+   "fn": "rebuildDecisionLog",
+   "rule": "loop",
+   "receiver": "eventLog",
+   "key": "loop:eventLog",
+   "verdict": "allowed",
+   "reason": "F3-d save/load: O(L) walk of the event log at deserialize time, once per load, never per tick"
+  },
+  {
+   "file": "core/serialization.ts",
+   "line": 749,
+   "fn": "assertDecisionLogMatchesEventLog",
+   "rule": "loop",
+   "receiver": "eventLog",
+   "key": "loop:eventLog",
+   "verdict": "allowed",
+   "reason": "F3-d save/load: O(L) check at serialize time"
+  },
+  {
+   "file": "core/serialization.ts",
+   "line": 777,
+   "fn": "assertCanonicalStressEvents",
+   "rule": "loop",
+   "receiver": "eventLog",
+   "key": "loop:eventLog",
+   "verdict": "allowed",
+   "reason": "F3-d save/load: O(L) check at serialize time"
+  },
+  {
+   "file": "core/serialization.ts",
+   "line": 808,
+   "fn": "serialize",
+   "rule": "arg-pass",
+   "receiver": "assertDecisionLogMatchesEventLog(state.eventLog)",
+   "key": "arg-pass:eventLog",
+   "verdict": "allowed",
+   "reason": "passes the log to the save-time helpers above (outside run, once per save)"
+  },
+  {
+   "file": "core/serialization.ts",
+   "line": 808,
+   "fn": "serialize",
+   "rule": "arg-pass",
+   "receiver": "assertDecisionLogMatchesEventLog(state.decisionLog)",
+   "key": "arg-pass:decisionLog",
+   "verdict": "allowed",
+   "reason": "same, decision log"
+  },
+  {
+   "file": "core/serialization.ts",
+   "line": 809,
+   "fn": "serialize",
+   "rule": "arg-pass",
+   "receiver": "assertCanonicalStressEvents(state.eventLog)",
+   "key": "arg-pass:eventLog",
+   "verdict": "allowed",
+   "reason": "passes the log to the save-time helpers above (outside run, once per save)"
+  },
+  {
+   "file": "core/serialization.ts",
+   "line": 818,
+   "fn": "serialize",
+   "rule": "arg-pass",
+   "receiver": "encodeEventLog(state.eventLog)",
+   "key": "arg-pass:eventLog",
+   "verdict": "allowed",
+   "reason": "passes the log to the save-time helpers above (outside run, once per save)"
+  },
+  {
+   "file": "core/serialization.ts",
+   "line": 861,
+   "fn": "deserialize",
+   "rule": "arg-pass",
+   "receiver": "readEventLog(o.eventLog)",
+   "key": "arg-pass:eventLog",
+   "verdict": "allowed",
+   "reason": "passes the loaded log to readEventLog/rebuildDecisionLog (once per load)"
+  },
+  {
+   "file": "core/serialization.ts",
+   "line": 871,
+   "fn": "deserialize",
+   "rule": "arg-pass",
+   "receiver": "rebuildDecisionLog(eventLog)",
+   "key": "arg-pass:eventLog",
+   "verdict": "allowed",
+   "reason": "passes the loaded log to readEventLog/rebuildDecisionLog (once per load)"
+  },
+  {
+   "file": "inspection/inspector.ts",
+   "line": 127,
+   "fn": "recentEvents",
+   "rule": "slice",
+   "receiver": "state.eventLog",
+   "key": "slice:eventLog",
+   "verdict": "allowed",
+   "reason": "F3-d inspection: slice(-limit) copies at most `limit` records (O(limit), not O(L)); outside run"
+  },
+  {
+   "file": "inspection/inspector.ts",
+   "line": 133,
+   "fn": "recentDecisions",
+   "rule": "slice",
+   "receiver": "state.decisionLog",
+   "key": "slice:decisionLog",
+   "verdict": "allowed",
+   "reason": "F3-d inspection: slice(-limit), O(limit); outside run"
+  },
+  {
+   "file": "records/logs.ts",
+   "line": 50,
+   "fn": "appendEvents",
+   "rule": "alias",
+   "receiver": "log",
+   "key": "alias:log",
+   "verdict": "allowed:public-copy-test-helper",
+   "reason": "let next = log: reference binding, no copy (copies happen in appendEvent)"
+  },
+  {
+   "file": "records/logs.ts",
+   "line": 74,
+   "fn": "appendDecisionsFromEvents",
+   "rule": "alias",
+   "receiver": "log",
+   "key": "alias:log",
+   "verdict": "allowed:public-copy-test-helper",
+   "reason": "let next = log: reference binding, no copy (copies happen in appendDecision)"
+  },
+  {
+   "file": "records/logs.ts",
+   "line": 114,
+   "fn": "appendTickRecords",
+   "rule": "push",
+   "receiver": "newEventRecords",
+   "key": "push:newEventRecords",
+   "verdict": "allowed:public-copy-on-append",
+   "reason": "builds the tick's new records (O(events))"
+  },
+  {
+   "file": "records/logs.ts",
+   "line": 116,
+   "fn": "appendTickRecords",
+   "rule": "push",
+   "receiver": "newDecisionRecords",
+   "key": "push:newDecisionRecords",
+   "verdict": "allowed:public-copy-on-append",
+   "reason": "builds the tick's new records (O(events))"
+  },
+  {
+   "file": "records/logs.ts",
+   "line": 121,
+   "fn": "appendTickRecords",
+   "rule": "concat",
+   "receiver": "eventLog",
+   "key": "concat:eventLog",
+   "verdict": "allowed:public-copy-on-append",
+   "reason": "public copy-on-append contract of the direct tick() path (K-IMM, logs.test.ts:87-93); not on the run() path under B-run"
+  },
+  {
+   "file": "records/logs.ts",
+   "line": 122,
+   "fn": "appendTickRecords",
+   "rule": "concat",
+   "receiver": "decisionLog",
+   "key": "concat:decisionLog",
+   "verdict": "allowed:public-copy-on-append",
+   "reason": "same as concat:eventLog"
+  },
+  {
+   "file": "records/logs.ts",
+   "line": 140,
+   "fn": "reconstructTrace",
+   "rule": "map",
+   "receiver": "...eventLog",
+   "key": "map:eventLog",
+   "verdict": "allowed:F3-d",
+   "reason": "same"
+  },
+  {
+   "file": "records/logs.ts",
+   "line": 141,
+   "fn": "reconstructTrace",
+   "rule": "map",
+   "receiver": "...decisionLog",
+   "key": "map:decisionLog",
+   "verdict": "allowed:F3-d",
+   "reason": "same"
+  },
+  {
+   "file": "records/logs.ts",
+   "line": 143,
+   "fn": "reconstructTrace",
+   "rule": "sort",
+   "receiver": "entries",
+   "key": "sort:entries",
+   "verdict": "allowed:F3-d",
+   "reason": "sorts its own new array"
+  },
+  {
+   "file": "records/logs.ts",
+   "line": 45,
+   "fn": "appendEvent",
+   "rule": "spread",
+   "receiver": "log",
+   "key": "spread:log",
+   "verdict": "allowed:public-copy-test-helper",
+   "reason": "O(L) copy; public pure helper; no non-test caller at 74965bf; must stay unreachable from run()"
+  },
+  {
+   "file": "records/logs.ts",
+   "line": 59,
+   "fn": "appendDecision",
+   "rule": "spread",
+   "receiver": "log",
+   "key": "spread:log",
+   "verdict": "allowed:public-copy-test-helper",
+   "reason": "O(L) copy; public pure helper; no non-test caller at 74965bf; must stay unreachable from run()"
+  },
+  {
+   "file": "records/logs.ts",
+   "line": 140,
+   "fn": "reconstructTrace",
+   "rule": "spread",
+   "receiver": "eventLog.map((r)",
+   "key": "spread:eventLog",
+   "verdict": "allowed:F3-d",
+   "reason": "O(L) read+copy of the event log for an inspection trace; outside run only, never per tick (N3)"
+  },
+  {
+   "file": "records/logs.ts",
+   "line": 141,
+   "fn": "reconstructTrace",
+   "rule": "spread",
+   "receiver": "decisionLog.map((r)",
+   "key": "spread:decisionLog",
+   "verdict": "allowed:F3-d",
+   "reason": "same, decision log"
+  },
+  {
+   "file": "records/logs.ts",
+   "line": 51,
+   "fn": "appendEvents",
+   "rule": "loop",
+   "receiver": "events",
+   "key": "loop:events",
+   "verdict": "allowed:public-copy-test-helper",
+   "reason": "iterates the tick's new events (not a log)"
+  },
+  {
+   "file": "records/logs.ts",
+   "line": 75,
+   "fn": "appendDecisionsFromEvents",
+   "rule": "loop",
+   "receiver": "events",
+   "key": "loop:events",
+   "verdict": "allowed:public-copy-test-helper",
+   "reason": "iterates the tick's new events (not a log)"
+  },
+  {
+   "file": "records/logs.ts",
+   "line": 113,
+   "fn": "appendTickRecords",
+   "rule": "loop",
+   "receiver": "events",
+   "key": "loop:events",
+   "verdict": "allowed:public-copy-on-append",
+   "reason": "iterates the tick's new events (not a log)"
+  },
+  {
+   "file": "replay/replay.ts",
+   "line": 167,
+   "fn": "compareTraces",
+   "rule": "arg-pass",
+   "receiver": "firstEventDivergence(expectedEvents)",
+   "key": "arg-pass:expectedEvents",
+   "verdict": "allowed",
+   "reason": "F3-d replay check: read-only divergence walk, outside run"
+  },
+  {
+   "file": "replay/replay.ts",
+   "line": 167,
+   "fn": "compareTraces",
+   "rule": "arg-pass",
+   "receiver": "firstEventDivergence(actualEvents)",
+   "key": "arg-pass:actualEvents",
+   "verdict": "allowed",
+   "reason": "same"
+  },
+  {
+   "file": "replay/replay.ts",
+   "line": 169,
+   "fn": "compareTraces",
+   "rule": "arg-pass",
+   "receiver": "firstDecisionDivergence(expectedDecisions)",
+   "key": "arg-pass:expectedDecisions",
+   "verdict": "allowed",
+   "reason": "same"
+  },
+  {
+   "file": "replay/replay.ts",
+   "line": 169,
+   "fn": "compareTraces",
+   "rule": "arg-pass",
+   "receiver": "firstDecisionDivergence(actualDecisions)",
+   "key": "arg-pass:actualDecisions",
+   "verdict": "allowed",
+   "reason": "same"
+  },
+  {
+   "file": "replay/replay.ts",
+   "line": 191,
+   "fn": "verifyReplay",
+   "rule": "arg-pass",
+   "receiver": "compareTraces(expected.eventLog)",
+   "key": "arg-pass:eventLog",
+   "verdict": "allowed",
+   "reason": "F3-d replay check: passes both runs' logs to compareTraces after run() returns"
+  },
+  {
+   "file": "replay/replay.ts",
+   "line": 191,
+   "fn": "verifyReplay",
+   "rule": "arg-pass",
+   "receiver": "compareTraces(expected.decisionLog)",
+   "key": "arg-pass:decisionLog",
+   "verdict": "allowed",
+   "reason": "same"
+  },
+  {
+   "file": "replay/replay.ts",
+   "line": 191,
+   "fn": "verifyReplay",
+   "rule": "arg-pass",
+   "receiver": "compareTraces(replayed.eventLog)",
+   "key": "arg-pass:eventLog",
+   "verdict": "allowed",
+   "reason": "F3-d replay check: passes both runs' logs to compareTraces after run() returns"
+  },
+  {
+   "file": "replay/replay.ts",
+   "line": 191,
+   "fn": "verifyReplay",
+   "rule": "arg-pass",
+   "receiver": "compareTraces(replayed.decisionLog)",
+   "key": "arg-pass:decisionLog",
+   "verdict": "allowed",
+   "reason": "same"
+  },
+  {
+   "file": "simulation/tick.ts",
+   "line": 387,
+   "fn": "finish",
+   "rule": "alias-destructure",
+   "receiver": "eventLog",
+   "key": "alias-destructure:eventLog",
+   "verdict": "allowed",
+   "reason": "receives the logs returned by appendTickRecords (base direct-tick path; copy cost is inside appendTickRecords, judged there)"
+  },
+  {
+   "file": "simulation/tick.ts",
+   "line": 387,
+   "fn": "finish",
+   "rule": "alias-destructure",
+   "receiver": "decisionLog",
+   "key": "alias-destructure:decisionLog",
+   "verdict": "allowed",
+   "reason": "same"
+  },
+  {
+   "file": "simulation/tick.ts",
+   "line": 387,
+   "fn": "finish",
+   "rule": "arg-pass",
+   "receiver": "appendTickRecords(state.eventLog)",
+   "key": "arg-pass:eventLog",
+   "verdict": "allowed",
+   "reason": "per-tick call into appendTickRecords: the base copy-on-append path; under F3 the run() path must call the owned append instead (checked by m1/m4, not by this lexical rule)"
+  },
+  {
+   "file": "simulation/tick.ts",
+   "line": 387,
+   "fn": "finish",
+   "rule": "arg-pass",
+   "receiver": "appendTickRecords(state.decisionLog)",
+   "key": "arg-pass:decisionLog",
+   "verdict": "allowed",
+   "reason": "same"
+  }
+ ]
+}

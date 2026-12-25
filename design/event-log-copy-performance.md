@@ -2,6 +2,7 @@
 
 **Status:** Draft design, revision R2 (no implementation). Base: `main` `74965bf52500613fb3e772b355b9851e0d3eae1f` (#202 C2).
 **Revision R2:** answers Reviewer round 1 (P1-1 H1 observer, P1-2 F3 counter, P2 tests). Changed: §2.1, new §2.4–§2.5, §4 B-run step 1, new §4.1 (H1 contract), §5 F3, §6, new §8. B-run / H1 / F3 remain a **proposal**; nothing here accepts an ADR or approves code.
+**Revision R3:** answers Reviewer round 2 (N1–N5) and Jarvis's finding on §6 test 10. Changed: §1 item 5, §2.1 runner, new §2.6–§2.8, §4.1 rule 6, §5, §5.1, §6 tests 6, 10 and 11, new §8.1. B-run / H1 / F3 and every number offered for F1 are still a **proposal** for the owner, not a pass or an approval.
 **Tracks:** GitHub issue #196 (phase-3, performance).
 **Scope:** root cause, baseline measurement, Options A–D, a proposed option, candidate "flat" criteria for the owner to choose, and a code-phase test plan. No source, test, tuning or save-format change is made here.
 **ADR:** none proposed. The recommended option (B scoped to `run()`) does not change the `SimulationState` log shape (see §4). If the owner picks A or C instead, an ADR (next free number 0029; 0030 is reserved by #199) is needed before code.
@@ -21,6 +22,7 @@ Raw evidence lives in `_evidence-196/` next to this branch's root (see §2.1).
    - `core/serialization.ts`: `encodeEventLog` (map, O(L)), `assertDecisionLogMatchesEventLog` (`:747`) and `assertCanonicalStressEvents` (`:776`) on serialize; `rebuildDecisionLog` (`:688`) on load (ADR-27 D1).
    - `inspection/inspector.ts:125,131` `recentEvents` / `recentDecisions`: `slice(-limit)` then a detached JSON copy.
    - `replay/replay.ts:161` `compareTraces` compares both logs index by index; `verifyReplay` (`:183`) runs `run(initial, ticks)` and compares against `expected`. `STATE_FIELDS` (`:135`) does not include the logs.
+   - `records/logs.ts:138-144` `reconstructTrace` (R3, N3): spreads `eventLog.map(...)` and `decisionLog.map(...)` into one new array (`:140-141`) and sorts it, so it reads and copies **both** whole logs, O(Le + Ld). It has no non-test caller at 74965bf. It is classed **F3-d** (§5.1): reported on its own, allowed only outside a run, and never called per tick. The m3 scan enforces this (§2.6).
 6. Both logs are plain arrays, readonly by type only. `records/logs.test.ts:87-93` asserts the input log is not mutated and that the result is **not** frozen.
 7. Callers that loop `tick()`: `simulation/run.ts:79-96` (`run()`, used by `main.ts` `demoRun`/`continueRun`/`verifySaveReplay` and by `verifyReplay`) and `testing/colonyHealth.ts:125` (the #177 harness calls `tick()` directly, once per step, because it needs per-tick food-out detection and per-day counts).
 
@@ -54,6 +56,25 @@ The decision log grows about 100× slower than the event log (≈1.8k vs ≈193k
   - `attribution`: `concatCalls` and `concatResultElems` match the original on every day.
   - `copies`: the output line is byte-identical to the §2.4 line.
   - Only times differ. For example, day 14 of the attribution script took 3,305 ms in the original run and 4,704 ms in the rerun (+42%). That is why §5 treats time as a sanity check only.
+- Runner (R3, N4): `_evidence-196/reproduce-r3.sh`. Limit of the R2 runner: it opens the output with `> "$out"` / `>> "$out"` **before** Bun runs, so a failed run leaves an empty or partial file and that name then refuses every rerun. The R3 runner:
+  - collects stdout in a shell variable (command substitution, a pipe, no temp file) and writes the output **once, after every process of the mode succeeded**, with `noclobber`;
+  - refuses an existing output name (exit 2), and never deletes or rewrites a file, so each rerun takes a new name;
+  - appends the exact command, start/end time and exit status to `_evidence-196/run-log-r3.txt`.
+
+  ```sh
+  bash _evidence-196/reproduce-r3.sh checks            <out.json>       # §2.5 checks (copy-probe.script.ts, unchanged)
+  bash _evidence-196/reproduce-r3.sh scan              <out.json>       # §2.6 m3 scan of prototype/src
+  bash _evidence-196/reproduce-r3.sh fixtures          <out.json>       # §2.6 m3 scan against scan-fixtures/
+  bash _evidence-196/reproduce-r3.sh hidden-copy       <out.jsonl> 3 14 1 3   # §2.7 m1/m4/F1 probe, 3 rounds
+  bash _evidence-196/reproduce-r3.sh supplement-matrix <out.jsonl>      # §2.8 normal rounds, 6 configs
+  bash _evidence-196/reproduce-r3.sh savebytes-matrix  <out.jsonl>      # §2.8 measureSaveEachDay, 6 configs
+  bash _evidence-196/reproduce-r3.sh compare           <out.json> <normal.jsonl> <savebytes.jsonl> baseline-74965bf.jsonl
+  ```
+
+  Shown by a real run (2026-12-26 01:27–01:33, `run-log-r3.txt`):
+  - `checks` → `checks-r3-74965bf.json`, which is byte-identical to the R2 `checks-74965bf.json` (`cmp`, same SHA-256). So the checks are now repeatable to a new path.
+  - The same command again was refused (exit 2) and wrote nothing.
+  - A deliberately failing `compare` (missing input) exited 1 and left **no** output file.
 
 ### 2.2 Results
 
@@ -184,6 +205,126 @@ Script: `copy-probe.script.ts`, mode `checks`. Output: `_evidence-196/checks-749
 - **First step with no events.** None was found in 4,320 steps scanned from tick 1440. §2.4 shows that such steps exist only on day 1, so the code-phase fixture must be taken from day 1 (§6 test 7).
 - **Event objects are aliased at base.** The event object that `tick()` returns is the same object stored in the new `eventLog` record (`eventObjectAliasedInLog: true`). The same is true for `run().events` (`runEventsAliasLogEvents: true`). A decision record's `outcome` is the same object as the decision event's `outcome` (`decisionOutcomeAliasedWithEvent: true`). A caller that mutates a returned event therefore mutates the log today. §4.1 forbids passing these objects to the H1 observer.
 
+### 2.6 m3 lexical scan with a per-function allowlist (R3, N1/N2/N3, measured)
+
+Files:
+- Script: `_evidence-196/copy-scan.script.ts`.
+- Allowlist: `_evidence-196/copy-scan-allowlist-r3.json`.
+- Fixtures: `_evidence-196/scan-fixtures/*.fixture.ts`.
+- Output: `copy-scan-base-74965bf.json` (scan of `prototype/src`) and `copy-scan-fixtures-r3.json`.
+
+**What it is.** A **lexical** scan. It blanks comments and string/template contents (newlines kept), then looks for copy-like operations. It has **no type information** (N2):
+- A variable counts as a log only when:
+  - it is named `eventLog`/`decisionLog`;
+  - or it carries an explicit `EventLog`/`DecisionLog`/`EventRecord[]`/`ReadonlyArray<EventRecord>` (or decision) annotation;
+  - or it is an alias bound directly from one of those.
+- Learned names are valid only inside the smallest named function that holds them.
+- It does **not** claim to follow types: an unannotated parameter that receives a log, a name built at run time, and code inside a template literal `${}` are not seen. The fixtures mark these as `@expect-miss`, so the limit is shown, not hidden.
+
+**Operations it reports.**
+- Methods: `concat`, `slice`, `splice`, `toSpliced`, `toSorted`, `toReversed`, `with`, `map`, `filter`, `flatMap`, `flat`, `reduce`, `reduceRight`, `forEach`, `push`, `unshift`, `copyWithin`, `fill`, `sort`, `reverse`.
+- Static calls: `Array.from`, `Array.of`, `Object.assign`, `Object.values`, `structuredClone`, `JSON.parse(JSON.stringify(…))`.
+- Spread `...x`.
+- Loops: `for…of x`, and `for`/`while` bounded by `x.length` (a hand-written copy loop).
+- Indirect calls: `Array.prototype.x.call/apply/bind`, `Reflect.apply`, `[].x.call`, and a computed method call `x["…"](`.
+- Alias bindings `const a = …eventLog` and `const { eventLog } = …`.
+- A log passed as a call argument (with the callee name).
+- A call of an `outsideRunOnly` function from a per-tick function (`tick`, `finish`, `run`, `appendTickRecords`, `appendTickRecordsOwned`).
+
+**Two contexts (N1).**
+- In `records/logs.ts` (and `logs.*.fixture.ts`), **every** copy-like operation is a finding, whatever its receiver. Each must match the allowlist entry of **its own function**, as `"<rule>:<receiver>"`.
+- So a discarded hidden copy (`eventLog.slice();` inside the owned append) fails, even though the arrays' identity and length are unchanged.
+- In other files, an operation on a log name is a finding and must be listed for that file and function.
+
+**Allowlist at 74965bf** (classes):
+
+| Function | Class | Allowed keys |
+|---|---|---|
+| `createEventLog`, `createDecisionLog` | create | none |
+| `appendEvent`, `appendDecision` | public copy, test helper | `spread:log` |
+| `appendEvents`, `appendDecisionsFromEvents` | public copy, test helper | `loop:events`, `alias:log` |
+| `appendTickRecords` | public copy-on-append (direct `tick()` path, K-IMM) | `loop:events`, `push:newEventRecords`, `push:newDecisionRecords`, `concat:eventLog`, `concat:decisionLog` |
+| `reconstructTrace` | **F3-d, outsideRunOnly** (N3) | `spread`/`map` of both logs, `sort:entries` |
+| `appendTickRecordsOwned` (proposed) | run-owned append, F3-b′ | `loop:events`, `push:eventLog`, `push:decisionLog` (nothing else) |
+| other files | F3-d save/load/inspection/replay, plus `tick.ts` `finish` → `appendTickRecords` | `serialization.ts` (rebuild/encode/asserts, serialize/deserialize arguments), `inspector.ts` `slice(-limit)`, `replay.ts` `compareTraces`/`verifyReplay` arguments |
+
+**Results (real run).**
+- **Scan of `prototype/src` at 74965bf:** 30 files, 41 findings, **0 FAIL**. Every log copy in `src` is now listed with a reason and a class. The list adds three things to R2's reading list (§8):
+  - the `rebuildDecisionLog`/`encodeEventLog`/assert loops;
+  - the `replay.ts` arguments;
+  - `reconstructTrace`.
+- **`reconstructTrace` (N3):** no call from a per-tick function was found. The fixture `run.positive.fixture.ts:16` calls it inside `run`, and the scan fails it (`call-outside-run-only`).
+- **Fixtures:** 7 files and 77 expectations; **77 met, 0 unmet**.
+
+| Fixture | What it models | Scan result |
+|---|---|---|
+| `logs.owned-clean.fixture.ts` | the code of `logs.ts` @74965bf copied verbatim (doc comments shortened) plus a push-only `appendTickRecordsOwned` | PASS (19 findings, all allowed) |
+| `logs.owned-hidden-slice.fixture.ts` | owned append + discarded `eventLog.slice()` | FAIL on that line only |
+| `logs.owned-hidden-loop.fixture.ts` | owned append + discarded index-loop copy | FAIL on that line only |
+| `logs.positive-ops.fixture.ts` | every operation above inside `appendTickRecordsOwned`, `slice(-5)` boundary, computed-name copy | 28 findings, all FAIL; template `${}` copy is a marked miss |
+| `run.positive.fixture.ts` | alias, destructure, annotated `EventRecord[]` param, argument pass, `for…of`, per-tick `reconstructTrace` | 11 FAIL; 3 marked misses (template, run-time name, unannotated param body) |
+| `run.negative.fixture.ts` | `.length`, index read, `===`, comment, string, `eventLogLength`, `events.push(...result.events)` | 0 findings |
+| `inspector.boundary.fixture.ts` | `slice(-limit)` in the listed `recentEvents` vs. an unlisted function vs. a non-log array | allowed / FAIL / none |
+
+The fixtures found two bugs in the R3 scanner itself, and both were fixed before the outputs above were written:
+- `[].slice.call` was missed (a `\b` before `[`).
+- `EventRecord[]` annotations were missed (a `\b` after `]`).
+
+### 2.7 Hidden-copy probe: m1 vs m4 vs F1 (R3, N1, measured)
+
+Script: `_evidence-196/hidden-copy-probe.script.ts`. Output: `hidden-copy-probe-r3.jsonl`, 3 rounds of 3 × 14 seed 1, one process each, 01:27:35–01:28:48.
+
+**Setup.**
+- The real `tick()` at 74965bf runs, and its per-step events are fed to the three fixture versions of `appendTickRecordsOwned`: clean, hidden slice and hidden loop. Each version has its own run-owned arrays.
+- **m4** wraps copy-like built-ins in memory: Array methods, `Symbol.iterator` (spread, `for…of`), `Array.from`, `Object.assign` and `structuredClone`. Nothing in `src` is changed. Only while a fixture call is armed, m4 counts the elements of arrays of length ≥ 1,000.
+- Self-calibration on a 5,000-element array: every form is seen, except an index loop (0). `Array.from` counts twice (10,000), because it also calls the iterator. So m4 is a detector, not an exact counter.
+- **F1** times only the fixture call, per day. R = mean(last two days) / mean(days 2–3), day 1 excluded.
+
+| Version | m1 identity/length fails | owned logs = real logs (seq, tick, event `===`) | m4 elements, day 14 | R, rounds 1/2/3 | max/min days 2+ |
+|---|---|---|---|---|---|
+| clean | 0 / 0 / 0 | ✓ | 0 | 0.76 / 1.50 / 0.69 | 4.30 / 2.77 / 3.03 |
+| hidden slice | 0 / 0 / 0 | ✓ | 153,977,027 | 57.1 / 59.7 / 62.4 | 86.7 / 111.0 / 88.4 |
+| hidden loop | 0 / 0 / 0 | ✓ | **0** | 5.32 / 5.93 / 6.20 | 6.16 / 7.41 / 7.31 |
+
+Readings:
+- **Identity alone does not see a hidden copy.** Both hidden versions keep the same array objects and the right lengths, so m1 passes on every step.
+- **m4 sees the discarded `slice`.** Its daily count equals §2.4's `event copied` for 3 × 14 s1 exactly (for example 12,186,016 on day 2 and 153,977,027 on day 14).
+- **m4 misses the hand-written loop.** m3 (§2.6) fails it, and the F1 ratio catches it in the timing (R 5.3–6.2 > 2.42).
+- **The clean version stays under R = 2.42 in all 3 rounds.** Its max/min over days 2+ (2.8–4.3) is above 2.42, because a day of the clean append takes only 2–9 ms. A max/min band therefore cannot be used on a few-ms timer, and F1 uses R.
+- **Limit.** This F1 times the append call alone. On the whole-day `wallMs` that the harness reports, `tick()` (≈ 200–370 ms per day at 3 colonists before the knee, §2.8) dilutes a hidden copy. Code-phase F1 is therefore a backstop, not the detector; m3 and m4 are the detectors.
+
+### 2.8 Supplementary baseline for §6 test 10 (R3, Jarvis finding, measured)
+
+Jarvis found two gaps:
+- §6 test 10 asked for extrema to match the §2.2 jsonl, but `baseline-74965bf.script.ts` keeps no extrema.
+- §2.2 never ran `measureSaveEachDay`.
+
+Script: `_evidence-196/baseline-supplement.script.ts`. Same harness call, same 6 configs, same seeds and days, one process each.
+
+Outputs:
+- `baseline-supplement-74965bf.jsonl`: normal mode, 01:28:59–01:30:48. It keeps **every** `DayHealth` field, including `pairsWithRecord`, `minAffinity`, `maxAffinity`, `hostileOrFracturedDirections`, `eventLogRecords` and `decisionLogRecords`.
+- `baseline-savebytes-74965bf.jsonl`: `measureSaveEachDay: true`, a separate round in its own processes, 01:30:51–01:32:48. Its `wallMs` is printed but marked `wallMsComparable: false`, because a 12–23 MB serialize per day changes the heap. Only counts and `saveBytes` are evidence from it.
+- `compare-r3.json`: `allOk: true` for all 6 configs.
+  - Normal vs. §2.2 (all 3 rounds): `foodOutTick`, final save SHA-256 and bytes, and per-day `foodPhase`/events/decisions/both log counts are equal.
+  - Savebytes vs. normal: all 20 count and extrema fields are equal on every day. Day-end `saveBytes` is present on every day, and its last value equals the final save bytes. Normal rows have `saveBytes: null`.
+
+Last-day values (full rows in the jsonl):
+
+| Config | Seed | pairs | minAffinity | maxAffinity | hostile/fractured | eventLog | decisionLog | saveBytes day 1 → last |
+|---|---|---|---|---|---|---|---|---|
+| 8 × 10 | 1 | 26 | −52.5 | −21.000000000000405 | 4 | 192,784 | 1,815 | 1,190,907 → 23,180,860 |
+| 8 × 10 | 2 | 27 | −40 | −0.5 | 0 | 195,754 | 2,005 | 1,238,165 → 23,797,987 |
+| 8 × 10 | 3 | 28 | −52.5 | −1.02 | 8 | 191,964 | 1,859 | 1,190,735 → 23,135,513 |
+| 3 × 14 | 1 | 3 | −40 | 100 | 0 | 110,443 | 1,324 | 448,638 → 13,419,815 |
+| 3 × 14 | 2 | 3 | −40 | 21.15000000000149 | 0 | 106,602 | 1,272 | 402,962 → 12,916,561 |
+| 3 × 14 | 3 | 3 | −40 | 49.889999999995645 | 0 | 105,400 | 1,153 | 496,064 → 12,570,234 |
+
+Extrema are compared with `===` on the parsed numbers, so tiny float tails count.
+
+**N5 init cost.** The normal mode also times, after the run and outside every `wallMs`, `slice()` of the final logs. This is the F3-a copy that a B-run `run()` would make when it starts from that state.
+- 3 times each: eventLog 105–196k records took 2.1–6.8 ms; decisionLog 1.2–2.0k records took ≤ 0.03 ms.
+- Day-1 `wallMs` of these normal rounds was 453–511 ms (8 colonists) and 226–267 ms (3 colonists).
+
 ## 3. Constraints every option must keep
 
 | ID | Constraint | Source |
@@ -289,6 +430,11 @@ interface RunObserver {
      - **End:** `now()` as the **first** statement of the day-end `onStep` (the step where `p.tick % TICKS_PER_DAY === 0`), like `:151`.
    - So `wallMs` still excludes the extrema and the optional save measurement, which run inside `run()` between the day-end `onStep` and `onBoundary`.
    - The one new cost inside `wallMs` is the per-step event clone and the projection object. That cost is O(events per step), it is reported (F3-c), and it is not subtracted.
+   - **Init cost (R3, N5).** Day 1's `wallMs` starts before `run()`, so it also holds the F3-a copy of `initial`'s logs (§4 step 1). That copy is O(L₀) and is not 0 when `initial` is not empty, for example `continueRun` after a load, or the harness started from a saved state.
+     - `run()` times that copy itself and gives it to the observer once, before the first `onStep`, as `initMs` together with `L₀e`/`L₀d` (for example in an `onRunStart` projection; the name is fixed in the code phase).
+     - The harness reports `initMs` as its own field and does **not** subtract it from day 1.
+     - F1/F2 never use day 1 (§5), so the init copy cannot move the flat check.
+     - At base, the same copy of 105–196k records takes 2.1–6.8 ms on this machine (§2.8).
 7. **Without an observer** `run()` builds no projection at all, so `main.ts`, `verifyReplay` and `checkColonyDeterminism` do no extra work.
 
 ### C. Keep the logs out of the per-tick state inside `run()`
@@ -328,13 +474,28 @@ Candidates:
 
 | ID | Criterion | What the baseline gives | Note |
 |---|---|---|---|
-| F1 | Timing ratio R ≤ x on every config/seed, 3 rounds, day 1 excluded | baseline 4.95–22.2; same-run noise band 1.11–2.42 | x from the noise band: e.g. its max (2.42) or median (≈1.73). Noisy on a laptop. |
+| F1 | Timing ratio R ≤ x on every config/seed, 3 rounds, day 1 excluded | baseline 4.95–22.2; same-run noise band 1.11–2.42 | x from the noise band: e.g. its max (2.42) or median (≈1.73). Noisy on a laptop. R3: F1 or F2 is a **required** sanity guard; R ≤ 2.42 is offered as an option only (below). |
 | F2 | Slope of ms/day against day (days 2..N, 3 rounds) has a 95% CI that includes 0, or is below y% of the mean per day | baseline slope clearly positive | Needs a fixed regression recipe; more robust than one ratio. |
 | F3 | Deterministic copy counter of both logs (definition below), not a timer | §2.4: 8×10 s1 copies 31.1 M → 264.8 M event records per day (773–13,008 × the records appended); 1.06–1.37 billion per run | Same on every machine and round (§2.1 rerun: byte-identical). |
 
 F1 and F2 (R2) are **time sanity checks only**. Each compares the code-phase run with the §2.2 baseline **on the same runtime** (Bun 1.5.0 here, on the same machine, same configs and seeds, 3 rounds). They are never compared across Bun and Node. The §2.1 rerun shows the same script moving by up to +42% on one day, so neither can be the hard gate.
 
-**Suggestion (proposal, not a decision):** F3 as the hard gate, with F1 or F2 as a sanity check. The owner picks the x or y for F1/F2.
+**F1/F2 as a required sanity guard (R3, N1).**
+- The code-phase gate (§5.1) **must** include F1 or F2. It is not optional.
+- The guard is valid only under all of these conditions:
+  - same runtime and same machine as §2.2;
+  - the 6 configs with the same seeds;
+  - 3 rounds, one fresh process each;
+  - day 1 excluded (§4.1 rule 6, N5).
+- The guard is needed because m4 does not see a hand-written loop copy (§2.7); only m3 and timing catch it.
+
+**F1 option for the owner (not a pass and not an approval):** R ≤ **2.42** on every config/seed and every round.
+- 2.42 is the top of the same-run noise band above.
+- In §2.7 a clean owned append gave R = 0.69–1.50 and a hidden loop gave R = 5.3–6.2.
+- Other values the owner may pick instead: ≈ 1.73 (median of the band), or an F2 slope rule.
+- No value is chosen in this document.
+
+**Suggestion (proposal, not a decision):** F3 as the hard gate, with F1 or F2 as the required sanity guard. The owner picks the x or y for F1/F2.
 
 ### 5.1 F3 definition (R2, answers Reviewer P1-2)
 
@@ -346,7 +507,7 @@ F1 and F2 (R2) are **time sanity checks only**. Each compares the code-phase run
 | F3-b `stepCopiedℓ(s)` | records that existed before step s and were written again into any array during step s | `= 0` for every step s of the run |
 | F3-b′ `appendedℓ(s)` | new records added during step s | `=` the step's events (ℓ = eventLog) or its decision events (ℓ = decisionLog), i.e. bounded by the new records of the step |
 | F3-c `projectionCopied` | event objects deep-copied for the H1 observer | `≤` events of the step; 0 with no observer. Reported, not gated. |
-| F3-d `serializeRead` | records read by the opt-in `saveBytes` serialize at a boundary, and by any snapshot outside the run (`inspector` `slice(-limit)`, `serialize` by the caller) | reported on its own; **not** part of the gate; L per boundary when `measureSaveBytes` is on, 0 otherwise |
+| F3-d `serializeRead` | records read by the opt-in `saveBytes` serialize at a boundary, and by any snapshot outside the run (`inspector` `slice(-limit)`, `serialize` by the caller, `reconstructTrace` over both logs, `verifyReplay`'s `compareTraces`) | reported on its own; **not** part of the gate; L per boundary when `measureSaveBytes` is on, 0 otherwise. `reconstructTrace` is outside-run only: a call from a per-tick function fails m3 (§2.6) |
 
 **Structural limit.** For one `run(initial, T)` call with N new event records and M new decision records:
 
@@ -355,23 +516,53 @@ F1 and F2 (R2) are **time sanity checks only**. Each compares the code-phase run
 - At most one live run-owned array per log at any time.
 - At base, the same run writes `Σ stepCopied + N + M` (§2.4: 1.06–1.37 billion for a 10–14 day run, against N ≈ 0.1–0.2 million).
 
-**How the counters are measured.** The counters cannot depend on `concat`, `slice`, spread or `push`, so three measures are combined:
+**How the counters are measured.** The counters cannot depend on `concat`, `slice`, spread or `push`, so four measures are combined (m4 added in R3):
 
 1. **m1, identity/length rule at each step.** This is §2.4's rule, `copied = (out === in) ? 0 : n` and `appended = out.length − n`, applied inside `run()`'s step loop to the run-owned arrays. Because the rule reads only identity and length, it is the same for every copy method. The direct-`tick()` path keeps base behaviour (copy on append), and the §2.4 probe measures that path unchanged.
 2. **m2, counting Proxy for F3-a.** A test passes `initial` with Proxy-wrapped logs (§2.5).
    - The test asserts that the index reads equal `L₀` for each log, once per `run()` call, whatever T is.
    - It asserts that no write trap fires on the caller's arrays, and that the save equals the unwrapped run.
    - Any copy method has to read through the Proxy, so a `slice` or spread copy cannot hide from it.
-3. **m3, structural rule for hidden copies.** m1 cannot see a copy that is made and then thrown away inside a step. Two code-phase rules close that gap:
+3. **m3, structural rule for hidden copies.** m1 cannot see a copy that is made and then thrown away inside a step. Identity alone never sees one: in §2.7 both hidden versions pass m1 on every step. Two code-phase rules close that gap:
    - **(i)** Only `records/logs.ts` may create or grow a log array, through one run-owned append function that counts its own writes by the same identity/length rule.
-   - **(ii)** A static test scans `prototype/src/**/*.ts` (not tests) and fails on these operations on `eventLog`/`decisionLog`, or on a variable typed `EventLog`/`DecisionLog`, outside `records/logs.ts`: `.concat(`, `.slice(`, `.splice(`, `.push(`, `.unshift(`, spread `[...`, `Array.from(`, `.map(`, `.filter(`, `structuredClone(`, and `JSON.parse(JSON.stringify(`. Reads have a fixed allowlist (base `inspector.ts:127,133` `slice(-limit)`, `serialization.ts` encode/rebuild on save and load), and every allowed read is counted in F3-d.
-   - The scan is lexical, so a test that it passes against a deliberately bad fixture is part of the code phase.
+   - **(ii) (R3)** A static scan (§2.6) covers `prototype/src/**/*.ts` (not tests) **including `records/logs.ts`**.
+     - Inside `logs.ts`, every copy-like operation must be listed in the allowlist of its own function. A discarded `slice`, spread or copy loop inside the run-owned append therefore fails.
+     - Outside `logs.ts`, every operation on a log, every alias and every log passed as an argument must be listed for its file and function. Every allowed read is classed F3-d.
+     - The full operation list is in §2.6. Since R3 it includes `toSpliced`/`toSorted`/`toReversed`/`with`, `Object.assign`, `Array.prototype.x.call`, `Reflect.apply`, copy loops, aliases and indirect calls.
+   - **Limit (N2).** The scan is lexical and has no type information. It does not claim to see:
+     - a log reached through an unannotated parameter;
+     - a log reached through a name built at run time;
+     - code inside a template `${}`.
+     The fixtures show each of these as a marked miss. m4 and the F1/F2 guard cover part of this gap at run time.
+   - The scan is tested against the fixtures in `_evidence-196/scan-fixtures/` (positive, negative and boundary). These model the real `logs.ts`, `run.ts` and `inspector.ts` code (§2.6).
+4. **m4 (R3), runtime detector for discarded copies.** In a test process only, copy-like built-ins are wrapped and armed around each run step. An armed read of a log-sized array (≥ 1,000 elements) counts as a hidden copy.
+   - Gate: 0 armed elements on every step of the run path.
+   - It sees `slice`, `concat`, `map`, `filter`, spread, `for…of`, `Array.from`, `Object.assign`, `structuredClone`, the `to*` methods and `Array.prototype.slice.call`.
+   - It does **not** see a hand-written index loop (§2.7). m3 and F1/F2 cover that case.
+
+**Structural budget, and how it is checked (R3).** The budget per `run()` call is:
+- exactly `L₀e + L₀d` element writes for the init copy (F3-a);
+- exactly `N + M` writes for appends (F3-b′);
+- 0 re-copies (F3-b);
+- one live owned array per log.
+
+No single measure proves the budget, so it is checked by four measures together:
+
+| Part of the budget | Checked by |
+|---|---|
+| init writes = L₀, caller never written | m2 (Proxy reads = L₀, no write trap) |
+| appends = N + M, same array object every step | m1 (identity constant, length = L₀ + appended so far) |
+| no discarded copy through a built-in | m4 (0 armed elements) |
+| no copy in the run path by any written form | m3 (per-function allowlist in `logs.ts` and other files) |
+| no copy that all of the above miss | F1/F2 guard (timing) |
 
 **Gate (proposal).** The gate runs on the 6 configs of §2.4, in one process per config, on Bun:
 
 - F3-a and F3-b′ hold exactly, F3-b is 0 on every step, and the structural-limit sum holds.
 - m2 passes for `run(x, 1)`, `run(x, 1440)` and continue-after-load.
-- m3 (ii) passes.
+- m3 (ii) passes, with the per-function allowlist for `logs.ts`, and the scan still meets every fixture expectation.
+- m4 counts 0 armed elements on the run path.
+- The F1 or F2 guard that the owner picks passes (same runtime, same machine, 6 configs, 3 rounds, day 1 excluded).
 - K-SAVE holds: final save SHA-256 equals §2.2.
 - K-BEH holds: per-day counts equal the §2.2 jsonl.
 
@@ -384,7 +575,7 @@ F1 and F2 (R2) are **time sanity checks only**. Each compares the code-phase run
 3. **Save/load mid-run.** Serialize at a mid-run day (before and after the knee, e.g. day 3 and day 7 for 8×10), `deserialize`, `continueRun` to the end; the final save must equal the uninterrupted run's bytes (and the baseline SHA). Include `checkColonyDeterminism` from `colonyHealth.ts`.
 4. **verifyReplay.** `verifyReplay(initial, expected)` reports a full match; hash `initial` and `expected` before and after to show neither is mutated; no expected value in any test is edited.
 5. **Existing purity tests.** `records/logs.test.ts` (including `:87-93` "does not mutate the input log" and the not-frozen assertion) and the tick/run purity tests stay unchanged and green; the full suite and `tsc --noEmit` pass.
-6. **Flat gate.** F3 as defined in §5.1 (m1 + m2 + m3), plus the F1/F2 time check the owner picks, on the same runtime as §2.2. The results are recorded next to this baseline with the same `reproduce.sh` commands.
+6. **Flat gate.** F3 as defined in §5.1 (m1 + m2 + m3 + m4), plus the required F1/F2 guard the owner picks, on the same runtime as §2.2 (same machine, 6 configs, 3 rounds, day 1 excluded). `initMs` is reported on its own (§4.1 rule 6). The results are recorded next to this baseline. Each output gets a new name through `reproduce-r3.sh`, which writes only after success (§2.1).
 7. **(P2) First step with no events, and first step with no decision.**
    - Take two real states as fixtures:
      - a day-1 state whose next step has 0 events (§2.4: 304–726 such steps on day 1);
@@ -402,8 +593,20 @@ F1 and F2 (R2) are **time sanity checks only**. Each compares the code-phase run
    - **Re-entrancy:** a callback calls `run()` on a second colony inside `onStep` and `onBoundary`. Both runs give the same saves as when run alone, and each run's F3 counters are its own.
    - **Throw:** a callback throws on step k. `run()` rethrows, and `initial` is unchanged (hash).
    - **No alias in the projection:** walk every value reachable from a projection and assert that none is `===` an object reachable from the final state.
-10. **(P1-1) Harness equivalence.** `runColonyHealth` on H1, run on the 6 configs, gives `foodOutTick`, per-day `foodPhase`, counts, extrema, `eventLogRecords` and `decisionLogRecords` equal to the §2.2 jsonl. With `measureSaveEachDay`, `saveBytes` equals base's `saveByteLength(serialize(state))` for each day. `finalState` saves equal the §2.2 SHA-256.
-11. **(P1-2) Static copy guard.** This is the m3 (ii) scan. It passes on the code-phase tree, and it fails on a small deliberately bad fixture string, such as `state.eventLog.slice()` in a non-log file, so the scan itself is tested.
+10. **(P1-1) Harness equivalence (R3: against the supplementary baseline).** `runColonyHealth` on H1 is run on the 6 configs.
+    - Compare with `baseline-supplement-74965bf.jsonl` (§2.8), field by field with `===`: `foodOutTick`, and every per-day `DayHealth` field except `wallMs`. This covers `foodPhase`, all counts, `pairsWithRecord`, `minAffinity`, `maxAffinity`, `hostileOrFracturedDirections`, `eventLogRecords` and `decisionLogRecords`.
+    - The §2.2 jsonl has no extrema, so it is used only for counts and the SHA-256.
+    - With `measureSaveEachDay`, in a separate run whose timing is not compared, the per-day `saveBytes` must equal `baseline-savebytes-74965bf.jsonl`.
+    - `finalState` saves must equal the §2.2 SHA-256.
+11. **(P1-2 / N2) Static copy guard.** This is the m3 (ii) scan of §2.6.
+    - It passes on the code-phase tree, with `logs.ts` judged by its per-function allowlist.
+    - It still meets every expectation in `_evidence-196/scan-fixtures/`:
+      - the clean owned append passes;
+      - the hidden slice and hidden loop fail;
+      - each listed operation fails;
+      - the negatives give no finding;
+      - the boundary is allowed only in the listed function;
+      - the marked misses stay misses, so the lexical limit stays documented.
 
 ## 7. Collision and scope checks (done before writing)
 
@@ -438,7 +641,41 @@ F1 and F2 (R2) are **time sanity checks only**. Each compares the code-phase run
 - the m1 counter inside `run()`, m3 itself, and tests 7–11;
 - Node/V8 and Vitest (not installed in this worktree);
 - `checkColonyDeterminism`;
-- the `measureSaveEachDay` path;
+- the `measureSaveEachDay` path (R3: now measured at base, §2.8);
 - the Proxy method under V8.
 
 The Proxy check also relies on the engine following the spec's `HasProperty`/`Get` order for `concat` on a Proxy. Bun did here: reads and has-checks both equalled L₀.
+
+### 8.1 R3 closure of Reviewer round 2 (N1–N5) and Jarvis's finding
+
+| Item | What changed | Where |
+|---|---|---|
+| N1 m3 must cover `records/logs.ts` with a per-function allowlist, detect a hidden discarded copy, and make F1/F2 a required guard; offer F1 R ≤ 2.42 as an option | `logs.ts` is scanned like every other file, against `copy-scan-allowlist-r3.json`, with one entry per function. Any unlisted operation fails. The hidden `slice` and the hidden index loop each fail m3 in their fixtures. The new m4 runtime detector sees the discarded `slice` (count equals §2.4), and m1 passes both hidden versions; measured in §2.7. F1/F2 is required in the gate (same runtime and machine, 3 rounds, day 1 excluded). R ≤ 2.42 is an owner option, not a pass. | §2.6, §2.7, §5 (lines 477–498), §5.1 m3/m4, structural budget and gate (526–570) |
+| N2 no type claims; more copy forms; alias/indirect audit; fixtures that copy real `logs.ts` code | The scan states it has no type information and lists what it cannot see. Added `toSpliced`, `toSorted`, `toReversed`, `with`, `Object.assign`, `Array.prototype.slice.call` / `[].slice.call` / `Reflect.apply`, `for…of` and index-loop copies, alias, destructure, computed calls and argument passes. Seven fixture files under `_evidence-196/scan-fixtures/` hold verbatim `logs.ts` code, with positive, negative and boundary cases, and marked misses. 77/77 expectations met. | §2.6 (208–272), §5.1 m3 limit (532), §6 test 11 |
+| N3 `reconstructTrace` | Classed F3-d, outside-run only. A call from a per-tick function fails m3 (fixture `run.positive.fixture.ts:16`). | §1 item 5 (line 25), §2.6 (247, 256), §5.1 F3-d row (510) |
+| N4 rerunnable runner with new output paths | `reproduce-r3.sh` collects output in memory and writes the new file only after success, with `noclobber`. It refuses an existing name (exit 2, shown), and a failed run writes nothing (exit 1, shown). Old evidence files are untouched. Rerunning `checks` gives bytes identical to `checks-74965bf.json`. | §2.1 (59–78), `run-log-r3.txt` |
+| N5 day-1 `wallMs` holds L₀ | Init cost is a separate `initMs`, not subtracted from day 1, and F1 excludes day 1. The init `slice` is measured at base: eventLog 2.1–6.8 ms and decisionLog ≤ 0.03 ms at final L. | §2.8 (324), §4.1 rule 6 (433–435), §5 (489) |
+| Jarvis: test 10 used extrema that the §2.2 script never wrote, and `measureSaveEachDay` was never on | Supplementary base run on 74965bf, 6 configs, same seeds and days. It records every `DayHealth` field, including the relationship extrema and both log counts. `saveBytes` comes from a separate opt-in run with `wallMsComparable: false`. `compare-r3.json` shows all counts equal to all 3 §2.2 rounds (`allOk: true`). The raw jsonl, the exact commands and the SHA-256 are kept. | §2.8 (296–327), §6 test 10 (596–600) |
+
+**Proven by a real run (R3, Bun 1.5.0, foreground, one process at a time, 26 Dec 01:27–01:33 ICT, `run-log-r3.txt`):**
+- the m3 scan of `prototype/src`: 30 files, 41 findings, 0 FAIL;
+- the m3 scan of the fixtures: 77/77 expectations met (after the 2 scanner fixes in §2.6);
+- the hidden-copy probe of §2.7: m1, m4 and the F1 ratio for the clean, hidden-slice and hidden-loop appends;
+- the supplementary and `saveBytes` baselines, and `compare-r3.json`;
+- the runner's refusal (exit 2) and its failed-run behaviour (exit 1, no file).
+
+**From reading the code only:**
+- that the allowlist entries match the intent of each `logs.ts` function;
+- that `reconstructTrace` has no non-test caller;
+- that the H1 contract and B-run keep K-IMM, K-REP, K-SAVE and K-BEH.
+
+**Not tested:**
+- any B-run, H1 or `appendTickRecordsOwned` code in `src` (none exists; the owned append lives only in a fixture);
+- m4 inside a real `run()`, and m1 inside `run()`;
+- Node/V8, Vitest, `tsc`, and `checkColonyDeterminism`.
+
+**Limits:**
+- m3 is lexical: no types, no cross-file flow. The marked misses in the fixtures stay misses.
+- m4 does not see index loops, and it counts `Array.from` twice.
+- The probe times only the append step, with a timer of a few ms per day.
+- Laptop timing noise; F1 numbers apply only on the same machine and runtime.
