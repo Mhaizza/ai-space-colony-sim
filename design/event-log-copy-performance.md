@@ -1,6 +1,7 @@
 # Event-log copy cost: design for issue #196
 
-**Status:** Draft design (no implementation). Base: `main` `74965bf52500613fb3e772b355b9851e0d3eae1f` (#202 C2).
+**Status:** Draft design, revision R2 (no implementation). Base: `main` `74965bf52500613fb3e772b355b9851e0d3eae1f` (#202 C2).
+**Revision R2:** answers Reviewer round 1 (P1-1 H1 observer, P1-2 F3 counter, P2 tests). Changed: §2.1, new §2.4–§2.5, §4 B-run step 1, new §4.1 (H1 contract), §5 F3, §6, new §8. B-run / H1 / F3 remain a **proposal**; nothing here accepts an ADR or approves code.
 **Tracks:** GitHub issue #196 (phase-3, performance).
 **Scope:** root cause, baseline measurement, Options A–D, a proposed option, candidate "flat" criteria for the owner to choose, and a code-phase test plan. No source, test, tuning or save-format change is made here.
 **ADR:** none proposed. The recommended option (B scoped to `run()`) does not change the `SimulationState` log shape (see §4). If the owner picks A or C instead, an ADR (next free number 0029; 0030 is reserved by #199) is needed before code.
@@ -30,13 +31,29 @@ The decision log grows about 100× slower than the event log (≈1.8k vs ≈193k
 ### 2.1 Method
 
 - Harness: `runColonyHealth(createColonyState(seed, colonists), { days, now: () => performance.now() })` from `prototype/src/testing/colonyHealth.ts` and `colonyFixture.ts`, unchanged; no per-day save (same as the #196 probe). After the run, `serialize(finalState)` is hashed with SHA-256.
-- Runtime: Bun 1.5.0 (`bun -e`, inline script, `BUN_RUNTIME_TRANSPILER_CACHE_PATH=0`). Vitest is not installed in this worktree (no `node_modules`; installing was out of scope), so the #177 Vitest/Node path was **not** run. Node v24.24.0 is present but cannot load the `.js`-suffixed TS imports without a loader.
+- Runtime: Bun 1.5.0 (`bun -e`, script text passed inline, `BUN_RUNTIME_TRANSPILER_CACHE_PATH=0`). Vitest is not installed in this worktree (no `node_modules`; installing was out of scope), so the #177 Vitest/Node path was **not** run. Node v24.24.0 is present but cannot load the `.js`-suffixed TS imports without a loader.
 - Matrix: rounds 1–3 × {8 colonists × 10 days, 3 colonists × 14 days} × seeds 1–3 = 18 processes, one fresh process each, run one after another 2026-12-25 18:38:06–18:44:37 +07:00.
 - Machine: Intel Core i5-8350U @ 1.70 GHz (4 cores / 8 threads), 23.9 GB RAM (≈4.5 GB free at start), Windows 11 Pro 10.0.26300, laptop (power plan not read; thermal and background noise likely).
 - Files:
   - `_evidence-196/baseline-74965bf.jsonl`: one JSON line per process (per-day `events`, `decisions`, `eventLogRecords`, `decisionLogRecords`, `wallMs`, `foodPhase`; `foodOutTick`, `totalMs`, final save bytes and SHA-256).
   - `_evidence-196/baseline-74965bf.log`: start/run/end timestamps; no `FAILED` lines.
   - `_evidence-196/attribution-concat-74965bf.jsonl`: §2.3.
+- Scripts (R2): the exact script text that produced the §2.2 and §2.3 files is saved as `_evidence-196/baseline-74965bf.script.ts` and `_evidence-196/attribution-concat-74965bf.script.ts`. Both were compared with the text recorded in the run transcript and are character-identical (1,039 and 1,264 characters). The only difference in how they are now passed is that `$(cat …)` drops the final newline, which does not change the program.
+- Runner (R2): `_evidence-196/reproduce.sh` runs every script the same way (`cd prototype; BUN_RUNTIME_TRANSPILER_CACHE_PATH=0 bun -e "<script text>" -- <args>`), in the foreground, one process at a time, and refuses to overwrite an existing output file. Commands, from the worktree root in Git Bash:
+
+  ```sh
+  bash _evidence-196/reproduce.sh baseline-matrix <out.jsonl> <out.log>      # §2.2 matrix (18 processes)
+  bash _evidence-196/reproduce.sh baseline-one    <out.jsonl> 3 14 1 1       # one baseline process
+  bash _evidence-196/reproduce.sh attribution     <out.jsonl> 8 10 1         # §2.3 concat wrapper
+  bash _evidence-196/reproduce.sh copies-matrix   <out.jsonl>                # §2.4 copy counter, 6 configs
+  bash _evidence-196/reproduce.sh copies          <out.jsonl> 3 14 1         # §2.4 one config
+  bash _evidence-196/reproduce.sh checks          <out.json>                 # §2.5 init / P2 checks
+  ```
+- Reproduction check (R2, run 2026-12-25 23:12, one process each, 3 × 14 seed 1). Raw output is in `rerun-*.jsonl` and the timeline in `run-log-r2.txt`.
+  - `baseline-one`: every non-time field matches all three original rounds, including the SHA-256 `d08940b6…`.
+  - `attribution`: `concatCalls` and `concatResultElems` match the original on every day.
+  - `copies`: the output line is byte-identical to the §2.4 line.
+  - Only times differ. For example, day 14 of the attribution script took 3,305 ms in the original run and 4,704 ms in the rerun (+42%). That is why §5 treats time as a sanity check only.
 
 ### 2.2 Results
 
@@ -106,6 +123,67 @@ One extra process per config (8×10 seed 1, 3×14 seed 1) wraps `Array.prototype
 
 `concat` calls per day stay constant (≈1,500 = one per tick plus decision ticks). Elements copied per day grow linearly with log length, and after the ≈100k knee `concat` is 84–95% of the day. All rows are in `_evidence-196/attribution-concat-74965bf.jsonl`.
 
+Limit (Reviewer P1-2): "elements copied" here is `concatResultElems`, which a `concat` wrapper measures. Code that copies with `slice`, spread, `Array.from` or a `push` loop would show 0 under this wrapper. So this column is **attribution only and is not usable as the F3 gate**. §2.4 defines the counter that F3 uses.
+
+### 2.4 Copy counter that does not depend on the copy method (R2, measured)
+
+Script: `_evidence-196/copy-probe.script.ts`, mode `copies`. It drives `tick()` exactly as `colonyHealth.ts:124-127` does: one `tick(state, BASE_TICKS_PER_STEP)` per step, with the same `foodOutTick` rule. At each step, for each log ℓ ∈ {eventLog, decisionLog}, it reads `in = state.ℓ` and `n = in.length` before the step, and `out = next.ℓ` after it. It then applies one rule:
+
+- `copiedℓ(step) = (out === in) ? 0 : n`. Records that already existed and now sit in a different array object.
+- `appendedℓ(step) = out.length − n`. New records.
+- Checks run on every step:
+  - `in.length` is still `n` (the caller's array was not mutated).
+  - When `out !== in`, `out[i] === in[i]` holds for the first, middle and last old record (the old records are carried by reference).
+  - `appended` equals the step's events, and the step's decision events for the decision log.
+
+The rule looks only at array identity and length. So it gives the same number whether the code uses `concat`, `slice`, spread, `Array.from`, a `push` loop or in-place growth: an in-place push shows `copied = 0` and `appended = Δlength`. One case it cannot see is a copy that is made and then thrown away inside the step; §5 F3 covers that with a structural rule.
+
+Results for the 6 configs (`copy-probe-74965bf.jsonl`, 23:09:46–23:11:46, one process per config):
+
+- **Same run as the baseline.** For all 6 configs, `finalSaveSha256`, `finalSaveBytes`, `foodOutTick` and the per-day events, decisions and log lengths equal §2.2.
+- **No faults.** `inputMutated = 0`, `prefixFail = 0` and `appendMismatch = 0` in every config.
+- **Cross-check with §2.3.** On every day of 8×10 s1 and 3×14 s1:
+  - `eCopied + eAppended + dCopied + dAppended` equals `concatResultElems` exactly.
+  - `eNewArrays + dNewArrays` equals `concatCalls`.
+
+  So at base the two methods agree. The new counter does not need a wrapper.
+
+| Run | Day | eventLog at day end | event appended | event copied | copied ÷ appended | decisionLog | decision appended | decision copied | new arrays e/d | steps with 0 events / 0 decisions |
+|---|---|---|---|---|---|---|---|---|---|---|
+| 8×10 s1 | 1 | 10,513 | 10,513 | 8,122,977 | 773 | 87 | 87 | 1,392 | 1136/27 | 304/1413 |
+| 8×10 s1 | 2 | 30,655 | 20,142 | 31,141,491 | 1546 | 242 | 155 | 4,913 | 1440/29 | 0/1411 |
+| 8×10 s1 | 5 | 92,886 | 19,461 | 121,518,719 | 6244 | 913 | 154 | 37,356 | 1440/45 | 0/1395 |
+| 8×10 s1 | 6 | 112,828 | 19,942 | 149,528,720 | 7498 | 1,072 | 159 | 65,465 | 1440/66 | 0/1374 |
+| 8×10 s1 | 10 | 192,784 | 20,358 | 264,821,153 | 13008 | 1,815 | 200 | 78,287 | 1440/46 | 0/1394 |
+| 3×14 s1 | 1 | 4,142 | 4,142 | 3,100,575 | 749 | 27 | 27 | 108 | 1135/9 | 305/1431 |
+| 3×14 s1 | 2 | 12,244 | 8,102 | 12,186,016 | 1504 | 103 | 76 | 3,195 | 1440/46 | 0/1394 |
+| 3×14 s1 | 12 | 94,131 | 8,422 | 129,922,759 | 15427 | 1,112 | 94 | 43,308 | 1440/41 | 0/1399 |
+| 3×14 s1 | 14 | 110,443 | 8,048 | 153,977,027 | 19132 | 1,324 | 104 | 52,026 | 1440/41 | 0/1399 |
+
+**Totals.** Across all 6 runs, 7,273,446,027 event records were copied to append 902,947 records, and 2,564,337 decision records were copied to append 9,428. Per run, the event-log copies are 1.06–1.37 billion elements. Every day after day 1 makes a new eventLog array on all 1,440 steps.
+
+**Zero-event steps.** Steps with no events occur only on day 1 (304–726 per run). Steps with events but no decision occur on most steps of every day. These steps are the P2 fixtures (§2.5, §6).
+
+### 2.5 Init-copy and P2 checks at base (R2, measured)
+
+Script: `copy-probe.script.ts`, mode `checks`. Output: `_evidence-196/checks-74965bf.json`. It ran 23:09:33–23:09:36 in one process.
+
+- **`run(x, 0)` identity.**
+  - `run(x, 0).finalState === x` for a fresh state and for a state after one day.
+  - `events` is empty.
+- **Counting Proxy on the input logs.** The probe wraps `x.eventLog` and `x.decisionLog` in a Proxy that counts index `get`/`has`, plus `set`, `defineProperty` and `deleteProperty`. Here x is 3 colonists, seed 1, after 1 day, with L₀ = 4,142 events and 27 decisions. It then calls `run(proxied, k)`. Any copy method has to read the indices through the Proxy, and any write into the caller's array hits a write trap.
+
+  | Case | event index reads | decision index reads | writes into caller arrays | caller lengths unchanged | save equals the unwrapped run |
+  |---|---|---|---|---|---|
+  | `run(x, 1)` | 4,142 | 0 | 0 | ✓ | ✓ |
+  | `run(x, 1440)` | 4,142 | 27 | 0 | ✓ | ✓ |
+  | `run(deserialize(serialize(x)), 1440)` (continue after load) | 4,142 | 27 | 0 | ✓ | ✓ |
+
+  At base each input log is read exactly once (L₀) per `run()` call, and never written. The first row also shows a P2 risk. On a step with events but no decision, the caller's **decisionLog array is handed on by reference** (0 reads), so a B-run that copies "on first append" would still hold the caller's array until the first decision. §4 step 1 forbids that.
+- **First step with no decision.** The state at tick 1440 (3 colonists, seed 1) gives 6 events and 0 decisions on its next step. The resulting `decisionLog` is the same array as the input, and the caller's logs and save hash are unchanged after `tick` and `run(x, 2)`.
+- **First step with no events.** None was found in 4,320 steps scanned from tick 1440. §2.4 shows that such steps exist only on day 1, so the code-phase fixture must be taken from day 1 (§6 test 7).
+- **Event objects are aliased at base.** The event object that `tick()` returns is the same object stored in the new `eventLog` record (`eventObjectAliasedInLog: true`). The same is true for `run().events` (`runEventsAliasLogEvents: true`). A decision record's `outcome` is the same object as the decision event's `outcome` (`decisionOutcomeAliasedWithEvent: true`). A caller that mutates a returned event therefore mutates the log today. §4.1 forbids passing these objects to the H1 observer.
+
 ## 3. Constraints every option must keep
 
 | ID | Constraint | Source |
@@ -134,7 +212,7 @@ Append in place when the caller owns the array; copy otherwise.
 
 - **B-tick (ownership across `tick()` calls)** fails K-IMM. Any in-place push into an array that an earlier returned state also holds makes that earlier state see the new record (its `eventLog.length` grows). A "copy if length differs" check catches branching from an old state but not the old state *observing* growth. Fixing that needs a per-state length view, which is shape change A again.
 - **B-run (ownership scoped to `run()`) — recommended.** Inside `run(initial, totalTicks)`:
-  1. The first step copies `initial.eventLog` / `initial.decisionLog` once into run-owned arrays (so `initial` is never touched).
+  1. When `totalTicks > 0`, `run()` copies `initial.eventLog` **and** `initial.decisionLog` into run-owned arrays **before the first step, without any condition**. The copy does not wait for the first event or the first decision, so `initial` is never touched. §2.5 shows why this matters: at base a step with no decision hands the caller's `decisionLog` on by reference, and day 1 has steps with no events at all. When `totalTicks === 0`, `run()` returns `{ finalState: initial, events: [] }` with no copy, as at base (`checks-74965bf.json`: identity ✓).
   2. Later steps append in place to those run-owned arrays through an internal tick path (for example an internal `appendTickRecordsOwned` or an internal option of `finish`), with the same seq/tick/event records in the same order.
   3. Intermediate states never leave `run()`; only `finalState` (and the `events` array) is returned, so no caller can hold a state whose log later grows.
   4. The public `tick()` and the public `appendTickRecords` keep their current copy-on-append contract, so `logs.test.ts:87-93` and every direct `tick()` caller stay valid.
@@ -142,10 +220,76 @@ Append in place when the caller owns the array; copy otherwise.
 - Shape: unchanged (`readonly EventRecord[]`), so **no ADR is required** under the work order's rule.
 - Cost: O(events) per tick plus one O(L₀) copy per `run()` call.
 - Open point H (owner/Reviewer decision): the #177 harness `colonyHealth.ts` calls `tick()` directly per step and so would **not** get faster with B-run, and the flat criterion in §5 is measured with that harness. Choices:
-  - **H1:** `run()` (or an internal sibling) accepts an optional per-step observer that receives a narrow, read-only projection (clock, world food stock, the step's events), never the state with its aliased log; `colonyHealth` uses it.
+  - **H1 (proposed; full contract in §4.1):** `run()` (or an internal sibling) accepts an optional observer. Each step it receives a **detached projection**: clock, food and deep copies of the step's events. At set boundaries (each day for the harness) it also receives relationship extrema, both log lengths and an optional save size computed inside `run()`. It never receives the state, a log or any object that the log holds. `colonyHealth` uses it.
   - **H2:** `colonyHealth` advances day by day with `run()` and only replays the transition day tick by tick to find `foodOutTick`.
   - **H3:** a separate run-scoped stepper object that owns the arrays and exposes `step()` plus a final `finish()`.
   H1 is the smallest change that keeps per-tick food-out detection; H1–H3 all touch `src/testing/colonyHealth.ts` and so are code-phase work.
+  - Note on H2: it calls `run()` once per day, so the init copy (L₀ per call, §5 F3-a) happens once a day. The total is O(D × L) per harness run, which is the shape #196 removes. H2 therefore cannot meet F3 unless the init copy is also removed. H1 keeps a single `run()` call.
+
+### 4.1 H1 observer contract (R2, answers Reviewer P1-1)
+
+**What `colonyHealth.ts` needs today (read at 74965bf):**
+
+| Need | Read at | Frequency |
+|---|---|---|
+| `state.clock.tick`, `state.world.foodStock` after each step (food-out detection) | `:125-127` | every step |
+| the step's events (kind, `status`, `colonistAId`/`colonistBId`) | `:128-149` | every step |
+| `state.world.foodStock` at day start and day end (`foodPhase`, `foodStockAtDayEnd`) | `:117`, `:152`, `:157` | every day |
+| relationship extrema (`pairExtremes`: pair count, min/max affinity, hostile-or-fractured directions) | `:153`, `:81-98` | every day |
+| `eventLog.length`, `decisionLog.length` | `:164-165` | every day |
+| `saveByteLength(serialize(state))` when `measureSaveEachDay` | `:166` | every day (optional) |
+| `now()` around the day's steps; the save size is **outside** `wallMs` | `:123`, `:151` | every day |
+| `finalState` | `:170` | once, at the end |
+
+**Proposed shape** (names are illustrative, to be fixed in the code phase):
+
+```ts
+interface StepProjection {            // built after every step
+  readonly tick: number;              // clock.tick after the step
+  readonly foodStock: number;         // world.foodStock after the step
+  readonly events: readonly TickEvent[]; // structuredClone of the step's events: new objects, same order
+}
+interface BoundaryProjection {        // built after the step where clock.tick % boundaryTicks === 0
+  readonly tick: number;
+  readonly foodStock: number;
+  readonly eventLogLength: number;    // numbers only, never the array
+  readonly decisionLogLength: number;
+  readonly relationshipExtrema: { pairs: number; minAffinity: number; maxAffinity: number; hostileOrFracturedDirections: number };
+  readonly saveBytes: number | null;  // UTF-8 bytes of serialize(state), computed inside run(); null unless requested
+}
+interface RunObserver {
+  readonly onStep?: (p: StepProjection) => void;
+  readonly boundaryTicks?: number;    // the harness passes TICKS_PER_DAY
+  readonly measureSaveBytes?: boolean;
+  readonly onBoundary?: (p: BoundaryProjection) => void;
+}
+```
+
+**Rules:**
+
+1. **No alias leaves `run()`.**
+   - `run()` never passes the observer a `SimulationState`, a log array, a log record, the relationship store, the prng or any object reachable from the state.
+   - `events` are deep copies (`structuredClone`; it keeps `-0`, `Infinity` and `undefined`, unlike JSON), so a mutation cannot reach the log record (§2.5 shows the alias exists today).
+   - The extrema are computed inside `run()` by the same code as `pairExtremes`, which moves to a shared helper, and only numbers come out.
+   - `saveBytes` is computed inside `run()`, and only the number leaves.
+2. **No whole-log copy for the projection.** Log lengths are O(1). Events are copied per step, so the cost is O(events of that step) (counted as F3-c). The relationship copy is limited to numbers (O(pairs), 28 pairs at 8 colonists). The only O(L) work at a boundary is the opt-in `serialize` for `saveBytes`, which is counted on its own (F3-d) and is not part of the flat gate.
+3. **Mutation by the callback.** The projection objects are new on every call and `run()` never reads them back, so a callback that mutates them changes only its own copy. The state, the logs, `initial` and the final result stay the same. A code-phase test asserts this (§6 test 9).
+   - Optional for tests: `Object.freeze` on the projection, so a mutation throws in strict mode. Not required.
+4. **Re-entrancy.**
+   - The callback holds no handle to the running state, so it cannot step or branch this run.
+   - It may call `run()` or `tick()` on another state. That is safe only if `run()` keeps every piece of mutable bookkeeping (run-owned arrays, F3 counters) in locals of that call and none at module level. This is a hard rule for the code phase (§6 test 9).
+   - The return value of the callback is ignored. It cannot stop or change the run.
+5. **Exceptions.** If the callback throws, `run()` stops and rethrows. No partial state is returned, the run-owned arrays become garbage, and `initial` is untouched because of the up-front copy (§4 step 1).
+6. **Order and timing (`colonyHealth`).**
+   - `onStep` runs before `onBoundary` for the same step.
+   - The harness keeps the same `foodOutTick` rule: in `onStep`, `if (foodOutTick === null && p.foodStock === 0) foodOutTick = p.tick`. This is the same after-step clock and food read as `:127`, so `foodOutTick` must stay equal to §2.2 for all 6 configs (§6 test 2).
+   - `fedAtStart` for day d is the `foodStock` of the previous boundary, or `initial.world.foodStock` for day 1. The harness reads this from its own `initial` before it calls `run()`, as `:113`/`:117` do now.
+   - `wallMs` uses the same boundaries as base:
+     - **Start:** day 1 starts with `now()` just before `run()`. Each later day starts with `now()` as the **last** statement of the previous `onBoundary`. At base `started = now()` also runs after the previous day's extrema, save and push (`:123`).
+     - **End:** `now()` as the **first** statement of the day-end `onStep` (the step where `p.tick % TICKS_PER_DAY === 0`), like `:151`.
+   - So `wallMs` still excludes the extrema and the optional save measurement, which run inside `run()` between the day-end `onStep` and `onBoundary`.
+   - The one new cost inside `wallMs` is the per-step event clone and the projection object. That cost is O(events per step), it is reported (F3-c), and it is not subtracted.
+7. **Without an observer** `run()` builds no projection at all, so `main.ts`, `verifyReplay` and `checkColonyDeterminism` do no extra work.
 
 ### C. Keep the logs out of the per-tick state inside `run()`
 
@@ -170,7 +314,7 @@ Append in place when the caller owns the array; copy otherwise.
 
 (✓ for A/C on save means reachable with care, not free; A's "—" for the inspector means the inspector code must change even if its output does not.)
 
-**Proposal:** B-run, with harness choice H1 subject to the owner's decision. No ADR. If the owner prefers A or C, stop and open ADR 0029 first.
+**Proposal:** B-run, with harness choice H1 (§4.1) and gate F3 (§5.1), all subject to the owner's decision. No ADR, because neither the `SimulationState` log shape nor `TickResult` changes; the H1 observer is a new **optional** parameter of `run()`. If the owner prefers A or C, or if the code phase finds that the observer needs a state-shape change, stop and open ADR 0029 first.
 
 ## 5. Candidate "flat" criteria (owner decides; no number chosen here)
 
@@ -186,9 +330,52 @@ Candidates:
 |---|---|---|---|
 | F1 | Timing ratio R ≤ x on every config/seed, 3 rounds, day 1 excluded | baseline 4.95–22.2; same-run noise band 1.11–2.42 | x from the noise band: e.g. its max (2.42) or median (≈1.73). Noisy on a laptop. |
 | F2 | Slope of ms/day against day (days 2..N, 3 rounds) has a 95% CI that includes 0, or is below y% of the mean per day | baseline slope clearly positive | Needs a fixed regression recipe; more robust than one ratio. |
-| F3 | Deterministic: elements copied per day (or per tick) do not grow with log length, e.g. ≤ c × events in that day | baseline 31 M → 265 M copied per day while events stay ≈20k | Counter, not timer: identical on every machine and round. |
+| F3 | Deterministic copy counter of both logs (definition below), not a timer | §2.4: 8×10 s1 copies 31.1 M → 264.8 M event records per day (773–13,008 × the records appended); 1.06–1.37 billion per run | Same on every machine and round (§2.1 rerun: byte-identical). |
 
-Suggestion for the owner's choice (not a number): F3 as the hard gate (machine-independent), plus F1 or F2 as a sanity check, measured on the same configs, seeds and 3 rounds as §2, on both Bun and the Vitest/Node path if Node is installed in the worktree by an approved step.
+F1 and F2 (R2) are **time sanity checks only**. Each compares the code-phase run with the §2.2 baseline **on the same runtime** (Bun 1.5.0 here, on the same machine, same configs and seeds, 3 rounds). They are never compared across Bun and Node. The §2.1 rerun shows the same script moving by up to +42% on one day, so neither can be the hard gate.
+
+**Suggestion (proposal, not a decision):** F3 as the hard gate, with F1 or F2 as a sanity check. The owner picks the x or y for F1/F2.
+
+### 5.1 F3 definition (R2, answers Reviewer P1-2)
+
+**Counters.** They are per `run()` call and per log ℓ ∈ {eventLog, decisionLog}. They are kept in locals of that call (§4.1 rule 4).
+
+| Counter | Meaning | Gate |
+|---|---|---|
+| F3-a `initCopiedℓ` | old records written into the run-owned array before the first step | `= L₀ℓ` when `totalTicks > 0` (L₀ = `initial.ℓ.length`), `= 0` when `totalTicks === 0`. One time per `run()` call; `continueRun` after load is one call, so it pays L₀ once. Measured at base: 4,142 / 27 (§2.5). |
+| F3-b `stepCopiedℓ(s)` | records that existed before step s and were written again into any array during step s | `= 0` for every step s of the run |
+| F3-b′ `appendedℓ(s)` | new records added during step s | `=` the step's events (ℓ = eventLog) or its decision events (ℓ = decisionLog), i.e. bounded by the new records of the step |
+| F3-c `projectionCopied` | event objects deep-copied for the H1 observer | `≤` events of the step; 0 with no observer. Reported, not gated. |
+| F3-d `serializeRead` | records read by the opt-in `saveBytes` serialize at a boundary, and by any snapshot outside the run (`inspector` `slice(-limit)`, `serialize` by the caller) | reported on its own; **not** part of the gate; L per boundary when `measureSaveBytes` is on, 0 otherwise |
+
+**Structural limit.** For one `run(initial, T)` call with N new event records and M new decision records:
+
+- Total log element writes = `L₀e + L₀d + N + M` **exactly**, with F3-a contributing `L₀e + L₀d` and F3-b′ contributing `N + M`.
+- No other write is allowed.
+- At most one live run-owned array per log at any time.
+- At base, the same run writes `Σ stepCopied + N + M` (§2.4: 1.06–1.37 billion for a 10–14 day run, against N ≈ 0.1–0.2 million).
+
+**How the counters are measured.** The counters cannot depend on `concat`, `slice`, spread or `push`, so three measures are combined:
+
+1. **m1, identity/length rule at each step.** This is §2.4's rule, `copied = (out === in) ? 0 : n` and `appended = out.length − n`, applied inside `run()`'s step loop to the run-owned arrays. Because the rule reads only identity and length, it is the same for every copy method. The direct-`tick()` path keeps base behaviour (copy on append), and the §2.4 probe measures that path unchanged.
+2. **m2, counting Proxy for F3-a.** A test passes `initial` with Proxy-wrapped logs (§2.5).
+   - The test asserts that the index reads equal `L₀` for each log, once per `run()` call, whatever T is.
+   - It asserts that no write trap fires on the caller's arrays, and that the save equals the unwrapped run.
+   - Any copy method has to read through the Proxy, so a `slice` or spread copy cannot hide from it.
+3. **m3, structural rule for hidden copies.** m1 cannot see a copy that is made and then thrown away inside a step. Two code-phase rules close that gap:
+   - **(i)** Only `records/logs.ts` may create or grow a log array, through one run-owned append function that counts its own writes by the same identity/length rule.
+   - **(ii)** A static test scans `prototype/src/**/*.ts` (not tests) and fails on these operations on `eventLog`/`decisionLog`, or on a variable typed `EventLog`/`DecisionLog`, outside `records/logs.ts`: `.concat(`, `.slice(`, `.splice(`, `.push(`, `.unshift(`, spread `[...`, `Array.from(`, `.map(`, `.filter(`, `structuredClone(`, and `JSON.parse(JSON.stringify(`. Reads have a fixed allowlist (base `inspector.ts:127,133` `slice(-limit)`, `serialization.ts` encode/rebuild on save and load), and every allowed read is counted in F3-d.
+   - The scan is lexical, so a test that it passes against a deliberately bad fixture is part of the code phase.
+
+**Gate (proposal).** The gate runs on the 6 configs of §2.4, in one process per config, on Bun:
+
+- F3-a and F3-b′ hold exactly, F3-b is 0 on every step, and the structural-limit sum holds.
+- m2 passes for `run(x, 1)`, `run(x, 1440)` and continue-after-load.
+- m3 (ii) passes.
+- K-SAVE holds: final save SHA-256 equals §2.2.
+- K-BEH holds: per-day counts equal the §2.2 jsonl.
+
+**Before and after.** The same `copies` mode, run on the code-phase branch on its direct-`tick()` path, must reproduce `copy-probe-74965bf.jsonl` byte for byte, because the public `tick()` keeps its contract. The run-path numbers come from m1 inside `run()`.
 
 ## 6. Code-phase test plan
 
@@ -197,7 +384,26 @@ Suggestion for the owner's choice (not a number): F3 as the hard gate (machine-i
 3. **Save/load mid-run.** Serialize at a mid-run day (before and after the knee, e.g. day 3 and day 7 for 8×10), `deserialize`, `continueRun` to the end; the final save must equal the uninterrupted run's bytes (and the baseline SHA). Include `checkColonyDeterminism` from `colonyHealth.ts`.
 4. **verifyReplay.** `verifyReplay(initial, expected)` reports a full match; hash `initial` and `expected` before and after to show neither is mutated; no expected value in any test is edited.
 5. **Existing purity tests.** `records/logs.test.ts` (including `:87-93` "does not mutate the input log" and the not-frozen assertion) and the tick/run purity tests stay unchanged and green; the full suite and `tsc --noEmit` pass.
-6. **Flat gate.** Whichever of F1–F3 the owner picks, on the §2 matrix, recorded next to this baseline.
+6. **Flat gate.** F3 as defined in §5.1 (m1 + m2 + m3), plus the F1/F2 time check the owner picks, on the same runtime as §2.2. The results are recorded next to this baseline with the same `reproduce.sh` commands.
+7. **(P2) First step with no events, and first step with no decision.**
+   - Take two real states as fixtures:
+     - a day-1 state whose next step has 0 events (§2.4: 304–726 such steps on day 1);
+     - the tick-1440 state of 3 colonists, seed 1, whose next step has events but 0 decisions (§2.5).
+   - For each fixture, call `run(x, 1)` and `run(x, 2)`. Assert that `x.eventLog` and `x.decisionLog` keep their length, contents and SHA-256 of `serialize(x)`.
+   - Assert that no write trap fires when the logs are Proxy-wrapped (m2). This proves that the copy in §4 step 1 is unconditional.
+   - Also assert F3-a = L₀ for both logs in both cases, including the log that gains nothing on that step.
+8. **(P2) `run(x, 0)` identity.**
+   - `run(x, 0).finalState === x` (same object, not just equal) and `events.length === 0`.
+   - Check this for a fresh state, a mid-run state and a just-loaded state.
+   - F3-a = 0, and the Proxy sees 0 reads.
+9. **(P2 / P1-1) Observer detachment, mutation and re-entrancy.**
+   - **Detached:** every `StepProjection.events[i]` is `!==` the event in the final `eventLog` with the same seq, and `!==` the `run().events` entry, while `toEqual` holds. A decision event's `outcome` is `!==` the decision record's `outcome`.
+   - **Mutation:** a callback deletes fields, pushes into arrays and reassigns numbers on every projection it gets. The final save SHA-256, `run().events` and the `initial` hash still equal a run without an observer.
+   - **Re-entrancy:** a callback calls `run()` on a second colony inside `onStep` and `onBoundary`. Both runs give the same saves as when run alone, and each run's F3 counters are its own.
+   - **Throw:** a callback throws on step k. `run()` rethrows, and `initial` is unchanged (hash).
+   - **No alias in the projection:** walk every value reachable from a projection and assert that none is `===` an object reachable from the final state.
+10. **(P1-1) Harness equivalence.** `runColonyHealth` on H1, run on the 6 configs, gives `foodOutTick`, per-day `foodPhase`, counts, extrema, `eventLogRecords` and `decisionLogRecords` equal to the §2.2 jsonl. With `measureSaveEachDay`, `saveBytes` equals base's `saveByteLength(serialize(state))` for each day. `finalState` saves equal the §2.2 SHA-256.
+11. **(P1-2) Static copy guard.** This is the m3 (ii) scan. It passes on the code-phase tree, and it fails on a small deliberately bad fixture string, such as `state.eventLog.slice()` in a non-log file, so the scan itself is tested.
 
 ## 7. Collision and scope checks (done before writing)
 
@@ -205,3 +411,34 @@ Suggestion for the owner's choice (not a number): F3 as the hard gate (machine-i
 - #176 (Claude Duet) and #199 (reserves ADR 0030) were not touched; this document creates no file they own.
 - No issue was edited (so no "Start Task" comment was posted on #196).
 - `AGENTS.md`'s test count (~640) looks stale; not changed here (out of scope).
+
+## 8. R2 closure of Reviewer round 1 findings, and limits
+
+| Finding | What changed | Where |
+|---|---|---|
+| P1-1 H1 projection too narrow; state alias; harness needs | The H1 contract now has: a list of what `colonyHealth` reads, with line numbers; detached `StepProjection` and `BoundaryProjection` (clock, food, cloned events, relationship extrema, both log lengths, optional `saveBytes` computed inside `run()`); no state, log or record alias; no whole-log copy; rules for mutation, re-entrancy and throws; `onStep` → `onBoundary` order; `foodOutTick` and `wallMs` boundaries matched to `colonyHealth.ts:113-166` | §4 (H1 bullet), §4.1, §6 tests 9–10 |
+| P1-2 F3 depended on the `concat` wrapper; init vs incremental; both logs; reproducibility | F3 is now four counters per log: F3-a init = L₀ per `run()` call, including continue after load; F3-b re-copy = 0 per step; F3-b′ append = new records; F3-c and F3-d (projection, serialize/snapshot) reported separately. There is an exact structural-limit sum. Three measures (identity/length m1, counting Proxy m2, structural rule and static scan m3) cover any copy method. The original baseline and attribution scripts are saved verbatim, and a runner and a new copy probe were added; all three were rerun and reproduce exactly. F1 and F2 are time sanity checks on the same runtime only. | §2.1, §2.3 note, §2.4, §2.5, §5, §5.1, §6 tests 6 and 11 |
+| P2 first step with no events / no decision | B-run copies both logs before the first step without condition. Fixtures taken from real runs. Base behaviour measured: a step with no decision hands the caller's `decisionLog` on by reference. | §4 step 1, §2.5, §6 test 7 |
+| P2 `run(x, 0)` identity | Kept, and measured at base (✓) | §4 step 1, §2.5, §6 test 8 |
+| P2 event objects shared with the log | Measured at base (shared). H1 forbids passing them; a test asserts `!==` | §2.5, §4.1 rule 1, §6 test 9 |
+
+**Proven by a real run (R2, Bun 1.5.0, foreground, one process at a time):**
+- the §2.4 copy counts for 6 configs;
+- the equality between those counts and §2.3 `concatResultElems` / `concatCalls`;
+- the §2.5 checks;
+- the reproduction of all three scripts (§2.1).
+
+**From reading the code only:**
+- the H1 needs table;
+- that B-run with H1 keeps K-IMM, K-REP, K-SAVE and K-BEH;
+- that the m3 scan list covers every copy path in `src`. At base the only log copies are `logs.ts:45,59` (spread, used only by tests), `logs.ts:121-122` (concat) and `inspector.ts:127,133` (`slice(-limit)`).
+
+**Not tested:**
+- any B-run or H1 code (none exists);
+- the m1 counter inside `run()`, m3 itself, and tests 7–11;
+- Node/V8 and Vitest (not installed in this worktree);
+- `checkColonyDeterminism`;
+- the `measureSaveEachDay` path;
+- the Proxy method under V8.
+
+The Proxy check also relies on the engine following the spec's `HasProperty`/`Get` order for `concat` on a Proxy. Bun did here: reads and has-checks both equalled L₀.
