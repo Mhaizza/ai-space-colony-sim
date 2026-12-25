@@ -1,0 +1,9 @@
+D-199-R4 run log (written by c2-classifier-fixtures-r4.script.ts itself; times from the script's own clock).
+Worktree wt-design-199, HEAD 4028a401aa896d4b8f68ce9973150945c8dfc53b (prototype/ = 74965bf, not modified). bun 1.5.0, PowerShell, foreground.
+
+2026-12-26 03:24:23 -> 2026-12-26 03:24:23 ICT  (UTC 2026-12-25T20:24:23.691Z -> 2026-12-25T20:24:23.737Z)
+  cwd wt-design-199/prototype:  $env:BUN_RUNTIME_TRANSPILER_CACHE_PATH='0'; bun ../_evidence-199/c2-classifier-fixtures-r4.script.ts fixtures
+  SYNTHETIC; 35 cases, 35 pass, 0 fail (positive 9, negative 11, boundary 15).
+  old 31 cases: 31 pass; lines byte-identical to r3-classifier-fixtures-synthetic.jsonl: 31/31.
+  new 4 cases: 4 pass (R4-M4-neg-friction-decline-after-anchor, R4-M3-M4b1-responderNotInterruptible-is-friction, R4-M3-M4-bnd-expired-cancelled-not-negative, R4-M2-M4b2-pos-same-event).
+  output: r4-classifier-fixtures-synthetic.jsonl (36 lines). c2-classifier.ts not changed.
