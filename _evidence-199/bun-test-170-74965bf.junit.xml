@@ -1,0 +1,105 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<testsuites name="bun test" tests="30" assertions="1769" failures="0" skipped="25" time="2.488654">
+  <testsuite name="src\main.test.ts" file="src\main.test.ts" tests="30" assertions="1769" failures="0" skipped="25" time="2.4672402" hostname="" timestamp="2026-12-25T11:54:53.528Z">
+    <testsuite name="deterministic run from seed" file="src\main.test.ts" line="25" tests="4" assertions="0" failures="0" skipped="4" time="0" hostname="" timestamp="2026-12-25T11:54:53.528Z">
+      <testcase name="the same seed and tick count produce an identical result, including the save string" classname="deterministic run from seed" time="0" file="src\main.test.ts" line="26" assertions="0">
+        <skipped />
+      </testcase>
+      <testcase name="different seeds produce different results" classname="deterministic run from seed" time="0" file="src\main.test.ts" line="30" assertions="0">
+        <skipped />
+      </testcase>
+      <testcase name="the summary reflects the requested tick count" classname="deterministic run from seed" time="0" file="src\main.test.ts" line="34" assertions="0">
+        <skipped />
+      </testcase>
+      <testcase name="every demonstration run&apos;s own replay verification is a match" classname="deterministic run from seed" time="0" file="src\main.test.ts" line="38" assertions="0">
+        <skipped />
+      </testcase>
+    </testsuite>
+    <testsuite name="same arguments produce identical output (CLI)" file="src\main.test.ts" line="43" tests="2" assertions="0" failures="0" skipped="2" time="0" hostname="" timestamp="2026-12-25T11:54:53.528Z">
+      <testcase name="runCli returns byte-identical output for identical argv" classname="same arguments produce identical output (CLI)" time="0" file="src\main.test.ts" line="44" assertions="0">
+        <skipped />
+      </testcase>
+      <testcase name="run output is parseable structured JSON carrying summary, replay line, and save" classname="same arguments produce identical output (CLI)" time="0" file="src\main.test.ts" line="49" assertions="0">
+        <skipped />
+      </testcase>
+    </testsuite>
+    <testsuite name="load serialized state and continue identically" file="src\main.test.ts" line="59" tests="2" assertions="0" failures="0" skipped="2" time="0" hostname="" timestamp="2026-12-25T11:54:53.528Z">
+      <testcase name="continuing a save reaches the same state as an uninterrupted run of the same total length" classname="load serialized state and continue identically" time="0" file="src\main.test.ts" line="60" assertions="0">
+        <skipped />
+      </testcase>
+      <testcase name="the CLI continue command produces the same final summary as the API path" classname="load serialized state and continue identically" time="0" file="src\main.test.ts" line="68" assertions="0">
+        <skipped />
+      </testcase>
+    </testsuite>
+    <testsuite name="replay verification paths" file="src\main.test.ts" line="77" tests="5" assertions="0" failures="0" skipped="5" time="0" hostname="" timestamp="2026-12-25T11:54:53.528Z">
+      <testcase name="succeeds for an untampered save with the correct seed" classname="replay verification paths" time="0" file="src\main.test.ts" line="78" assertions="0">
+        <skipped />
+      </testcase>
+      <testcase name="reports divergence for a tampered (structurally valid) record payload" classname="replay verification paths" time="0" file="src\main.test.ts" line="83" assertions="0">
+        <skipped />
+      </testcase>
+      <testcase name="reports divergence when verifying against the wrong seed — returned, never thrown" classname="replay verification paths" time="0" file="src\main.test.ts" line="101" assertions="0">
+        <skipped />
+      </testcase>
+      <testcase name="REGRESSION: succeeds for an untampered save whose initial state carried a roster entry" classname="replay verification paths" time="0" file="src\main.test.ts" line="106" assertions="0">
+        <skipped />
+      </testcase>
+      <testcase name="the CLI verify command carries both the summary line and the structured result" classname="replay verification paths" time="0" file="src\main.test.ts" line="118" assertions="0">
+        <skipped />
+      </testcase>
+    </testsuite>
+    <testsuite name="input rejection" file="src\main.test.ts" line="127" tests="4" assertions="0" failures="0" skipped="4" time="0" hostname="" timestamp="2026-12-25T11:54:53.528Z">
+      <testcase name="rejects an invalid tick count (negative, non-integer, non-numeric)" classname="input rejection" time="0" file="src\main.test.ts" line="128" assertions="0">
+        <skipped />
+      </testcase>
+      <testcase name="rejects an invalid seed (NaN, non-integer, non-numeric)" classname="input rejection" time="0" file="src\main.test.ts" line="134" assertions="0">
+        <skipped />
+      </testcase>
+      <testcase name="rejects malformed serialized input on continue and verify" classname="input rejection" time="0" file="src\main.test.ts" line="140" assertions="0">
+        <skipped />
+      </testcase>
+      <testcase name="rejects unknown commands and malformed flag pairs" classname="input rejection" time="0" file="src\main.test.ts" line="146" assertions="0">
+        <skipped />
+      </testcase>
+    </testsuite>
+    <testsuite name="Stage 2 Slice 9 — save/load continuation from a mid-action save (validation plan §4)" file="src\main.test.ts" line="225" tests="4" assertions="0" failures="0" skipped="4" time="0" hostname="" timestamp="2026-12-25T11:54:53.528Z">
+      <testcase name="continues identically from a save taken mid-pending social offer at the respondable boundary" classname="Stage 2 Slice 9 — save/load continuation from a mid-action save (validation plan §4)" time="0" file="src\main.test.ts" line="226" assertions="0">
+        <skipped />
+      </testcase>
+      <testcase name="continues identically from a save taken mid-accepted-Comfort execution" classname="Stage 2 Slice 9 — save/load continuation from a mid-action save (validation plan §4)" time="0" file="src\main.test.ts" line="266" assertions="0">
+        <skipped />
+      </testcase>
+      <testcase name="continues identically from a save taken mid-In-Conflict window" classname="Stage 2 Slice 9 — save/load continuation from a mid-action save (validation plan §4)" time="0" file="src\main.test.ts" line="305" assertions="0">
+        <skipped />
+      </testcase>
+      <testcase name="continues identically from a save taken mid-suspended-goal" classname="Stage 2 Slice 9 — save/load continuation from a mid-action save (validation plan §4)" time="0" file="src\main.test.ts" line="322" assertions="0">
+        <skipped />
+      </testcase>
+    </testsuite>
+    <testsuite name="Stage 2 Slice 9 — issue #163: serialize() is byte-stable across a MemoryEntry round trip" file="src\main.test.ts" line="352" tests="1" assertions="0" failures="0" skipped="1" time="0" hostname="" timestamp="2026-12-25T11:54:53.528Z">
+      <testcase name="a save string survives serialize→deserialize→serialize unchanged once a colonist holds memories" classname="Stage 2 Slice 9 — issue #163: serialize() is byte-stable across a MemoryEntry round trip" time="0" file="src\main.test.ts" line="353" assertions="0">
+        <skipped />
+      </testcase>
+    </testsuite>
+    <testsuite name="issue #186 — byte-stable save round trip at 8 colonists" file="src\main.test.ts" line="370" tests="1" assertions="0" failures="0" skipped="1" time="0" hostname="" timestamp="2026-12-25T11:54:53.528Z">
+      <testcase name="an 8-colonist one-day save survives serialize→deserialize→serialize unchanged, with the live decisionLog" classname="issue #186 — byte-stable save round trip at 8 colonists" time="0" file="src\main.test.ts" line="371" assertions="0">
+        <skipped />
+      </testcase>
+    </testsuite>
+    <testsuite name="Stage 2 Slice 9 — multi-action fixed-seed replay integration (validation plan §5)" file="src\main.test.ts" line="393" tests="2" assertions="0" failures="0" skipped="2" time="0" hostname="" timestamp="2026-12-25T11:54:53.528Z">
+      <testcase name="a fixed-seed three-colonist run reproduces byte-identically and verifies as a replay match" classname="Stage 2 Slice 9 — multi-action fixed-seed replay integration (validation plan §5)" time="0" file="src\main.test.ts" line="404" assertions="0">
+        <skipped />
+      </testcase>
+      <testcase name="one continuous fixed-seed run exercises Conversation, Shared Downtime, Shared Meal, accepted Comfort, and Confrontation" classname="Stage 2 Slice 9 — multi-action fixed-seed replay integration (validation plan §5)" time="0" file="src\main.test.ts" line="578" assertions="0">
+        <skipped />
+      </testcase>
+    </testsuite>
+    <testsuite name="#170 — an interaction-formed relational memory changes a later choice in a real run" file="src\main.test.ts" line="625" tests="5" assertions="1769" failures="0" skipped="0" time="1.521" hostname="" timestamp="2026-12-25T11:54:53.528Z">
+      <testcase name="requirement 1: the memory is relational, positive, about c3, the first about c3, and formed on a real interaction tick" classname="#170 — an interaction-formed relational memory changes a later choice in a real run" time="0.000324" file="src\main.test.ts" line="663" assertions="5" />
+      <testcase name="requirement 1, tick by tick: every movement of c1&apos;s view of c3 up to formation is an interaction, atrophy never applies, and the interactions alone reach significance" classname="#170 — an interaction-formed relational memory changes a later choice in a real run" time="0.522192" file="src\main.test.ts" line="674" assertions="1724" />
+      <testcase name="requirement 2: removing only that memory one tick before flips c1&apos;s later choice; every other decision row is identical" classname="#170 — an interaction-formed relational memory changes a later choice in a real run" time="0.001222" file="src\main.test.ts" line="706" assertions="29" />
+      <testcase name="a negative memory whose influence has faded to zero still replays from a save as a match (no −0 in the log)" classname="#170 — an interaction-formed relational memory changes a later choice in a real run" time="0.399947" file="src\main.test.ts" line="738" assertions="6" />
+      <testcase name="requirement 3: save/load after formation and before the decision keeps the memory and the choice byte-identical" classname="#170 — an interaction-formed relational memory changes a later choice in a real run" time="0.599864" file="src\main.test.ts" line="776" assertions="5" />
+    </testsuite>
+  </testsuite>
+</testsuites>

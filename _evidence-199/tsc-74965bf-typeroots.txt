@@ -1,0 +1,2 @@
+### attempt 2: --typeRoots ../../ai-space-colony-sim/prototype/node_modules
+exit=0

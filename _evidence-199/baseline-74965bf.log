@@ -1,0 +1,10 @@
+3c s1 exit=0
+3c s2 exit=0
+3c s3 exit=0
+3c s17 exit=0
+8c s1 exit=0
+8c s2 exit=0
+8c s3 exit=0
+8c s17 exit=0
+rerun 3c s1 exit=0
+rerun 8c s1 exit=0
