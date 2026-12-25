@@ -1,0 +1,25 @@
+D-199-R3 run log (2026-12-26, ICT). Worktree wt-design-199, HEAD 352093b41bbad1aadc4ba479d8a41a11835c10e5 (prototype/ = 74965bf).
+All commands from wt-design-199/prototype, Git Bash, bun 1.5.0, `set -o noclobber` for every output file. prototype/ not modified.
+
+01:43:35-01:43:36  BUN_RUNTIME_TRANSPILER_CACHE_PATH=0 bun ../_evidence-199/c2-classifier-fixtures.script.ts fixtures > ../_evidence-199/r3-classifier-fixtures-synthetic.jsonl
+                   exit 0; 32 lines; SYNTHETIC; 31 cases, 31 pass, 0 fail (8 positive, 9 negative, 14 boundary).
+                   (The same command was run once just before with output to the screen only; identical result.)
+01:43:42-01:48:40  for c in 3 8; for s in 1 2 3 17: BUN_RUNTIME_TRANSPILER_CACHE_PATH=0 bun ../_evidence-199/c2-harness-r3.script.ts c2 $c 14 $s  > ../_evidence-199/r3-c2-harness-74965bf.jsonl
+                   exit 0; 8 lines; NATURAL (same seeds, sizes, days and tuning as R2).
+01:48:55           BUN_RUNTIME_TRANSPILER_CACHE_PATH=0 bun ../_evidence-199/c2-equivalence.script.ts eq ../_evidence-199/c2-harness-74965bf.jsonl ../_evidence-199/r3-c2-harness-74965bf.jsonl > ../_evidence-199/r3-c2-equivalence.jsonl
+                   exit 0; differing 0 of 8 (ignored: wallMs, harness, C2.M2_detail); all 8 final-save SHA-256 identical.
+01:49:01-~01:59:15 for c in 3 8; for s in 1 2 3 17: BUN_RUNTIME_TRANSPILER_CACHE_PATH=0 bun ../_evidence-199/c2-harness-r3.script.ts c2 $c 28 $s  > ../_evidence-199/r3-c2-harness-28d-natural-74965bf.jsonl
+                   NATURAL, 28 days. INCOMPLETE: at 600 s the tool moved the call to the background on its own (not requested;
+                   the work order is foreground only). Stopped at ~01:59:15 with TaskStop. Completed lines: 4 (3 colonists,
+                   seeds 1, 2, 3, 17; wallMs 97199 / 84646 / 87275 / 98615). 8-colonist 28-day runs: not run.
+                   After the stop, Win32_Process showed no harness bun process (only unrelated plugin servers).
+                   Tool-created artifact (not deleted): C:\Users\Mhaiz\AppData\Local\Temp\claude\ae3f9e8b4e430f18\05fec620-c911-4e8a-b429-ce95faecc3aa\tasks\b3ud8n8n4.output (36 B).
+01:59:55-01:59:58  BUN_RUNTIME_TRANSPILER_CACHE_PATH=0 bun test src/simulation/conflictDetection.test.ts src/colonist/coolOff.test.ts src/simulation/coolOff.tick.test.ts > ../_evidence-199/r3-bun-test-c2-targeted-74965bf.txt 2>&1
+                   exit 0; 56 pass, 0 fail (M2/M4/M4c unit and tick tests, unchanged).
+
+Read only (M8 check, worktree files): prototype/package.json, prototype/package-lock.json (vite 5.4.21 at :1308-1311, vitest 2.1.9 at :1391-1394),
+  git ls-files (no vite/vitest config), grep of `from "vitest"` in prototype/src (31 files), test -e node_modules in prototype/, worktree root and every parent up to C:\ (none).
+  The clone's node_modules was not read.
+
+Not run: Vitest (M8 = BLOCKED, design §8), full bun suite and tsc (unchanged prototype/; R2 results stand), tsc on the new _evidence-199 scripts,
+  8-colonist 28-day runs, validate-workflow-pack.mjs.
