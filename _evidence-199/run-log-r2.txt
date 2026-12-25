@@ -1,0 +1,19 @@
+D-199-R2 run log (all foreground, one process at a time; Git Bash; cwd wt-design-199/prototype unless noted)
+Commit under test: 74965bf52500613fb3e772b355b9851e0d3eae1f (worktree HEAD 098dc8b = design-only commit on top of it; prototype/ unchanged)
+bun 1.5.0, node v24.24.0, TypeScript 5.9.3 (read from the clone, nothing installed)
+CLONE = C:/Users/Mhaiz/Projects/ai-space-colony/06-colony-sim-and-archive/ai-space-colony-sim/prototype (read only)
+
+23:19:52  BUN_RUNTIME_TRANSPILER_CACHE_PATH=0 bun ../_evidence-199/c2-harness.script.ts c2 3 14 2        (trial, stdout only, not kept)
+23:20:04-23:23:25  for c in 3 8; for s in 1 2 3 17: BUN_RUNTIME_TRANSPILER_CACHE_PATH=0 bun ../_evidence-199/c2-harness.script.ts c2 $c 14 $s >> ../_evidence-199/c2-harness-74965bf.jsonl
+          summary printed with: bun -e '<read jsonl, print columns>' -- ../_evidence-199/c2-harness-74965bf.jsonl
+23:23:46-23:25:35  for s in 1 2 3 17: BUN_RUNTIME_TRANSPILER_CACHE_PATH=0 bun ../_evidence-199/determinism.script.ts m7 3 14 $s 7 >> ../_evidence-199/determinism-74965bf.jsonl
+23:25:39-23:29:41  ... determinism.script.ts m7 8 14 1 7 >> ../_evidence-199/determinism-74965bf.jsonl
+23:29:45-23:33:41  ... determinism.script.ts m7 8 14 2 7 >> (same)
+23:33:44-23:37:40  ... determinism.script.ts m7 8 14 3 7 >> (same)
+23:37:43-23:41:38  ... determinism.script.ts m7 8 14 17 7 >> (same)
+23:41:41  BUN_RUNTIME_TRANSPILER_CACHE_PATH=0 bun test src/main.test.ts -t "#170" > ../_evidence-199/r2-bun-test-170-74965bf.txt 2>&1      exit 0
+23:41:48  BUN_RUNTIME_TRANSPILER_CACHE_PATH=0 bun test src/simulation/conflictDetection.test.ts src/colonist/coolOff.test.ts src/simulation/coolOff.tick.test.ts > ../_evidence-199/r2-bun-test-c2-targeted-74965bf.txt 2>&1      exit 0
+23:41:55  same three files --reporter=junit --reporter-outfile=../_evidence-199/r2-bun-test-c2-targeted-74965bf.junit.xml      exit 0
+23:42:00  BUN_RUNTIME_TRANSPILER_CACHE_PATH=0 bun test > ../_evidence-199/r2-bun-test-full-74965bf.txt 2>&1      exit 0
+23:42:18  node $CLONE/node_modules/typescript/bin/tsc --noEmit -p tsconfig.json --typeRoots $CLONE/node_modules > ../_evidence-199/r2-tsc-74965bf-typeroots.txt 2>&1      exit 0
+Not run: Vitest / npm --prefix prototype test (would use the clone's install and may write its cache there), validate-workflow-pack.mjs.

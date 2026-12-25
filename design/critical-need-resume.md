@@ -1,13 +1,13 @@
 # Design — A Critical-Need Goal Runs to Satisfaction Before the Parked Goal Resumes (#199)
 
-**Version:** 0.1.0 (draft for review)
+**Version:** 0.2.0 (draft for review; v0.1.0 + MPT Reviewer round 1 fixes, §9)
 **Phase:** Phase 3 — Stage 3 (critical-edge oscillation)
-**Status:** Draft — design and baseline only. No `prototype/` file is changed by this document. The rule choice is the Human's (§4.3); ADR-30 is drafted as **Proposed** alongside it.
-**Author:** MPT Developer (OpenBot), work order D-199
+**Status:** Draft — design and baseline only. No `prototype/` file is changed by this document. The rule choice is the Human's (§4.3); R-A is a **proposal only**; ADR-30 stays **Proposed**. No code is approved by this document.
+**Author:** MPT Developer (OpenBot), work orders D-199 and D-199-R2
 **Tracks:** GitHub issue #199. Related: #193 / ADR-28 (merged as #201, where this pattern was noticed: `design/blocked-candidate-interruption.md` §5.4, §9), #176 (C2 merged as #202 — not touched here), #196 (separate design, holds ADR number 0029).
 **Authority (treated as authoritative):** ADR-01 (priority resolution; "Low: colonist continues current task but seeks satisfaction at next available opportunity"; "Critical: colonist overrides shift assignment and immediately seeks satisfaction"; tier 1 override, no exceptions), ADR-02 (condition-triggered, never clock-triggered), ADR-28 (D1 interruption and D2 suspension resolution use the same actionability predicate; D3 tier-1 exception; D6 no state, v9 unchanged, same-build replay only), `design/decision-loop.md` v0.2.0 §2 trigger 6 and §10, `design/goal-system.md` (Interrupted = suspend, not destroy; Risk 3), `design/needs-system.md` P3.
 
-**Traceability rule:** every claim about current code was read in the named file on `main` `74965bf52500613fb3e772b355b9851e0d3eae1f`, in the worktree `wt-design-199`. Every number comes from local runs of that same commit with the existing #177 harness (`prototype/src/testing/colonyHealth.ts`); raw output is in `_evidence-199/` (§5). Nothing in §4 has been implemented or run; §4 effects are reasoning, marked as such.
+**Traceability rule:** every claim about current code was read in the named file on `main` `74965bf52500613fb3e772b355b9851e0d3eae1f`, in the worktree `wt-design-199`. Every number comes from local runs of that same commit with the existing #177 harness (`prototype/src/testing/colonyHealth.ts`) or, for §5.4, with `_evidence-199/c2-harness.script.ts` / `determinism.script.ts` (read-only use of `prototype/src`); raw output is in `_evidence-199/` (§5). Nothing in §4 has been implemented or run; §4 effects are reasoning, marked as such.
 
 ---
 
@@ -47,6 +47,8 @@ Issue #199 acceptance: the rule is written down; a critical-need goal is not end
 
 Case (f) is a second finding: in case (a)/(b) the critical-need goal and its execution leave the trace silently. Any rule that resumes only after (d) or (e) removes this for critical-need goals, because both (d) and (e) already emit their own events.
 
+**Out of #199 scope (v0.2.0, review P2-4):** `resumeSuspended` (`tick.ts:528-560`) overwrites *whatever* goal is active in the current slot, not only critical-need goals. The same silent overwrite therefore also happens when a **`lowNeed`** goal (tier 4) that interrupted a **`voluntary`** goal (tier 5) is still running when its need leaves "low" (the meal ends at 0.4 instead of 0.85), and when a **`voluntary`** or `lowNeed` goal adopted after the interrupting goal completed is still active when trigger 6 fires (read from code; not measured). R-A does not change either case, and this document does not claim to fix them. Widening the rule to them is R-B (§4) or a separate issue — **ต้องให้บอสตัดสิน (Human decides)**; no issue is opened by this work order.
+
 ### 2.2 What the documents say
 
 - **ADR-01:** Critical → "overrides shift assignment and **immediately seeks satisfaction**". "Satisfaction" for a need goal is defined in decision-loop §10 (line 233): need goals complete "when the need is restored past its satisfaction point". Ending at the critical threshold is not satisfaction in that sense.
@@ -67,11 +69,39 @@ Case (f) is a second finding: in case (a)/(b) the critical-need goal and its exe
 
 ### R-A — A critical-need goal holds the suspension until it completes or is blocked (recommended for review)
 
-Trigger 6 also requires that the current goal is **not** an active `criticalNeed` goal. While the current goal is an active critical-need goal, the parked goal stays parked; it resumes on the first check after that goal leaves `active` (completed at the satisfaction point = case e, or blocked = case d), subject to the unchanged ADR-28 test.
+Trigger 6 gets one precondition about the current goal. The suspension is **held** (trigger 6 does not fire) only while the colonist's current goal is a critical-need goal that is **actionably active with an execution running**, defined exactly as (v0.2.0, review P2-1):
 
-- **Inputs:** `currentGoal.status` and `currentGoal.source` — already in state. No new field, no new tuning, no save change (v9 unchanged), no new event kind.
+```
+holdsSuspension(rt) =
+     rt.colonist.currentGoal !== null
+  && rt.colonist.currentGoal.source === "criticalNeed"
+  && rt.colonist.currentGoal.status === "active"
+  && rt.execution !== null
+  && rt.execution.status === "inProgress"
+  && rt.execution.goalKey === rt.colonist.currentGoal.key
+```
+
+evaluated in Phase 4's interruption/suspension block (`tick.ts:793-829`), i.e. **after** Phase 4's completion/blockage pass (`tick.ts:728-755`). When `holdsSuspension` is false, trigger 6 is exactly today's ADR-28 D2 test (`tick.ts:819-827`), unchanged.
+
+**Why "actionably active" needs no second query.** Phase 4's first pass, for every colonist with an `inProgress` execution and an `active` goal, either completes it (`isTaskComplete` → goal `completed`) or calls `resolveTask` on the structural snapshot and, if blocked, marks the goal `blocked` and aborts the execution (`tick.ts:735-750`). So by the time `holdsSuspension` is read, an `active` critical-need goal with an `inProgress` execution has passed `resolveTask` on this tick's structural snapshot — the same snapshot ADR-28 D4 uses. The code PR must keep that order (hold check after the completion/blockage pass) and test it (§6 item 1, H2/F2).
+
+**Each current-goal shape, explicitly:**
+
+| Current slot at the hold check | Reachable how | `holdsSuspension` | What trigger 6 does |
+|---|---|---|---|
+| `criticalNeed`, `active`, execution `inProgress` (same key) | normal case (a)/(b) | **true** | does not fire; parked goal stays parked (`suspensionResolved` not emitted) |
+| `criticalNeed`, `active`, **execution `null`** | not produced by `tick()` for a critical-need goal (it is adopted with an execution or becomes `blocked`, `tick.ts:503-518`), but **valid state**: `validateSimulationState` checks goal/execution agreement only when an execution exists (`tick.ts:298-323`), and `deserialize` runs that validator (`serialization.ts:878`), so a hand-edited v9 save with this shape loads | **false** | today's ADR-28 test. Holding here would never end: with no execution, Phase 4 never completes or blocks the goal, and Phase 5 commitment stickiness (`tick.ts:912`) keeps the active goal without re-deciding — the suspension would be stuck. Hence the explicit `execution !== null` clause. |
+| `criticalNeed`, `blocked` (food ran out mid-meal) | Phase 4 blockage (`tick.ts:743-750`), or adoption blocked | **false** | today's ADR-28 test → case (d), S3 unchanged |
+| `criticalNeed`, `completed` (need reached its satisfaction point) | Phase 4 completion (`tick.ts:735-741`) — the **same tick** the hold check runs | **false** | today's ADR-28 test → case (e); the parked goal resumes on that tick if nothing outranks it |
+| any other source (`survivalCondition`, `shiftAssignment`, `lowNeed`, `voluntary`), any status | — | **false** | today's ADR-28 test, unchanged (lowNeed/voluntary overwrite stays out of scope, §2.1) |
+| no current goal | — | **false** | unchanged |
+
+**The hold cannot be stuck.** It ends on the first tick where any clause turns false. Given an `inProgress` execution, Phase 4 ends the goal on every tick by completion or blockage, or the execution keeps progressing: `eatAtFoodStation` restores hunger at 0.02/tick against 0.0011 decay, `restAtBunk` rest at 0.004 against 0.0008 (`tuning.ts:26-28`), so the satisfaction point is reached in at most ⌈(0.85 − 0.12)/(0.02 − 0.0011)⌉ = 39 ticks (hunger) and ⌈(0.9 − 0.1)/(0.004 − 0.0008)⌉ = 250 ticks (rest) from the critical threshold (arithmetic from tuning, not run; the bound assumes decay still applies while restoring, which is the slower case). A tier-1 candidate (ADR-28 D3) interrupts the critical-need goal through trigger 2, which leaves the current slot and therefore the hold. §6 items 1 (F2, F3) test this.
+
+- **Inputs:** `currentGoal.status`, `currentGoal.source`, `currentGoal.key`, `execution.status`, `execution.goalKey` — all already in state. No new field, no new tuning, no save change (v9 unchanged), no new event kind.
 - **ADR-01:** matches "immediately seeks satisfaction" + decision-loop §10.
-- **ADR-28:** D1 untouched; D2 keeps its predicate, R-A only adds a precondition about the current goal; D3 unchanged (a tier-1 candidate still interrupts the critical goal through trigger 2, and with the slot already used, `suspendCurrentGoal`'s existing overflow rule applies — unchanged).
+- **ADR-28 (re-checked v0.2.0):** D1 untouched; D2 keeps its predicate, R-A only adds a precondition about the current goal; D3 unchanged (a tier-1 candidate still interrupts the critical goal through trigger 2, and with the slot already used, `suspendCurrentGoal`'s existing overflow rule applies — unchanged); D4 unchanged (no new snapshot read); D6 unchanged (no state, v9, same-build replay only). Required Invariant 2 ("a tier 2–4 candidate with no eligible, available serving task never … keeps a suspension parked") still holds: the hold comes from the current goal's running execution, and a non-actionable critical-need goal is `blocked` by Phase 4 before the hold check, so it holds nothing. **Required Invariant 1** ("D1 and D2 are evaluated by one predicate; no other call site decides interruption or suspension resolution") is the one point the Human must read: R-A keeps `outranksActionably` as the only candidate predicate, but `holdsSuspension` is a second condition on trigger 6 that reads the current goal, not candidates. ADR-30 states it as an addition to ADR-28, not a replacement — **ต้องให้บอสตัดสิน** whether that wording is acceptable (§4.3 Q6).
+- **ADR-01 (re-checked v0.2.0):** "Critical: colonist overrides shift assignment and immediately seeks satisfaction" and "the higher-priority tier wins unconditionally" (`design/architecture-decision-set.md` ADR-01, Tier 2 and Collision handling) support running the critical meal/sleep to its satisfaction point. ADR-01's "Low: colonist continues current task but seeks satisfaction at next available opportunity" is the low-need rule, which R-A does not touch.
 - **Case (f):** for critical-need goals the silent drop disappears; the resume follows a `completion` or `blockage` event.
 - **Shift end while eating/sleeping:** the parked work goal waits; when the critical goal completes, work resumes and Phase 4 completes it on the next tick because the period is no longer `work` (`tasks.ts` `isTaskComplete`). Same mechanism as today, possibly one resume→complete pair later.
 - **Scope:** only goals whose source is `criticalNeed`; lowNeed and voluntary behaviour unchanged.
@@ -107,7 +137,7 @@ Leaves #199's acceptance unmet and the case (f) silent drop in place.
 
 Tier 3 change (`ai-studio/governance/change-management.md`): v0.2.0 → v0.3.0, after ADR-30 is Accepted, in the code PR.
 
-- §2 trigger 6, proposed: "Resolution of the condition that caused a suspension (re-decision with the suspended goal as default candidate) — the current goal is not an active critical-need goal (it has completed at its satisfaction point, or is blocked), **and** no candidate of a higher tier than the suspended goal remains that is actionable or tier 1 (the same test as trigger 2, ADR-28). A critical-need goal is never ended by its need merely leaving the critical band (ADR-30)."
+- §2 trigger 6, proposed: "Resolution of the condition that caused a suspension (re-decision with the suspended goal as default candidate) — the current goal is not a critical-need goal that is active with its execution in progress (it has completed at its satisfaction point, is blocked, or has no execution), **and** no candidate of a higher tier than the suspended goal remains that is actionable or tier 1 (the same test as trigger 2, ADR-28). A critical-need goal is never ended by its need merely leaving the critical band (ADR-30)."
 - §10, add one sentence: "A critical-need goal that interrupted another goal completes at its satisfaction point like any need goal; the interrupted goal resumes after that completion or after the critical-need goal is blocked (ADR-30)."
 
 ### 4.3 Decisions for the Human
@@ -119,6 +149,8 @@ Tier 3 change (`ai-studio/governance/change-management.md`): v0.2.0 → v0.3.0, 
 | Q3 | R-C or R-D (new tuning / new state)? | No |
 | Q4 | Accept the work-time effect of full sleeps mid-shift (§4 R-A), to be measured in the code phase? | Measure first, then decide |
 | Q5 | ADR-30 (Proposed in this branch) as the record of the rule? | Yes |
+| Q6 | Accept that R-A adds a current-goal precondition to trigger 6 next to ADR-28's single candidate predicate (ADR-28 Required Invariant 1, §4 R-A), recorded in ADR-30 as an addition, not an ADR-28 amendment? | Yes, as an addition; the Human may instead require an ADR-28 revision entry |
+| Q7 | The lowNeed/voluntary silent overwrite (§2.1, out of scope): separate issue, R-B, or leave? | Separate issue, opened by the Human if wanted |
 
 ## 5. Baseline on `74965bf` (run)
 
@@ -131,13 +163,22 @@ Tier 3 change (`ai-studio/governance/change-management.md`): v0.2.0 → v0.3.0, 
 | tsc (as configured) | `node <clone>/prototype/node_modules/typescript/bin/tsc --noEmit -p tsconfig.json` (TypeScript 5.9.3 from the clone) | exit 2: `TS2688 Cannot find type definition file for 'vitest/globals'` — only because the worktree has no `node_modules` | `_evidence-199/tsc-74965bf.txt` |
 | tsc (type roots from clone) | same + `--typeRoots <clone>/prototype/node_modules` | exit 0, no errors | `_evidence-199/tsc-74965bf-typeroots.txt` |
 
+D-199-R2 re-runs on the same commit (2026-12-25, foreground, one process at a time):
+
+| Check | Command (from `wt-design-199/prototype`) | Result | Raw file |
+|---|---|---|---|
+| #170 block, run first | `BUN_RUNTIME_TRANSPILER_CACHE_PATH=0 bun test src/main.test.ts -t "#170"` | 5 pass, 25 filtered out, 0 fail (seed 26 pinned at `main.test.ts:641`; seed search 1–50 **not** needed and not run) | `_evidence-199/r2-bun-test-170-74965bf.txt` |
+| Gate C2 targeted tests | `… bun test src/simulation/conflictDetection.test.ts src/colonist/coolOff.test.ts src/simulation/coolOff.tick.test.ts` (plain, then `--reporter=junit --reporter-outfile=…` for test names) | 56 pass, 0 fail, 0 skipped (both runs) | `_evidence-199/r2-bun-test-c2-targeted-74965bf.txt`, `…junit.xml` |
+| Full suite | `… bun test` | 846 pass, 1 skip, 0 fail, 847 tests in 31 files | `_evidence-199/r2-bun-test-full-74965bf.txt` |
+| tsc | `node <clone>/prototype/node_modules/typescript/bin/tsc --noEmit -p tsconfig.json --typeRoots <clone>/prototype/node_modules` | exit 0, no output | `_evidence-199/r2-tsc-74965bf-typeroots.txt` |
+
 Not run: `npm --prefix prototype test` with Vitest itself (no `node_modules` in the worktree; installing is outside the work order), `validate-workflow-pack.mjs`, `git diff --check` (run at commit time instead, §8).
 
 ### 5.2 Harness runs (14 days, #177 fixture roster, seeds 1, 2, 3, 17; 3 and 8 colonists)
 
 Script: Appendix A (inline `bun -e`, nothing written besides the JSONL line). "Fed days" excludes the transition day. Proxy columns come from `finalState.eventLog`; day attribution uses `floor((tick − 1) / 1440)`, so a record on a day boundary may count one day off.
 
-| colonists | seed | food-out tick (day) | fed days | critical rest commits /col/fed day | critical hunger commits /col/fed day | work interruptions /col/fed day | work resumptions /col/fed day | restAtBunk completions /col/fed day | food-out days: critical rest commits /col/day | food-out days: blocked critical goals /col/day | decisions 14 d | M1 d3–14 | M1a max day | M5 | Confrontations 14 d | hostile/fractured directions d14 |
+| colonists | seed | food-out tick (day) | fed days | critical rest commits /col/fed day | critical hunger commits /col/fed day | work interruptions /col/fed day | work resumptions /col/fed day | restAtBunk completions /col/fed day | food-out days: critical rest commits /col/day | food-out days: critical-need `blockage` events /col/day (raw key `blockCrit`; includes `decision.blockedCandidates`, Appendix A) | decisions 14 d | M1 d3–14 | M1a max day | M5 | Confrontations 14 d | hostile/fractured directions d14 |
 |---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|
 | 3 | 1 | 13397 (10) | 9 | 15.37 | 4.22 | 17.78 | 17.78 | 1.00 | 27.50 | 33.17 | 1324 | 0.028 | 0.333 | 0 | 1 | 0 |
 | 3 | 2 | 12746 (9) | 8 | 16.58 | 4.04 | 18.29 | 18.29 | 1.00 | 24.13 | 28.53 | 1272 | 0.028 | 0.333 | 0 | 1 | 0 |
@@ -150,15 +191,57 @@ Script: Appendix A (inline `bun -e`, nothing written besides the JSONL line). "F
 
 (Food-out day = 1-based day containing the tick = the harness's transition day: 10, 9, 10, 9 at 3 colonists; 4 at 8 colonists.)
 
-Gate C2 values (`design/confrontation-runaway-fix.md` §8) on this baseline: **M1** (mean Confrontations per colonist per day, days 3–14) 0.000–0.028 at 3 colonists, 0.146–0.188 at 8 (≤ 0.25 ✓); **M1a** (worst day) ≤ 0.625 (≤ 1 ✓); **M5** (pairs at −100 on day 14) 0 ✓; **M6** 68 Confrontations across the four 8-colonist seeds (≥ 1 ✓). M2, M3, M4, M4b-1, M4b-2 and M4c need pair-history tracing or are unit tests; they were **not** computed here.
+v0.1.0 reported only M1, M1a, M5 and M6 here; the full Gate C2 baseline is §5.4 (v0.2.0).
 
-**Determinism (run):** seed 1 was re-run in a second process at 3 and 8 colonists; final-save SHA-256 identical (`d08940b6…5a43`, `2fe4673d…dde1`; `_evidence-199/determinism-rerun-74965bf.jsonl`). `checkColonyDeterminism` (replay, roster order, save/load continuation) was not run in this phase.
+**Determinism (run):** seed 1 was re-run in a second process at 3 and 8 colonists; final-save SHA-256 identical (`d08940b6…5a43`, `2fe4673d…dde1`; `_evidence-199/determinism-rerun-74965bf.jsonl`). The §5.4 harness (separate processes, D-199-R2) reproduced the final-save SHA-256 of all eight §5.2 runs exactly (`baseline-74965bf.jsonl` vs `c2-harness-74965bf.jsonl`). `checkColonyDeterminism` on all eight runs: §5.4 M7.
 
 ### 5.3 What the numbers say, and what they cannot
 
 - Every work interruption in fed days is matched by exactly one `suspensionResolved` of `shiftAssignment:work` (columns equal in all 8 runs). Critical-rest commits are 6–17 per colonist per fed day while `restAtBunk` completes exactly once per colonist per day. That is the colony-wide signature of cases (b) and (f): critical sleeps almost never reach the satisfaction point.
 - **Back-to-back re-decisions per colonist are not measurable with the existing harness.** `decision`, `higherPriorityCondition` and `suspensionResolved` events carry no colonist id (`tick.ts:183-228`), and `runColonyHealth` returns colony-wide counts. The §5.4 numbers of the #193 design (309 / 82 pre-food, 756 of 863 post-food) came from that spike's own per-colonist script on `ed5ec5b`; they are not comparable with the proxies above.
 - Proposed method for the code phase (test-only, no `src` or save change): a test helper that steps `tick()` one tick at a time and, per colonist, records `(tick, currentGoal.key, currentGoal.adoptedAtTick)`; it counts (1) adoptions on the tick after the same colonist's previous adoption, split by key pair (e.g. `criticalNeed:rest → shiftAssignment:work`), and (2) critical-need goals that leave the current slot while `status === "active"` (case f). Run on the same seeds/sizes before and after the change on the same base commit. Adding a colonist id to the events would change the save content — **ต้องให้บอสตัดสิน**, not proposed.
+
+### 5.4 Gate C2 baseline, complete (v0.2.0, review P1-3; run)
+
+`74965bf` already contains #176 C1 and C2 (cool-off, PR #202), so this is the Gate C2 baseline **with the cool-off on**, which #199 must not degrade. Criteria are quoted from `design/confrontation-runaway-fix.md` §8 (line numbers on `74965bf`); Gate C2 line 277 says "M1a, M2, M3, M6–M9 as above, still met". Setup as §8: seeds 1, 2, 3, 17; 3 and 8 colonists; 14 days; #177 fixture roster.
+
+**Sources.** *Harness* = `_evidence-199/c2-harness.script.ts`: steps the real `tick()` one tick at a time from `createColonyState` (as `runColonyHealth` does) and reads the events and the relationship store at the end of every tick; one JSON line per run in `_evidence-199/c2-harness-74965bf.jsonl`. *Targeted tests* = the existing unit/tick tests named by the criterion, `_evidence-199/r2-bun-test-c2-targeted-74965bf.{txt,junit.xml}`. *Suite* = §5.1.
+
+**Harness definitions.** Hostile = a direction's affinity < −40 (`deriveRelationshipState`, `relationships.ts:46-54`). Negative event on a pair = a Confrontation (`confrontationOccurred`) or a friction decline (`socialOfferResolved` `declined` with any reason except `responderNotInRoster`, the only decline without friction, `tick.ts:1107`; pair from the matching `socialOfferCreated`).
+- M3: a direction moving from ≥ −40 (end of previous tick; 0 before the record exists) to < −40; violation if no negative event on that pair in (last end-of-tick at ≥ −40, this tick].
+- M2 (harness check, in addition to the tests): a Confrontation on a pair whose previous Confrontation is fewer than W = 4,320 ticks earlier.
+- M4b: each Confrontation on a pair that already had one is M4b-2 if at some end of tick from the previous Confrontation's tick up to the tick before this one both directions were ≥ −40, else M4b-1 (with the friction-decline count since the previous one). A pair's first Confrontation is neither.
+- M4 (harness supplement only): any end of tick where a direction is < −40 − 1e-9 although `tick − coolOffAnchor(pair) ≥ Q + 60/r = 3,720` and no negative event lies in (anchor, tick].
+
+| # | Criterion (`confrontation-runaway-fix.md` line) | Source | 3 colonists s1 / s2 / s3 / s17 | 8 colonists s1 / s2 / s3 / s17 | Status on `74965bf` |
+|---|---|---|---|---|---|
+| M1 | mean Confrontations per colonist per day, days 3–14, ≤ 0.25 (:271) | harness | 0.028 / 0.028 / 0.028 / 0.000 | 0.188 / 0.188 / 0.188 / 0.146 | met |
+| M1a | Confrontations per colonist on any single day, days 1–14, ≤ 1 (:257, :277) | harness | max 0.333 / 0.333 / 0.333 / 0 | max 0.625 / 0.500 / 0.375 / 0.375 | met |
+| M2 | same pair firing twice within W ticks: never; unit test plus guard test (:258, :277) | targeted tests + harness | harness 0 / 0 / 0 / 0 | harness 0 / 0 / 0 / 0 | met — `conflictDetection.test.ts` "Confrontation refractory window" block (W boundary, newest-entry anchor, decline-made pair, pair independence, §6.2 GUARD) all pass |
+| M3 | a pair entering Hostile with no decline/Confrontation since last above −40: never (:259, :277) | harness | entries 8 / 10 / 8 / 0; without negative event **0** | entries 60 / 42 / 56 / 38; without negative event **0** | met |
+| M4 | pair below −40, no new history for Q + 60/r and no declines → ≥ −40 both directions; unit tests §6.3 a–c (:272) | targeted tests | — | — | met by tests: `coolOff.test.ts` (a) boundary ticks, (b) decline-made pair, (c) anchor kept under declines, plus (d), (f), (f′), (f″), (f‴) — all pass. Harness supplement: 0 qualifying pair-direction ticks in all 8 runs (no pair stayed below −40 that long without a negative event), so the harness adds **no** evidence either way |
+| M4b-1 | Confrontations on a pair below −40 continuously since its previous Confrontation; reported with declines; expected 0 (:273) | harness | 0 / 0 / 0 / 0 | 0 / 0 / 0 / 0 | reported: 0 (every Confrontation in all 8 runs was the first on its pair: 1 / 1 / 1 / 0 and 18 / 18 / 18 / 14) |
+| M4b-2 | Confrontations on a pair that recovered to ≥ −40 and became Hostile again; reported, not a failure (:274) | harness | 0 / 0 / 0 / 0 | 0 / 0 / 0 / 0 | reported: 0 |
+| M4c | Relational memories formed on a tick whose only consequence for that pair is `"coolOff"`: never; test §6.3 g (:275) | targeted tests | — | — | met by tests: `coolOff.tick.test.ts` three (g) tests pass. Not measurable in the harness: `coolOff` consequences exist only inside one `tick()` call and are never events (`relationships.ts:248-253`) |
+| M5 | pairs at −100 on day 14 = 0 (:276) | harness | 0 / 0 / 0 / 0 | 0 / 0 / 0 / 0 | met |
+| M6 | ≥ 1 Confrontation across the 4 seeds at 8 colonists in 14 days (:260, :277) | harness | (3 total) | 18 + 18 + 18 + 14 = 68 | met |
+| M7 | same seed bit-identical, replay passes, input-order independent (:261, :277) | `checkColonyDeterminism(seed, size, 14, 7)` via `_evidence-199/determinism.script.ts` | all five checks true ×4 | all five checks true ×4 | met: double run identical, save round-trip stable, `verifyReplay` `match`, reversed roster identical, save/load continuation at day 7 identical — `_evidence-199/determinism-74965bf.jsonl` |
+| M8 | full `npm --prefix prototype test` green after §6.6 re-pins, #170 evidence meets all four requirements (:262, :277) | suite | — | — | **not established as written**: Vitest (`npm … test`) not run (§8). Run instead: `bun test` 846 pass / 1 skip / 0 fail; tsc with clone `--typeRoots` exit 0; #170 block (seed 26) 5/5 pass |
+| M9 | seed 2 at 3 colonists runs 14 days without the F1 crash (:263, :277) | harness | s2: final tick 20,160, no throw (all 8 runs: no throw) | — | met |
+
+**Social offers (review P2-5, harness, 14 days):** created / accepted / friction declines / no-friction declines / **expired** / cancelled:
+
+| colonists | s1 | s2 | s3 | s17 |
+|---|---|---|---|---|
+| 3 | 53 / 13 / 31 / 0 / **0** / 9 | 52 / 4 / 41 / 0 / **0** / 7 | 52 / 5 / 36 / 0 / **0** / 11 | 51 / 8 / 38 / 0 / **0** / 5 |
+| 8 | 127 / 16 / 74 / 0 / **0** / 37 | 123 / 16 / 68 / 0 / **0** / 39 | 129 / 15 / 78 / 0 / **0** / 36 | 132 / 19 / 71 / 0 / **0** / 42 |
+
+No offer expired in any baseline run. The harness also counts expiries where, at the start of that tick, the initiator's suspended goal named the same responder (`relatedColonistId`) — the offer-backed goal parked behind an interruption: 0 in all runs. Why it matters for #199: offer expiry is "reachable when a suspension outlasts the timeout" (`tick.ts:1069`), and R-A makes critical-need holds longer, so an offer-backed voluntary goal parked behind a full meal or sleep can expire where today it would have resumed. This count is re-measured at both points below.
+
+**Re-measure plan (two points, same scripts, seeds, sizes, days):**
+1. **After #196 merges to `main`** (before any #199 code): run `c2-harness.script.ts` ×8, `determinism.script.ts` ×8, the #170 block, the targeted C2 tests, the full suite and tsc on the merge commit; compare with this section. #196 is intended not to change behaviour, so identical final-save SHA-256 for all eight runs is the expected result; any difference is reported before #199 code starts.
+2. **After the #199 implementation** (code commit vs. its own base = point 1's commit): the same set, plus §5.2's Appendix A table, the §5.3 per-colonist observer and the hold checks of §6 item 1. Every C2 row must still be met; M1/M1a/M4b/offer expiry changes are reported even when within limits. If #170 seed 26 fails, §6 item 7 applies.
+The scripts import from `prototype/src` by relative path and use only `tick`, `createColonyState`, `serialize`, `coolOffAnchor`, tuning and `checkColonyDeterminism`; if any of those signatures changes, the script change is reported with the run.
 
 ## 6. Code-phase test plan (not done here)
 
@@ -168,13 +251,16 @@ Gate C2 values (`design/confrontation-runaway-fix.md` §8) on this baseline: **M
    - H2 food runs out mid-meal (S3 shape): blocked → work resumes (unchanged).
    - H3 shift ends during the meal: work resumes after completion and completes on the next tick; no stale work execution remains.
    - H4 rest goes critical while a critical meal runs: meal completes, then the parked work stays parked while `criticalNeed:rest` is actionable.
-   - T1 hand-built tier-1 candidate during a critical meal still interrupts (ADR-28 D3), overflow rule unchanged.
+   - T1 **unit test, not a `tick()` scenario** (v0.2.0, review P2-2): tier 1 cannot be produced through `tick()` (`generateSurvivalCandidates` returns `[]`, `goals.ts:49-51`), exactly as ADR-28 D3 covers it "by a predicate-level test". The code PR puts the trigger-6 decision in one pure function (current goal, execution, suspended goal, candidates, skills, structural snapshot → resolve or hold) and tests it with hand-built inputs: (i) a tier-1 candidate with a critical meal running → `outranksActionably` against the critical goal's tier is true (interruption) — the existing `blockedInterruption.test.ts:158-161` style; (ii) the same inputs → trigger 6 does not resolve, by both R-A's hold and ADR-28 D3. The overflow rule is covered by the existing `suspendCurrentGoal` tests, unchanged.
    - F no silent drop: no tick where a critical-need goal leaves the slot while `active`.
+   - F2 **suspension not stuck — shapes** (review P2-1): unit tests of the same pure function for every row of the §4 R-A table: critical goal `active` + execution `null` → not held (ADR-28 test decides); `blocked` → not held; `completed` → not held and resumes on that same tick; other sources → unchanged. Plus one `tick()` test that loads a v9-valid state with an `active` critical-need goal, `execution: null` and work parked, and asserts `suspensionResolved` for the work goal on the first tick no actionable candidate outranks it.
+   - F3 **suspension not stuck — runs:** in the §5.4 harness runs on the code commit, every hold interval (ticks where a goal is suspended, no candidate outranks it, and `holdsSuspension` is true) ends with a `completion` or `blockage` of the holding goal or a trigger-2 interruption, and no interval is longer than the tuning bound computed from the need level at adoption (≈ 39 ticks hunger, ≈ 250 ticks rest from the critical threshold, §4 R-A); a hold still open when the run ends is reported separately. Report the longest hold per need.
+   - O **offer expiry behind a hold:** an offer-backed voluntary goal parked by a critical-need interruption whose meal/sleep now outlasts the offer timeout: expiry abandons both slots cleanly (F1 guard unchanged) and the colonist does not resume into a stale goal; plus the §5.4 offer counts.
 2. **Existing tests:** S1, S3, S4a–S4c, the ADR-28 unit tests, F1 guards and the pre-#193 v9 fixtures pass unchanged. **S2's second half asserts the #199 behaviour** (`blockedInterruption.test.ts:93-100`) and must be updated to the new rule in the code PR — a test change that the code-phase approval must cover explicitly.
-3. **Determinism:** same seed in two separate processes → identical final-save SHA-256 (3 and 8 colonists); `checkColonyDeterminism` (double run, round-trip, `verifyReplay`, roster order, save/load continuation at a mid day) on at least one seed per size.
+3. **Determinism:** same seed in two separate processes → identical final-save SHA-256 (3 and 8 colonists); `checkColonyDeterminism` (double run, round-trip, `verifyReplay`, roster order, save/load continuation at day 7) on all four seeds at both sizes, as the §5.4 M7 baseline.
 4. **Save/load mid-run:** save while a critical meal is in progress with work parked, load, continue → byte-identical to the uninterrupted run.
 5. **Old saves:** the existing v9 fixtures (`prototype/src/simulation/fixtures/pre193-f1-*.v9.json`) still load and round-trip byte-identically; no save-version bump. Same-build replay only (as ADR-28 D6).
-6. **Re-measure** with the Appendix A script on the code commit vs. its own base: the §5.2 table, Gate C2 M1/M1a/M5/M6 (plus M2–M4c by their own tests), food-out tick, decisions per colonist-day, and the §5.3 per-colonist observer.
+6. **Re-measure** with the Appendix A script on the code commit vs. its own base: the §5.2 table, the full §5.4 Gate C2 table at both re-measure points (M1, M1a, M3, M4b-1, M4b-2, M5, M6, M9 and the M2/M4 harness checks from `c2-harness.script.ts`; M7 from `determinism.script.ts`; M2, M4, M4c from the targeted tests; M8 from the suite), social-offer expiry, food-out tick, decisions per colonist-day, and the §5.3 per-colonist observer.
 7. **#170** (`main.test.ts:625`): if seed 26 no longer meets all four requirements of `design/blocked-candidate-interruption.md` §6.3 (real interaction on its own, counterfactual flip with all other rows identical, save/load byte-identical, nothing hand-authored), search seeds 1–50 in the documented order and report every seed. **If none qualifies, STOP and bring it to the Human** — no requirement lowered, no hand-authored fixture, no tuning change.
 8. Other seed-pinned tests that may move with behaviour: `main.test.ts:397` (`SEED = 17`), `main.test.ts:581` (`MULTI_SEED = 1`). Report any re-pin separately.
 9. Validation: full suite, `tsc --noEmit -p prototype/tsconfig.json`, `node tools/ai-workflow/validate-workflow-pack.mjs .`, `git diff --check`.
@@ -189,12 +275,30 @@ Gate C2 values (`design/confrontation-runaway-fix.md` §8) on this baseline: **M
 ## 8. Limits of this document
 
 - Back-to-back per-colonist re-decisions: not measured (§5.3).
-- Tests were run with `bun test`, not Vitest; tsc passed only with `--typeRoots` pointing at the clone's `node_modules` (read-only use, nothing installed).
-- R-A's effects in §4 are reasoning from code and tuning, not runs.
-- Gate C2 M2–M4c and `checkColonyDeterminism` were not run.
+- Tests were run with `bun test`, not Vitest; tsc passed only with `--typeRoots` pointing at the clone's `node_modules` (read-only use, nothing installed). Vitest exists in the clone (`ai-space-colony-sim/prototype/node_modules/.bin/vitest`) but was **not** run: running it would use the clone's install and can write its cache under the clone's `node_modules`, and the work order forbids writing anything in the clone; the worktree has no `node_modules` and installing is forbidden. So Gate C2 **M8 as written (`npm --prefix prototype test` green) is not established** by this baseline; the bun result is the closest run evidence.
+- R-A's effects in §4 (hold length bounds included) are reasoning from code and tuning, not runs.
+- §5.4 harness metrics follow the definitions stated there; M4 and M4c rest on the existing unit/tick tests (the harness cannot see `coolOff` consequences, and no baseline pair qualified for the M4 harness check). M4b-1/M4b-2 are 0 because no pair confronted twice in 14 days — the baseline does not exercise those paths.
+- The offer-expiry "initiator's suspended goal names the same responder" count matches by `relatedColonistId`, not by offer id (the goal does not store the offer id); it is a proxy.
 - The ADR README index (`ai-studio/adr/README.md`) is not updated here (existing file; out of the work order).
 
+## 9. MPT Reviewer round 1 — closure (v0.2.0, work order D-199-R2)
+
+| Finding | Where fixed | How | Kind of evidence |
+|---|---|---|---|
+| P1-3 Gate C2 baseline incomplete (only M1, M1a, M5, M6) | §5.4, §5.1, §5.2, §6 items 3 and 6, §8 | all of M1, M1a, M2, M3, M4, M4b-1, M4b-2, M4c, M5, M6, M7, M8, M9 with the criterion and its line in `confrontation-runaway-fix.md`; harness vs targeted-test source named per row (M3, M4b-1, M4b-2 from the harness); M7 = `checkColonyDeterminism` ×8; M8 not established as written (Vitest not run, §8); M9 = seed 2 at 3 colonists, 14 days, no throw; re-measure after #196 merges and after #199 code | run (harness, tests, tsc); M8 Vitest not run |
+| P2-1 R-A must mean an actionably active critical-need goal with a running execution; null / blocked / complete; no stuck suspension | §4 R-A (`holdsSuspension`, shape table, "cannot be stuck"), §4.2, §6 item 1 F2/F3 | explicit predicate; execution `null` → not held (valid v9 shape that would otherwise stick); blocked/completed → not held; tests F2 (unit + load) and F3 (runs) | read from code; tests planned, not run |
+| P2-2 T1 tier 1 as a unit test | §6 item 1 T1 | predicate-level unit test of a pure trigger-6 function, as ADR-28 D3 | planned, not run |
+| P2-3 `blockCrit` name/meaning | Appendix A note, §5.2 column header | = `criticalNeedBlockageEvents`, including `decision.blockedCandidates` (`tick.ts:944-946`) | read from code |
+| P2-4 lowNeed/voluntary silent overwrite out of scope | §2.1 note, §4.3 Q7 | stated out of #199 scope; R-B or separate issue is the Human's call | read from code |
+| P2-5 social offer expiration | §5.4 offer table, §6 item 1 O, §6 item 6 | baseline: 0 expired in all 8 runs; re-measured at both points | run |
+| Re-check ADR-01 and ADR-28 | §4 R-A (ADR-28, ADR-01 bullets), §4.3 Q6 | ADR-28 D1–D6 and Required Invariant 2 hold; Invariant 1 wording needs the Human (Q6); ADR-01 Tier 2 / Collision handling support R-A | read from documents |
+| #170 | §5.1 R2 table | seed 26 run first: 5/5 pass; seeds 1–50 not searched (not needed) | run |
+
+R-A remains a **proposal**. ADR-30 stays **Proposed**. Nothing here approves code.
+
 ## Appendix A — harness script (run from `wt-design-199/prototype`)
+
+The script below is kept exactly as it was run for `baseline-74965bf.jsonl`, so its keys match the raw file. **`blockCrit` is misnamed (v0.2.0, review P2-3):** it is not a count of blocked critical-need goals. Read it as **`criticalNeedBlockageEvents`** — every `blockage` event whose `goalKey` starts with `criticalNeed:`, which on `74965bf` comes from three emitters: the Phase 4 post-commit blockage of a running goal (`tick.ts:746`), the blockage at resume (`tick.ts:558`), and **one event per entry of `decision.blockedCandidates`** at every Phase 5 re-decision (`tick.ts:944-946`), i.e. a critical-need candidate the filter found non-actionable and fell through. The §5.2 column therefore also grows with the number of re-decisions; the share of each emitter was not measured. The R-A code phase should report the three emitters separately (split by the preceding event: `decision` vs `executionAborted`/`taskResolution`).
 
 ```
 BUN_RUNTIME_TRANSPILER_CACHE_PATH=0 bun -e "$SCRIPT" -- <colonists> 14 <seed> >> ../_evidence-199/baseline-74965bf.jsonl
