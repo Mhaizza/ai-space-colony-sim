@@ -1,6 +1,6 @@
 # ADR-26 - Hostility Cool-off: a Time-based Return to Tense
 
-**Status:** Accepted (2026-12-25, structure only). ChatGPT structure review round 4 Approved the structure at `316ff5b` (P1 0, P2 0); the Human accepted it on 2026-12-25 (Human Decision 10, issue #176). **Acceptance is not a Gate C2 pass.** Gate C2 is not passed: the spike's M1 miss on seed 17 (0.260 > 0.25) stands, and Gate C2 is measured again after #193 merges, baseline and C2 on the same `main`, with #170's evidence re-checked (see "Gate C2 status"). No C2 code merges before that.
+**Status:** Accepted (2026-12-25, structure only). ChatGPT structure review round 4 Approved the structure at `316ff5b` (P1 0, P2 0); the Human accepted it on 2026-12-25 (Human Decision 10, issue #176). **Gate C2 passed** on the re-measure after #193 merged: `main` `0925acd`, baseline and C2 side by side, 3 and 8 colonists, seeds 1, 2, 3, 17, 14 days; 8-colonist M1 0.146–0.188 against ≤ 0.25, every other Gate C2 metric met, #170's evidence (seed 26) holds; values unchanged (Q = 720, r = 0.02, W = 4,320, cap −40, strict double comparison). C2 merged as PR #202 (`74965bf`, 2026-12-25); #176 closed as completed on 2026-12-25. The pre-#193 spike's M1 miss on seed 17 (0.260) and the "Gate C2 status" ruling below are kept as history.
 **Date:** 2026-12-24 (Accepted 2026-12-25)
 **Phase:** Phase 3 - Stage 3 prerequisite (#176 Option C, part C2)
 **Deciders:** Project owner, Technical Architect
@@ -389,7 +389,7 @@ Decided by the Human on revision 1's open questions:
 ## Kanban Update
 
 **Card:** [Phase 3] ADR-26 - Hostility Cool-off (#176 C2)
-**Status:** Accepted 2026-12-25, structure only (Human Decision 10), after ChatGPT structure review round 4 Approved `316ff5b`. **Gate C2 is not passed** (M1 seed 17 = 0.260 on the pre-#193 spike); it is re-measured after #193 merges, baseline and C2 on the same `main`, with #170 re-checked. No tuning change, no epsilon. Next: the Gate C2 re-measure, then the C2 implementation PR. #176 stays open.
+**Status:** Accepted 2026-12-25, structure only (Human Decision 10), after ChatGPT structure review round 4 Approved `316ff5b`. No tuning change, no epsilon. Gate C2 passed on the post-#193 re-measure on `main` `0925acd`; C2 merged as PR #202 (`74965bf`, 2026-12-25); #176 closed as completed on 2026-12-25. (Before that re-measure this line read: Gate C2 not passed, M1 seed 17 = 0.260 on the pre-#193 spike.)
 **Changed Files:**
   NEW ai-studio/adr/0026-hostility-cool-off.md
   MODIFIED ai-studio/adr/0018-social-action-space.md (header: Amended by ADR-26 (D6))

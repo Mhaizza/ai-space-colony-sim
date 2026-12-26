@@ -2,7 +2,7 @@
 
 **Version:** 0.1.0
 **Phase:** Phase 3 — Stage 3, Slice 1 (measurement only)
-**Status:** Draft — awaiting ChatGPT review and Human approval. No simulation behavior, tuning value, save format or CLI surface changed.
+**Status:** Merged to `main` via PR #197 (`e67ce05`, 2026-12-24); #177 closed as completed on 2026-12-24. No simulation behavior, tuning value, save format or CLI surface changed. The numbers describe `ed5ec5b` only (before #193 and C2); the re-measure on later `main` is `design/stage-3-remeasure-results.md`.
 **Author:** Claude (Implementer)
 **Tracks:** GitHub issue #177
 **Build measured:** `main` at `ed5ec5b` (includes #176 C1, PR #194, and save format v9, PR #195). Save format version in every save: 9.
