@@ -1,0 +1,29 @@
+D-199-POST196-BASELINE run log (ICT). Worktree <wt> = wt-design-199, HEAD 01388dd4b50480cc51a0a423de8d35c3d3eef218 (merge of 38235806 + origin/main f9d11bca4ba9cf26c44562a64d39ace7c5c6f3f8; prototype/ tree = f9d11bc:prototype).
+bun 1.5.0, node v24.24.0. Git Bash, set -o noclobber, BUN_RUNTIME_TRANSPILER_CACHE_PATH=0, foreground, one config per call, cwd <wt>/prototype unless noted.
+23:35:26  (cwd <wt>/_evidence-199) git diff --no-index <orig> <copy> for c2-harness-r3 and determinism > r5-script-copies.diff   (only the base label differs)
+23:35:31-23:35:35  bun test src/main.test.ts -t "#170" > ../_evidence-199/r5-bun-test-170-f9d11bc.txt 2>&1   exit 0
+23:35:40-23:35:52  bun ../_evidence-199/c2-harness-r3-post196.script.ts c2 3 14 1 >> ../_evidence-199/r5-c2-harness-f9d11bc.jsonl   exit 0
+23:35:58-23:36:06  bun ../_evidence-199/c2-harness-r3-post196.script.ts c2 3 14 2 >> ../_evidence-199/r5-c2-harness-f9d11bc.jsonl   exit 0
+23:36:06-23:36:14  bun ../_evidence-199/c2-harness-r3-post196.script.ts c2 3 14 3 >> ../_evidence-199/r5-c2-harness-f9d11bc.jsonl   exit 0
+23:36:14-23:36:22  bun ../_evidence-199/c2-harness-r3-post196.script.ts c2 3 14 17 >> ../_evidence-199/r5-c2-harness-f9d11bc.jsonl   exit 0
+23:36:23-23:37:52  bun ../_evidence-199/c2-harness-r3-post196.script.ts c2 8 14 1 >> ../_evidence-199/r5-c2-harness-f9d11bc.jsonl   exit 0
+23:37:56-23:38:59  bun ../_evidence-199/c2-harness-r3-post196.script.ts c2 8 14 2 >> ../_evidence-199/r5-c2-harness-f9d11bc.jsonl   exit 0
+23:39:00-23:40:10  bun ../_evidence-199/c2-harness-r3-post196.script.ts c2 8 14 3 >> ../_evidence-199/r5-c2-harness-f9d11bc.jsonl   exit 0
+23:40:10-23:41:13  bun ../_evidence-199/c2-harness-r3-post196.script.ts c2 8 14 17 >> ../_evidence-199/r5-c2-harness-f9d11bc.jsonl   exit 0
+23:41:21-23:41:29  bun ../_evidence-199/determinism-post196.script.ts m7 3 14 1 7 >> ../_evidence-199/r5-determinism-f9d11bc.jsonl   exit 0
+23:41:30-23:41:37  bun ../_evidence-199/determinism-post196.script.ts m7 3 14 2 7 >> ../_evidence-199/r5-determinism-f9d11bc.jsonl   exit 0
+23:41:37-23:41:43  bun ../_evidence-199/determinism-post196.script.ts m7 3 14 3 7 >> ../_evidence-199/r5-determinism-f9d11bc.jsonl   exit 0
+23:41:43-23:41:49  bun ../_evidence-199/determinism-post196.script.ts m7 3 14 17 7 >> ../_evidence-199/r5-determinism-f9d11bc.jsonl   exit 0
+23:41:50-23:42:05  bun ../_evidence-199/determinism-post196.script.ts m7 8 14 1 7 >> ../_evidence-199/r5-determinism-f9d11bc.jsonl   exit 0
+23:42:10-23:42:26  bun ../_evidence-199/determinism-post196.script.ts m7 8 14 2 7 >> ../_evidence-199/r5-determinism-f9d11bc.jsonl   exit 0
+23:42:26-23:42:43  bun ../_evidence-199/determinism-post196.script.ts m7 8 14 3 7 >> ../_evidence-199/r5-determinism-f9d11bc.jsonl   exit 0
+23:42:44-23:42:59  bun ../_evidence-199/determinism-post196.script.ts m7 8 14 17 7 >> ../_evidence-199/r5-determinism-f9d11bc.jsonl   exit 0
+23:43:07-23:43:09  bun test src/simulation/conflictDetection.test.ts src/colonist/coolOff.test.ts src/simulation/coolOff.tick.test.ts > ../_evidence-199/r5-bun-test-c2-targeted-f9d11bc.txt 2>&1   exit 0
+23:43:09-23:43:32  bun test > ../_evidence-199/r5-bun-test-full-f9d11bc.txt 2>&1   exit 0
+23:43:32-23:43:32  bun ../_evidence-199/c2-classifier-fixtures.script.ts fixtures > ../_evidence-199/r5-classifier-fixtures-synthetic.jsonl   exit 0 (SYNTHETIC, stdout only)
+23:44:16-23:44:16  bun ../_evidence-199/r5-compare.script.ts compare > ../_evidence-199/r5-compare-f9d11bc.json   exit 1
+          ^ exit 1 = compare-script bug, not a data difference: baseline-74965bf.jsonl stores "days" as the per-day array (Appendix A key collision), so the lookup on days === 14 found no line and saveSha256EqualsAppendixABaseline was null in 8/8; all other comparisons and criteria were true. File kept unchanged.
+23:44:34  (cwd <wt>/_evidence-199) r5-compare-v2.script.ts = copy with only the baseline lookup line changed; git diff --no-index > r5-compare-v2.diff
+23:44:34-23:44:34  bun ../_evidence-199/r5-compare-v2.script.ts compare > ../_evidence-199/r5-compare-f9d11bc-v2.json   exit 0
+23:46:11-23:46:13  (cwd <wt>/_evidence-199) gh run view 51973286220 --repo Mhaizza/ai-space-colony-sim --json headSha,conclusion,jobs > r5-ci-run-51973286220-f9d11bc.json   exit 0  (read-only CI evidence for M8; not a local rerun)
+23:47:28  private-data scan of new files (C:\Users, /c/Users, user folder name, email): 0 matches. Next and last entry: (cwd <wt>/_evidence-199) sha256sum <16 new files> > r5-manifest-sha256.txt; run-log-r5.txt is not changed after this line.

@@ -1,0 +1,13 @@
+diff --git a/r5-compare.script.ts b/r5-compare-v2.script.ts
+index fa440e3..3104afd 100644
+--- a/r5-compare.script.ts
++++ b/r5-compare-v2.script.ts
+@@ -54,7 +54,7 @@ let bad = 0;
+ const find = (arr: J[], x: J) => arr.find((y) => y.colonists === x.colonists && y.seed === x.seed && y.days === x.days);
+ 
+ const harness = H.map((x) => {
+-  const r3 = find(H3, x), r2 = find(H2, x), bl = find(BL, x);
++  const r3 = find(H3, x), r2 = find(H2, x), bl = BL.find((y) => y.colonists === x.colonists && y.seed === x.seed); // v2: baseline-74965bf.jsonl "days" is the per-day array (Appendix A key collision), so match on colonists + seed only
+   const d3 = r3 ? diffs(drop(x, ["wallMs", "base"]), drop(r3, ["wallMs", "base"])) : ["missing r3 line"];
+   const [a2, b2, only2] = r2 ? common(drop(x, ["wallMs", "base"]), drop(r2, ["wallMs", "base"])) : [null, null, []];
+   const d2 = r2 ? diffs(a2, b2) : ["missing r2 line"];

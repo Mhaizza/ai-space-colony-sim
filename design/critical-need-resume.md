@@ -1,9 +1,9 @@
 # Design — A Critical-Need Goal Runs to Satisfaction Before the Parked Goal Resumes (#199)
 
-**Version:** 0.3.2 (draft for review; v0.3.1 + owner decision of 2026-12-26 04:15 ICT recorded in §4.4 and MPT Reviewer round 4 P3 recorded as non-blocking limits, §12 — v0.3.2 adds §4.4 and §12, so line numbers quoted in §9–§11 refer to v0.3.1 and are shifted below line 154; v0.3.0 + MPT Reviewer round 3 P3 fixes, §11; v0.2.0 + round 2 fixes, §10; round 1 fixes, §9)
+**Version:** 0.3.3 (draft for review; v0.3.2 + §5.4 re-measure point 1 run on `main` `f9d11bc` after #196, §13 — v0.3.3 adds §13 and short update notes in the header, §4.4, §5.4 plan item 1 and §12, which shift later line numbers by a few lines; line numbers quoted in §9–§12 are those of their own versions; v0.3.2 = v0.3.1 + owner decision of 2026-12-26 04:15 ICT recorded in §4.4 and MPT Reviewer round 4 P3 recorded as non-blocking limits, §12 — v0.3.2 adds §4.4 and §12, so line numbers quoted in §9–§11 refer to v0.3.1 and are shifted below line 154; v0.3.0 + MPT Reviewer round 3 P3 fixes, §11; v0.2.0 + round 2 fixes, §10; round 1 fixes, §9)
 **Phase:** Phase 3 — Stage 3 (critical-edge oscillation)
-**Status:** Draft — design and baseline only. No `prototype/` file is changed by this document. **v0.3.2:** the owner chose R-A (critical need only) and Q1–Q7 as proposed in §4.3 on 2026-12-26 04:15 ICT (§4.4). That is a design decision, not an implementation: R-A is **not implemented and not measured**, ADR-30 stays **Proposed** until an exact PR is separately approved, ADR-28 is not edited, M8 stays **BLOCKED**, and #196 implementation comes before #199 after a separate approval. No code is approved by this document.
-**Author:** MPT Developer (OpenBot), work orders D-199, D-199-R2, D-199-R3, D-199-R4 and D-199-R5
+**Status:** Draft — design and baseline only. No `prototype/` file is changed by this document. **v0.3.2:** the owner chose R-A (critical need only) and Q1–Q7 as proposed in §4.3 on 2026-12-26 04:15 ICT (§4.4). That is a design decision, not an implementation: R-A is **not implemented and not measured**, ADR-30 stays **Proposed** until an exact PR is separately approved, ADR-28 is not edited, M8 stays **BLOCKED**, and #196 implementation comes before #199 after a separate approval. No code is approved by this document. **v0.3.3:** #196 is merged (`main` `f9d11bc`, PR #206) and merged into this branch; §5.4 re-measure **point 1 is done** (§13): all 8 harness and 8 determinism runs on `f9d11bc` are identical to `74965bf` except wall-clock time, every Gate C2 row is met as before, and M8 is now supported by CI run 51973286220 at `f9d11bc` (tsc + Vitest success; CI evidence, not a local run). Point 2 (after #199 code) is not done; #199 code still needs its own approval.
+**Author:** MPT Developer (OpenBot), work orders D-199, D-199-R2, D-199-R3, D-199-R4, D-199-R5 and D-199-POST196-BASELINE
 **Tracks:** GitHub issue #199. Related: #193 / ADR-28 (merged as #201, where this pattern was noticed: `design/blocked-candidate-interruption.md` §5.4, §9), #176 (C2 merged as #202 — not touched here), #196 (separate design, holds ADR number 0029).
 **Authority (treated as authoritative):** ADR-01 (priority resolution; "Low: colonist continues current task but seeks satisfaction at next available opportunity"; "Critical: colonist overrides shift assignment and immediately seeks satisfaction"; tier 1 override, no exceptions), ADR-02 (condition-triggered, never clock-triggered), ADR-28 (D1 interruption and D2 suspension resolution use the same actionability predicate; D3 tier-1 exception; D6 no state, v9 unchanged, same-build replay only), `design/decision-loop.md` v0.2.0 §2 trigger 6 and §10, `design/goal-system.md` (Interrupted = suspend, not destroy; Risk 3), `design/needs-system.md` P3.
 
@@ -176,6 +176,8 @@ What this means for this document:
 
 Still **not** done or approved: any `prototype/` code, the S2 test change (§6 item 2), the decision-loop amendment (§4.2), the re-measure runs (§5.4), Vitest (M8 **BLOCKED**), and Accepted status for ADR-30. #199 implementation waits for #196's implementation and then for its own separate approval.
 
+**Update v0.3.3 (D-199-POST196-BASELINE):** #196's implementation is merged (`f9d11bc`, PR #206) and the §5.4 point-1 re-measure is done (§13, no difference from `74965bf`). Still not done or approved: any `prototype/` code for #199, the S2 test change, the decision-loop amendment, re-measure point 2, a local Vitest run, the ADR-28 revision entry and Accepted status for ADR-30. #199 code still needs its own separate approval.
+
 ## 5. Baseline on `74965bf` (run)
 
 ### 5.1 Tests and types
@@ -268,7 +270,7 @@ v0.1.0 reported only M1, M1a, M5 and M6 here; the full Gate C2 baseline is §5.4
 No offer expired in any baseline run. The harness also counts expiries where, at the start of that tick, the initiator's suspended goal named the same responder (`relatedColonistId`) — the offer-backed goal parked behind an interruption: 0 in all runs. Why it matters for #199: offer expiry is "reachable when a suspension outlasts the timeout" (`tick.ts:1069`), and R-A makes critical-need holds longer, so an offer-backed voluntary goal parked behind a full meal or sleep can expire where today it would have resumed. This count is re-measured at both points below.
 
 **Re-measure plan (two points, same scripts, seeds, sizes, days):**
-1. **After #196 merges to `main`** (before any #199 code): run `c2-harness.script.ts` ×8 (or `c2-harness-r3.script.ts` — equal to the R2 output in the 8 natural runs for the first-Confrontation path, M3 and the colony counts only (§5.4 Scope, R3-C); its M2 / M4b-1 / M4b-2 / M4 branches rest on code reading and synthetic fixtures, not on natural runs (v0.3.2, review R4-B) — plus the synthetic fixture script), `determinism.script.ts` ×8, the #170 block, the targeted C2 tests, the full suite and tsc on the merge commit; compare with this section. #196 is intended not to change behaviour, so identical final-save SHA-256 for all eight runs is the expected result; any difference is reported before #199 code starts.
+1. **After #196 merges to `main`** (before any #199 code): run `c2-harness.script.ts` ×8 (or `c2-harness-r3.script.ts` — equal to the R2 output in the 8 natural runs for the first-Confrontation path, M3 and the colony counts only (§5.4 Scope, R3-C); its M2 / M4b-1 / M4b-2 / M4 branches rest on code reading and synthetic fixtures, not on natural runs (v0.3.2, review R4-B) — plus the synthetic fixture script), `determinism.script.ts` ×8, the #170 block, the targeted C2 tests, the full suite and tsc on the merge commit; compare with this section. #196 is intended not to change behaviour, so identical final-save SHA-256 for all eight runs is the expected result; any difference is reported before #199 code starts. **Done in v0.3.3 (§13)** on the merge commit `01388dd` (prototype tree = `f9d11bc`): no difference in any field except wall-clock time; tsc and Vitest from CI run 51973286220 at `f9d11bc`, not locally.
 2. **After the #199 implementation** (code commit vs. its own base = point 1's commit): the same set, plus §5.2's Appendix A table, the §5.3 per-colonist observer and the hold checks of §6 item 1. Every C2 row must still be met; M1/M1a/M4b/offer expiry changes are reported even when within limits. If #170 seed 26 fails, §6 item 7 applies.
 The scripts import from `prototype/src` by relative path and use only `tick`, `createColonyState`, `serialize`, `coolOffAnchor`, tuning and `checkColonyDeterminism`; if any of those signatures changes, the script change is reported with the run.
 
@@ -369,6 +371,55 @@ The "remain proposals" sentences at the end of §9, §10 and §11 are kept as hi
 | R4-C fixture tagged `negative` asserts positive counts | §5.4 fixtures paragraph (Label note), §8 | explained; by-kind split re-read as 10 / 10 / 15; pass/fail unaffected; jsonl and script unchanged | read (`r4-classifier-fixtures-synthetic.jsonl:33`, `c2-classifier-fixtures-r4.script.ts:121-124`) |
 
 Still not done: implementation (after #196's implementation and a separate approval), the work-time measurement, the §5.4 re-measure runs, Vitest (M8 **BLOCKED**), ADR-30 acceptance, the ADR-28 revision entry.
+
+**Update v0.3.3:** §5.4 re-measure point 1 is now done (§13); M8 is supported by CI evidence at `f9d11bc` (local Vitest still not run). The rest of the list above is still not done.
+
+## 13. Re-measure point 1 after #196 — `f9d11bc` (v0.3.3, work order D-199-POST196-BASELINE; run)
+
+**What was measured.** `origin/main` `f9d11bca4ba9cf26c44562a64d39ace7c5c6f3f8` (#196, PR #206) was merged into this branch with `--no-ff` (merge `01388dd4b50480cc51a0a423de8d35c3d3eef218`; parents `38235806` and `f9d11bc`). After the merge, `HEAD:prototype` is the same tree as `f9d11bc:prototype` (`git diff --quiet f9d11bc HEAD -- prototype` exit 0), and `git diff --name-status f9d11bc HEAD` lists only ADR-30, this file and `_evidence-199/*` (all `A`). So the runs below measure `f9d11bc`'s prototype, with no #199 code. Raw output and commands: `_evidence-199/r5-*`, `run-log-r5.txt`.
+
+**Scripts.** `c2-harness-r3-post196.script.ts` and `determinism-post196.script.ts` are new copies of `c2-harness-r3.script.ts` and `determinism.script.ts` that change only the `base` label `"74965bf"` → `"f9d11bc"` (`r5-script-copies.diff`); the original scripts are unchanged. `prototype/src/config` and `_evidence-199/c2-classifier.ts` are unchanged between `74965bf` and `f9d11bc`. The scripts' prototype imports (`tick`, `createColonyState`, `serialize`, `coolOffAnchor`, tuning, `checkColonyDeterminism`) ran without change (§5.4, last paragraph).
+
+**Comparison (`r5-compare-v2.script.ts` → `r5-compare-f9d11bc-v2.json`, `differencesOrUnmet: 0`).**
+- Harness, 8/8 runs (seeds 1, 2, 3, 17 × 3 and 8 colonists × 14 days): every field equal to `r3-c2-harness-74965bf.jsonl` except `wallMs` and `base`; every common field equal to the R2 output `c2-harness-74965bf.jsonl` (fields present in only one: `harness`, `C2.M2_detail`, as in §5.4); final-save SHA-256 equal to Appendix A's `baseline-74965bf.jsonl` in 8/8.
+- Determinism, 8/8 (`checkColonyDeterminism(seed, size, 14, 7)`): every field equal to `determinism-74965bf.jsonl` except `wallMs` and `base`; all five checks true.
+- The first compare run (`r5-compare.script.ts` → `r5-compare-f9d11bc.json`, exit 1, 8 "unmet") was a bug in the compare script only: it looked up `baseline-74965bf.jsonl` by `days === 14`, but that file stores `days` as the per-day array, so the Appendix A lookup found no line. `r5-compare-v2.script.ts` changes only that lookup (colonists + seed; `r5-compare-v2.diff`). Both outputs are kept; neither file was edited after it was written.
+
+| colonists / seed | final-save SHA-256 (first 12) | = `74965bf` | Confrontations | M1 (days 3–14) | M1a max | M3 entries / without negative event | offers created / accepted / friction declines / no-friction declines / **expired** / cancelled | expired behind suspension |
+|---|---|---|---|---|---|---|---|---|
+| 3 / 1 | `d08940b65947` | yes | 1 | 0.028 | 0.333 | 8 / 0 | 53 / 13 / 31 / 0 / **0** / 9 | 0 |
+| 3 / 2 | `cf7df946e3e2` | yes | 1 | 0.028 | 0.333 | 10 / 0 | 52 / 4 / 41 / 0 / **0** / 7 | 0 |
+| 3 / 3 | `18b544fe66c4` | yes | 1 | 0.028 | 0.333 | 8 / 0 | 52 / 5 / 36 / 0 / **0** / 11 | 0 |
+| 3 / 17 | `5672dad7c266` | yes | 0 | 0.000 | 0 | 0 / 0 | 51 / 8 / 38 / 0 / **0** / 5 | 0 |
+| 8 / 1 | `2fe4673ddeb6` | yes | 18 | 0.188 | 0.625 | 60 / 0 | 127 / 16 / 74 / 0 / **0** / 37 | 0 |
+| 8 / 2 | `5aef73a5dd3e` | yes | 18 | 0.188 | 0.500 | 42 / 0 | 123 / 16 / 68 / 0 / **0** / 39 | 0 |
+| 8 / 3 | `7a5c9980131e` | yes | 18 | 0.188 | 0.375 | 56 / 0 | 129 / 15 / 78 / 0 / **0** / 36 | 0 |
+| 8 / 17 | `043123134799` | yes | 14 | 0.146 | 0.375 | 38 / 0 | 132 / 19 / 71 / 0 / **0** / 42 | 0 |
+
+**Gate C2 rows on `f9d11bc`** (criteria text and line numbers as §5.4; `design/confrontation-runaway-fix.md` lines 255–277 are byte-identical at `74965bf` and `f9d11bc` — #196 changed that file only at lines 3–5, 7 and after 314, with the same line count above line 315):
+
+| # | Status on `f9d11bc` | Evidence |
+|---|---|---|
+| M1 | met, same values as `74965bf` | harness, table above |
+| M1a | met, same values | harness |
+| M2 | met: targeted tests 56/56 pass; harness 0 in 8/8 | `r5-bun-test-c2-targeted-f9d11bc.txt`; harness |
+| M3 | met: 0 entries without a negative event in 8/8 | harness |
+| M4 | met by tests (56/56 targeted pass); harness supplement 0 qualifying ticks, 0 violations in 8/8 (no evidence either way, as §5.4) | targeted tests; harness |
+| M4b-1 | reported: 0 in 8/8 (every Confrontation the first on its pair: 1 / 1 / 1 / 0 and 18 / 18 / 18 / 14) | harness |
+| M4b-2 | reported: 0 in 8/8 | harness |
+| M4c | met by tests (`coolOff.tick.test.ts` (g), part of the 56) | targeted tests |
+| M5 | met: 0 pairs at −100 on day 14 in 8/8 | harness |
+| M6 | met: 18 + 18 + 18 + 14 = 68 at 8 colonists | harness |
+| M7 | met: all five checks true ×8 | `r5-determinism-f9d11bc.jsonl` |
+| M8 | **met by CI evidence, not locally**: GitHub Actions run 51973286220, `headSha` `f9d11bca…`, conclusion `success`, job "Prototype (tsc + vitest)" with steps "Type-check (tsc)" and "Test (vitest)" `success` (`r5-ci-run-51973286220-f9d11bc.json`), and the merge commit's `prototype/` tree is byte-identical to `f9d11bc`'s. Local: `bun test` 881 pass / 1 skip / 0 fail (32 files; 846 at `74965bf` — the new tests are #196's); #170 block 5/5 pass. Local tsc and Vitest were **not run** (they would need the clone's `node_modules`, not allowed; §8 still applies to local runs) | CI; `r5-bun-test-full-f9d11bc.txt`, `r5-bun-test-170-f9d11bc.txt` |
+| M9 | met: seed 2 at 3 colonists, final tick 20,160, no throw (no throw in 8/8) | harness |
+| Offer expiry | 0 expired and 0 expired behind a suspension in 8/8, same as `74965bf` | harness |
+
+**Synthetic fixtures.** `c2-classifier-fixtures.script.ts fixtures` → `r5-classifier-fixtures-synthetic.jsonl`: 31/31 pass (8 positive / 9 negative / 14 boundary), byte-identical to `r3-classifier-fixtures-synthetic.jsonl`. The R4 35-case script was not re-run (not in the work order; the classifier is unchanged).
+
+**R4-C note (read from raw, v0.3.3).** Counting the `kind` tags in `r4-classifier-fixtures-synthetic.jsonl` (35 case lines + 1 summary line; in memory, file not changed) gives exactly 9 `positive` / 11 `negative` / 15 boundary, so the §5.4 "9 positive / 11 negative / 15 boundary" is the split **by tag**. Line 33 (`R4-M3-M4b1-responderNotInterruptible-is-friction`) is tagged `negative` but expects `M3_hostileEntries: 1`, `M4b1: 1` and `declinesSincePrev: 1`; read as "positive-asserting", the split is 10 / 10 / 15. Both readings are kept, and pass/fail (35/35) is the same.
+
+**Not done in this round:** any #199 code or `prototype/` change, 28-day runs, re-measure point 2, a local tsc or Vitest run, the decision-loop amendment, the ADR-28 revision entry. ADR-30 stays **Proposed**.
 
 ## Appendix A — harness script (run from `wt-design-199/prototype`)
 
