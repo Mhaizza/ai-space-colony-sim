@@ -95,7 +95,7 @@ import {
   resumeExecution,
   type Execution,
 } from "../task/execution.js";
-import { appendTickRecords, type DecisionLog, type EventLog } from "../records/logs.js";
+import { appendTickRecords, appendTickRecordsOwned, type DecisionLog, type EventLog, type RunOwnedLogs } from "../records/logs.js";
 
 /**
  * The complete, explicit simulation state — everything tick() reads or writes across calls.
@@ -382,9 +382,24 @@ function validateColonistRuntime(
  * Also the one place this tick's events are committed to the append-only logs (Build Step 9):
  * `state.eventLog`/`state.decisionLog` passed in are the PRIOR logs, unappended — this appends
  * `events` on top via logs.ts (which owns what a record is), keyed to `state.clock.tick`.
+ *
+ * #196 B-run: with `owned` (only ever passed by run() through tickOwned), the PRIOR logs must be
+ * run()'s own arrays, and the records are appended to them in place (appendTickRecordsOwned);
+ * the public tick() passes null and keeps the copy-on-append contract of appendTickRecords.
  */
-function finish(state: SimulationState, events: readonly TickEvent[]): TickResult {
-  const { eventLog, decisionLog } = appendTickRecords(state.eventLog, state.decisionLog, state.clock.tick, events);
+function finish(state: SimulationState, events: readonly TickEvent[], owned: RunOwnedLogs | null): TickResult {
+  let eventLog: EventLog;
+  let decisionLog: DecisionLog;
+  if (owned === null) {
+    ({ eventLog, decisionLog } = appendTickRecords(state.eventLog, state.decisionLog, state.clock.tick, events));
+  } else {
+    if (state.eventLog !== owned.eventLog || state.decisionLog !== owned.decisionLog) {
+      throw new Error("tickOwned: the state's logs are not the run-owned arrays");
+    }
+    appendTickRecordsOwned(owned, state.clock.tick, events);
+    eventLog = owned.eventLog;
+    decisionLog = owned.decisionLog;
+  }
   const withLogs: SimulationState = {
     ...state,
     eventLog,
@@ -597,6 +612,20 @@ export function abandonOfferBackedGoalSlots(
 }
 
 export function tick(state: SimulationState, deltaTicks: number): TickResult {
+  return stepTick(state, deltaTicks, null);
+}
+
+/**
+ * INTERNAL to run() (#196 B-run): one tick() step whose records are appended in place to
+ * run()'s own arrays. `state.eventLog`/`state.decisionLog` must BE `owned.eventLog`/`owned.decisionLog`
+ * (checked in finish). The returned state shares those arrays, so it must never leave run()
+ * except as run()'s final state. Every other caller uses the public, copy-on-append tick().
+ */
+export function tickOwned(state: SimulationState, deltaTicks: number, owned: RunOwnedLogs): TickResult {
+  return stepTick(state, deltaTicks, owned);
+}
+
+function stepTick(state: SimulationState, deltaTicks: number, owned: RunOwnedLogs | null): TickResult {
   if (deltaTicks !== BASE_TICKS_PER_STEP) {
     throw new Error(
       `tick() only accepts deltaTicks === BASE_TICKS_PER_STEP (${BASE_TICKS_PER_STEP}); got ${deltaTicks}. ` +
@@ -1376,5 +1405,6 @@ export function tick(state: SimulationState, deltaTicks: number): TickResult {
       socialOffers,
     },
     events,
+    owned,
   );
 }

@@ -1,0 +1,191 @@
+# UNCHANGED R5 scanner (in memory, no writes) on scan-fixtures-impl with copy-scan-allowlist-impl.json
+{
+ "mode": "fixtures",
+ "scanner": "copy-scan-r5",
+ "dir": "scan-fixtures-impl",
+ "expectations": 18,
+ "met": 10,
+ "unmet": 8,
+ "result": "EXPECTATIONS UNMET",
+ "results": [
+  {
+   "file": "logs.impl-owned.fixture.ts",
+   "line": 10,
+   "expect": "expect-allowed slice",
+   "got": [
+    "slice:allowed:run-owned-init (F3-a)"
+   ],
+   "pass": true
+  },
+  {
+   "file": "logs.impl-owned.fixture.ts",
+   "line": 12,
+   "expect": "expect-allowed slice",
+   "got": [
+    "slice:allowed:run-owned-init (F3-a)"
+   ],
+   "pass": true
+  },
+  {
+   "file": "logs.impl-owned.fixture.ts",
+   "line": 14,
+   "expect": "expect slice#over-count",
+   "got": [
+    "slice:FAIL (over-count: occurrence 2 > allowed n=1)"
+   ],
+   "pass": true
+  },
+  {
+   "file": "logs.impl-owned.fixture.ts",
+   "line": 21,
+   "expect": "expect-allowed loop",
+   "got": [
+    "loop:allowed:run-owned-append (F3-b')"
+   ],
+   "pass": true
+  },
+  {
+   "file": "logs.impl-owned.fixture.ts",
+   "line": 23,
+   "expect": "expect-allowed push",
+   "got": [
+    "push:allowed:run-owned-append (F3-b')"
+   ],
+   "pass": true
+  },
+  {
+   "file": "logs.impl-owned.fixture.ts",
+   "line": 26,
+   "expect": "expect push#loop-position",
+   "got": [
+    "push:FAIL (loop-position: inLoop=false, allowed inLoop=true)"
+   ],
+   "pass": true
+  },
+  {
+   "file": "logs.impl-owned.fixture.ts",
+   "summary": true,
+   "findings": 6,
+   "fail": 2,
+   "scanResult": "FAIL"
+  },
+  {
+   "file": "run.impl-closure.fixture.ts",
+   "line": 14,
+   "expect": "expect call-outside-run-only#guarded",
+   "got": [
+    "call-outside-run-only:FAIL (guarded F3-d/replay/inspector call reachable from the per-tick closure) via run -> serialize"
+   ],
+   "pass": true
+  },
+  {
+   "file": "run.impl-closure.fixture.ts",
+   "line": 22,
+   "expect": "expect call-outside-run-only#guarded",
+   "got": [
+    "call-outside-run-only:reported:F3-d"
+   ],
+   "pass": false
+  },
+  {
+   "file": "run.impl-closure.fixture.ts",
+   "line": 27,
+   "expect": "expect call-outside-run-only#guarded",
+   "got": [
+    "call-outside-run-only:reported:F3-d"
+   ],
+   "pass": false
+  },
+  {
+   "file": "run.impl-closure.fixture.ts",
+   "line": 42,
+   "expect": "expect-allowed call-outside-run-only",
+   "got": [
+    "call-outside-run-only:reported:F3-d"
+   ],
+   "pass": true
+  },
+  {
+   "file": "run.impl-closure.fixture.ts",
+   "summary": true,
+   "findings": 4,
+   "fail": 1,
+   "scanResult": "FAIL"
+  },
+  {
+   "file": "run.impl-generic-optional.fixture.ts",
+   "line": 12,
+   "expect": "expect call-outside-run-only#guarded",
+   "got": [],
+   "pass": false
+  },
+  {
+   "file": "run.impl-generic-optional.fixture.ts",
+   "line": 14,
+   "expect": "expect call-outside-run-only#guarded",
+   "got": [],
+   "pass": false
+  },
+  {
+   "file": "run.impl-generic-optional.fixture.ts",
+   "line": 16,
+   "expect": "expect call-outside-run-only#guarded",
+   "got": [],
+   "pass": false
+  },
+  {
+   "file": "run.impl-generic-optional.fixture.ts",
+   "line": 24,
+   "expect": "expect call-outside-run-only#guarded",
+   "got": [],
+   "pass": false
+  },
+  {
+   "file": "run.impl-generic-optional.fixture.ts",
+   "line": 29,
+   "expect": "expect-allowed call-outside-run-only",
+   "got": [],
+   "pass": false
+  },
+  {
+   "file": "run.impl-generic-optional.fixture.ts",
+   "summary": true,
+   "findings": 0,
+   "fail": 0,
+   "scanResult": "PASS"
+  },
+  {
+   "file": "run.impl-jsonvalueequal.fixture.ts",
+   "line": 7,
+   "expect": "expect call-outside-run-only#guarded",
+   "got": [
+    "call-outside-run-only:FAIL (guarded F3-d/replay/inspector call reachable from the per-tick closure) via tick -> jsonValueEqual"
+   ],
+   "pass": true
+  },
+  {
+   "file": "run.impl-jsonvalueequal.fixture.ts",
+   "line": 12,
+   "expect": "expect call-outside-run-only#guarded",
+   "got": [],
+   "pass": false
+  },
+  {
+   "file": "run.impl-jsonvalueequal.fixture.ts",
+   "line": 17,
+   "expect": "expect-allowed call-outside-run-only",
+   "got": [
+    "call-outside-run-only:reported:F3-d"
+   ],
+   "pass": true
+  },
+  {
+   "file": "run.impl-jsonvalueequal.fixture.ts",
+   "summary": true,
+   "findings": 2,
+   "fail": 1,
+   "scanResult": "FAIL"
+  }
+ ]
+}
+fixtures scan-fixtures-impl: 4 files, 18 expectations, 10 met, 8 unmet

@@ -12,12 +12,11 @@
 // pre-C2 measurements: #176 C1 is on main, C2 waits for ADR-26. They describe the current
 // build and are not calibration targets — do not tune against them.
 
-import { BASE_TICKS_PER_STEP, TICKS_PER_DAY } from "../config/constants.js";
-import { deriveRelationshipState } from "../colonist/relationships.js";
+import { TICKS_PER_DAY } from "../config/constants.js";
 import { deserialize, serialize } from "../core/serialization.js";
 import { verifyReplay, type ReplayResult } from "../replay/replay.js";
-import { run } from "../simulation/run.js";
-import { tick, type SimulationState, type TickEvent } from "../simulation/tick.js";
+import { run, type RunCopyStats, type RunObserver } from "../simulation/run.js";
+import type { SimulationState } from "../simulation/tick.js";
 import { createColonyState } from "./colonyFixture.js";
 
 /** Counts for one in-game day: clock ticks ((day - 1) * TICKS_PER_DAY, day * TICKS_PER_DAY]. */
@@ -69,6 +68,10 @@ export interface ColonyHealthRun {
   /** First clock tick at whose end world.foodStock is 0; null if food never ran out. */
   readonly foodOutTick: number | null;
   readonly finalState: SimulationState;
+  /** #196 H1: ms run() spent on its one up-front copy of both logs; null without `now`. Counted inside day 1's wallMs too. */
+  readonly initMs: number | null;
+  /** #196 H1: run()'s copy counters (F3); measurement only. */
+  readonly copyStats: RunCopyStats | null;
 }
 
 const UTF8 = new TextEncoder();
@@ -78,29 +81,30 @@ export function saveByteLength(save: string): number {
   return UTF8.encode(save).length;
 }
 
-function pairExtremes(state: SimulationState): { pairs: number; min: number; max: number; hostile: number } {
-  let pairs = 0;
-  let min = Infinity;
-  let max = -Infinity;
-  let hostile = 0;
-  for (const inner of Object.values(state.relationships.pairs)) {
-    for (const record of Object.values(inner)) {
-      pairs++;
-      for (const affinity of [record.minTowardMaxAffinity, record.maxTowardMinAffinity]) {
-        if (affinity < min) min = affinity;
-        if (affinity > max) max = affinity;
-        const named = deriveRelationshipState(affinity);
-        if (named === "hostile" || named === "fractured") hostile++;
-      }
-    }
-  }
-  return pairs === 0 ? { pairs, min: 0, max: 0, hostile } : { pairs, min, max, hostile };
+type DayCounts = {
+  events: number; decisions: number; higherPriorityConditions: number; suspensionOverflows: number; blockages: number;
+  completions: number; socialOffersCreated: number; socialOffersResolved: number; socialOffersAccepted: number; confrontations: number;
+};
+
+function emptyDayCounts(): DayCounts {
+  return {
+    events: 0, decisions: 0, higherPriorityConditions: 0, suspensionOverflows: 0, blockages: 0, completions: 0,
+    socialOffersCreated: 0, socialOffersResolved: 0, socialOffersAccepted: 0, confrontations: 0,
+  };
 }
 
 /**
- * Runs `initial` forward `days` whole in-game days, one tick() per BASE_TICKS_PER_STEP exactly
- * as run() does, and returns per-day counts. Pure with respect to `initial`. The resulting
- * final state is identical to run(initial, days * TICKS_PER_DAY).finalState.
+ * Runs `initial` forward `days` whole in-game days and returns per-day counts. #196 H1
+ * (design/event-log-copy-performance.md §4.1): ONE run() call with an observer, so both logs are
+ * copied once up front (B-run) instead of once per tick. The observer sees only detached
+ * projections (clock, food, cloned events per step; plain numbers per day), never the state or a
+ * log. Pure with respect to `initial`. The final state is run(initial, days * TICKS_PER_DAY).finalState.
+ *
+ * wallMs (§4.1 rule 6): a day starts with now() just before run() (day 1) or as the last statement
+ * of the previous onBoundary, and ends with now() as the first statement of the day-end onStep.
+ * The relationship extrema and the optional save size are computed inside run() between that
+ * onStep and onBoundary, so they stay outside wallMs. Day 1 also holds run()'s up-front log copy,
+ * which run() times on its own (`initMs`, reported separately and not subtracted).
  */
 export function runColonyHealth(initial: SimulationState, options: ColonyHealthOptions): ColonyHealthRun {
   const { days, measureSaveEachDay = false, now } = options;
@@ -109,23 +113,28 @@ export function runColonyHealth(initial: SimulationState, options: ColonyHealthO
     throw new Error(`runColonyHealth starts on a day boundary; clock.tick ${initial.clock.tick} is not a multiple of ${TICKS_PER_DAY}`);
   }
   const startDay = initial.clock.tick / TICKS_PER_DAY;
-  let state = initial;
   let foodOutTick: number | null = initial.world.foodStock === 0 ? initial.clock.tick : null;
   const out: DayHealth[] = [];
+  let d = 1;
+  let fedAtStart = initial.world.foodStock > 0;
+  let counts = emptyDayCounts();
+  let confrontingPairs = new Set<string>();
+  let started: number | undefined;
+  let ended: number | undefined;
+  let initMs: number | null = null;
+  let copyStats: RunCopyStats | null = null;
 
-  for (let d = 1; d <= days; d++) {
-    const fedAtStart = state.world.foodStock > 0;
-    const counts = {
-      events: 0, decisions: 0, higherPriorityConditions: 0, suspensionOverflows: 0, blockages: 0, completions: 0,
-      socialOffersCreated: 0, socialOffersResolved: 0, socialOffersAccepted: 0, confrontations: 0,
-    };
-    const confrontingPairs = new Set<string>();
-    const started = now?.();
-    for (let i = 0; i < TICKS_PER_DAY / BASE_TICKS_PER_STEP; i++) {
-      const result = tick(state, BASE_TICKS_PER_STEP);
-      state = result.state;
-      if (foodOutTick === null && state.world.foodStock === 0) foodOutTick = state.clock.tick;
-      for (const event of result.events as readonly TickEvent[]) {
+  const observer: RunObserver = {
+    boundaryTicks: TICKS_PER_DAY,
+    measureSaveBytes: measureSaveEachDay,
+    ...(now === undefined ? {} : { now }),
+    onRunStart: (p) => {
+      initMs = p.initMs;
+    },
+    onStep: (p) => {
+      if (p.tick % TICKS_PER_DAY === 0) ended = now?.();
+      if (foodOutTick === null && p.foodStock === 0) foodOutTick = p.tick;
+      for (const event of p.events) {
         counts.events++;
         switch (event.kind) {
           case "decision": counts.decisions++; break;
@@ -147,27 +156,40 @@ export function runColonyHealth(initial: SimulationState, options: ColonyHealthO
           default: break;
         }
       }
-    }
-    const wallMs = started === undefined || now === undefined ? null : now() - started;
-    const fedAtEnd = state.world.foodStock > 0;
-    const extremes = pairExtremes(state);
-    out.push({
-      day: startDay + d,
-      foodPhase: fedAtEnd ? "fed" : fedAtStart ? "transition" : "foodOut",
-      foodStockAtDayEnd: state.world.foodStock,
-      ...counts,
-      pairsConfronting: confrontingPairs.size,
-      pairsWithRecord: extremes.pairs,
-      minAffinity: extremes.min,
-      maxAffinity: extremes.max,
-      hostileOrFracturedDirections: extremes.hostile,
-      eventLogRecords: state.eventLog.length,
-      decisionLogRecords: state.decisionLog.length,
-      saveBytes: measureSaveEachDay ? saveByteLength(serialize(state)) : null,
-      wallMs,
-    });
-  }
-  return { colonists: initial.colonists.length, days: out, foodOutTick, finalState: state };
+    },
+    onBoundary: (p) => {
+      const wallMs = started === undefined || ended === undefined ? null : ended - started;
+      const fedAtEnd = p.foodStock > 0;
+      out.push({
+        day: startDay + d,
+        foodPhase: fedAtEnd ? "fed" : fedAtStart ? "transition" : "foodOut",
+        foodStockAtDayEnd: p.foodStock,
+        ...counts,
+        pairsConfronting: confrontingPairs.size,
+        pairsWithRecord: p.relationshipExtrema.pairs,
+        minAffinity: p.relationshipExtrema.minAffinity,
+        maxAffinity: p.relationshipExtrema.maxAffinity,
+        hostileOrFracturedDirections: p.relationshipExtrema.hostileOrFracturedDirections,
+        eventLogRecords: p.eventLogLength,
+        decisionLogRecords: p.decisionLogLength,
+        saveBytes: p.saveBytes,
+        wallMs,
+      });
+      d++;
+      fedAtStart = fedAtEnd;
+      counts = emptyDayCounts();
+      confrontingPairs = new Set<string>();
+      ended = undefined;
+      started = now?.();
+    },
+    onRunEnd: (stats) => {
+      copyStats = stats;
+    },
+  };
+
+  started = now?.();
+  const result = run(initial, days * TICKS_PER_DAY, observer);
+  return { colonists: initial.colonists.length, days: out, foodOutTick, finalState: result.finalState, initMs, copyStats };
 }
 
 /** Per-colonist-per-day means over a set of days; null when the set is empty. */

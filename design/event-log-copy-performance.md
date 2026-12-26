@@ -598,6 +598,7 @@ interface RunObserver {
    - **Init cost (R3, N5).** Day 1's `wallMs` starts before `run()`, so it also holds the F3-a copy of `initial`'s logs (§4 step 1). That copy is O(L₀) and is not 0 when `initial` is not empty, for example `continueRun` after a load, or the harness started from a saved state.
      - `run()` times that copy itself and gives it to the observer once, before the first `onStep`, as `initMs` together with `L₀e`/`L₀d` (for example in an `onRunStart` projection; the name is fixed in the code phase).
      - The harness reports `initMs` as its own field and does **not** subtract it from day 1.
+     - **Owner ruling A (26 Dec 2026 16:53 ICT, D-196-IMPLEMENT-A).** `run()` does **not** call the clock for the init copy when **both** `initial.eventLog.length === 0` and `initial.decisionLog.length === 0`; then `initMs = 0` when a clock is given (null without one). The copy itself is still made: both run-owned arrays are created before the first step of every `run(x, n > 0)`, never skipped and never an alias, also for empty logs. `run(x, 0)` returns `x` itself with no copy. When either log is non-empty, the copy is timed with the same clock and reported as `initMs`, still not subtracted from day 1. Reason: the existing harness test with a fake clock (`colonyHealth.test.ts`, fresh colony, day-1 `wallMs` = 5) must keep its expected value; a fresh colony has nothing to copy. No-clock determinism, null semantics and the day-1 boundaries above are unchanged.
      - F1/F2 never use day 1 (§5), so the init copy cannot move the flat check.
      - At base, the same copy of 105–196k records takes 2.1–6.8 ms on this machine (§2.8).
 7. **Without an observer** `run()` builds no projection at all, so `main.ts`, `verifyReplay` and `checkColonyDeterminism` do no extra work.
@@ -959,3 +960,14 @@ R6 changes text only, in this file. The line numbers in §8.3 are those of the R
 **From reading only (R6):** `copy-scan-r5.script.ts:275`, `:307` and `:400`, and `jsonValueEqual` at `core/serialization.ts:726` on 74965bf, to confirm the R5-1/R5-2 findings.
 
 **Not tested:** everything listed in §8.3, plus any B-run, H1 or gate run after the owner's decision.
+
+### 8.5 Implementation (D-196-IMPLEMENT-A): owner ruling A and limits
+
+- **Ruling A (owner, 26 Dec 2026 16:53 ICT).** The first implementation attempt stopped on a conflict between §4.1 rule 6 (time the init copy; day 1 starts before `run()`) and the existing test `colonyHealth.test.ts` (fake clock, fresh colony, day-1 `wallMs` = 5; timing the empty copy made it 15). The owner chose option A, now written into §4.1 rule 6: no init clock call when both logs are empty (`initMs = 0`), the copy is still made, `run(x, 0)` keeps identity; non-empty logs are timed and reported separately. No other design rule changed.
+- **Evidence** is in `_evidence-196-impl/` (runner `reproduce-impl.sh`, log `run-log-impl.txt`); `_evidence-196/` is read only and unchanged.
+- **Limits.**
+  - The run-owned arrays are new arrays, but the records in them are the same immutable record objects as in `initial`'s logs (a shallow `slice`, as the base `concat` did). "No alias" means no shared array, not deep-copied records.
+  - `initMs` is wall time of one `slice` per log; it depends on the machine and is reported, not gated.
+  - m3 is still a lexical heuristic. The implementation scanner (`copy-scan-impl.script.ts`) closes R5-1 (`name<T>(`, `name?.(`) and R5-2 (`jsonValueEqual` guarded) and adds function expressions and one-parameter arrows as call-graph nodes; a function passed as a value is still not followed (kept as a marked miss).
+  - m4 is armed only between observer calls (tickOwned and the m1 bookkeeping of every step after the first observer call). It does not cover the init copy (F3-a, counted by m1/m2) or the H1 boundary serialize (F3-d, measured separately with `measureSaveBytes`), and it does not see a hand-written index loop (calibration shows 0).
+  - Tooling: tests ran with Bun's test runner (`bun test`), not Vitest; `tsc` and Vitest are not installed in this worktree and were not installed.
