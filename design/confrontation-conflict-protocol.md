@@ -2,7 +2,7 @@
 
 **Version:** 0.3.0 (D4 gains a per-pair refractory window — #176 C1, `design/confrontation-runaway-fix.md` §6.2; see Changelog)
 **Phase:** Phase 3 — Stage 2 Slice 8
-**Status:** v0.2.0 Human-approved 2026-07-29 (PR #156; Codex Approved with nits at `f1ff024`; nit-fix head `e61ae83`) and implemented (Stage 2 Slice 8). v0.3.0 revises D4 only, as part of #176 Option C (Human-chosen 2026-12-19, plan `design/confrontation-runaway-fix.md` v0.2.6 §6.2/§6.4: no ADR); in review with the C1 implementation PR.
+**Status:** v0.2.0 Human-approved 2026-07-29 (PR #156; Codex Approved with nits at `f1ff024`; nit-fix head `e61ae83`) and implemented (Stage 2 Slice 8). v0.3.0 revises D4 only, as part of #176 Option C (Human-chosen 2026-12-19, plan `design/confrontation-runaway-fix.md` v0.2.6 §6.2/§6.4: no ADR); merged with the C1 implementation as PR #194 (`ed5ec5b`, 2026-12-24).
 **Author:** Claude (design task)
 **Tracks:** GitHub issue #155 (parent #119)
 **Companion architecture artifact:** `ai-studio/adr/0025-conflict-runtime-state-and-save-format-v8.md` (Accepted 2026-07-29)
