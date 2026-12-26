@@ -1,11 +1,12 @@
 # Stage 3 — Colony Health Re-measure after #193 and C2
 
-**Version:** 0.1.2
+**Version:** 0.1.3
 **Phase:** Phase 3 — Stage 3 (measurement only)
-**Status:** Draft — awaiting review and Human approval. No card yet: this is the re-run that `design/stage-3-slice-1-results.md` §7 asks for; a tracking issue is needed before it goes to a PR. No simulation behavior, tuning value, save format, test or CLI surface changed.
+**Status:** Draft — in review as a Draft PR; not merged. This is the re-run that `design/stage-3-slice-1-results.md` §7 asks for. No simulation behavior, tuning value, save format, test or CLI surface changed.
 **Author:** Claude (Implementer)
-**Tracks:** follow-up of #177 (closed); measures the effect of #193 (PR #201) and #176 C2 (PR #202)
+**Tracks:** GitHub issue #207 (follow-up of #177, closed); measures the effect of #193 (PR #201) and #176 C2 (PR #202)
 **Build measured:** `main` at `5e972de` (C1 #194, save v9 #195, #193 / ADR-28 #201, C2 / ADR-26 #202, docs #203 and #204). Save format version in every save: 9.
+**Historical base:** `5e972de` is the measured base and stays the base of every number here. `main` later gained #196's change (PR #206, `f9d11bc`), which also changed the report harness `colonyHealth.ts`; this note does not measure `main` after #196, and the matrix was not re-run for it.
 **Raw data:** `prototype/reports/stage-3-remeasure-5e972de.json` (same harness and schema as the first round).
 
 ---
@@ -17,7 +18,7 @@ The first round's report, unchanged, on the newer `main`:
 | Item | Value |
 |---|---|
 | Base commit | `main` `5e972de` |
-| Harness | `prototype/src/testing/colonyHealth.ts` and `colonyHealthReport.test.ts`, unchanged since #197 |
+| Harness | `prototype/src/testing/colonyHealth.ts` and `colonyHealthReport.test.ts`, unchanged from #197 to `5e972de` (PR #206 later changed `colonyHealth.ts`) |
 | Roster | `colonist-1..N`: `[]`, then `resilient, gregarious, wary, driven` repeating; no skills (same as the first round) |
 | Seeds | 1, 2, 3 for each size |
 | Length | 3 colonists × 14 days; 8 colonists × 10 days |
@@ -109,7 +110,7 @@ A read-only probe (project files, not committed) ran the same fixture and `tick(
 
 ## 5. Run cost
 
-Per-day wall time still grows with the retained event log (#196: design recorded in #204; implementation in progress separately, not merged as of the measured base `5e972de`):
+Per-day wall time still grows with the retained event log on the measured base (#196: design recorded in #204; implementation merged later as PR #206, `f9d11bc`, after `5e972de`, and not measured here):
 
 | Colonists | Wall on day 5 → last day (s), seeds 1–3 | Event-log records, day 5 → last day |
 |---|---|---|
@@ -123,7 +124,7 @@ Per-day event counts are flat (≈ 20k per day at 8 colonists), which is consist
 1. **Determinism holds** at 3 and 8 colonists, across the food-out point and a mid-run save/load, on all six runs.
 2. **#193 is fixed on `main`.** Decisions after food runs out drop from ~390–433 to 20–33 per colonist per day, and the final save from 92 MB to 23 MB at 8 colonists × 10 days.
 3. **C2 is working on `main`.** Every pair whose Confrontation had time to cool had its first recovery to −40 within 1344–1394 ticks; no pair confronted twice; the hostile/fractured directions at the end belong to pairs whose anchor is younger than Q (Confrontations 12–16 ticks before the end, and one non-confronting pair at −40.5 whose last interaction was 479 ticks before the end). PR #202's first-recovery line for seeds 1–3 reproduces on `5e972de`. This is not a new Gate C2 result.
-4. **Run cost (#196) remains on the measured base.** Wall time per day still grows with the event log. Nothing to change here; #196 is being implemented separately.
+4. **Run cost (#196) remains on the measured base.** Wall time per day still grows with the event log at `5e972de`. #196 has since merged as PR #206 (`f9d11bc`); its effect is not measured in this note.
 5. **Stale label in the report output.** The report test writes `conflictNumbers: "pre-C2, not for tuning"` on every build. On `main` after #202 that label is wrong. It is a one-line test-only change; it is not made here (measurement only). Proposed as its own small follow-up, outside #196's scope.
 
 No finding here asks for a simulation code change.
@@ -139,8 +140,7 @@ No finding here asks for a simulation code change.
 
 ## 8. Follow-ups (not done here)
 
-- A tracking issue for this re-measure, if the Human wants it merged.
-- #196 — per-tick whole-log copy (implementation in progress separately, not merged as of the measured base).
+- #196 — per-tick whole-log copy: merged as PR #206 (`f9d11bc`) after the measured base; not measured here.
 - #199 — critical need eat/sleep just past the threshold (open, not started).
 - Report label `pre-C2` (finding 5), its own small change.
 
@@ -149,3 +149,4 @@ No finding here asks for a simulation code change.
 - 0.1.0 (2026-12-26) — re-measure on `main` `5e972de`, compared with `ed5ec5b` (baseline) and `9fdc7ec` (#193).
 - 0.1.1 (2026-12-26) — review R1 (Jarvis): §3 states what C2 changes and from which day, with the identical-day table; §4 defines pair, direction, M1a and first recovery, keeps PR #202's Gate C2 as the gate result, and corrects 0.1.0's claim that every hostile direction at the end came from a fresh Confrontation (seed 3 also has one non-confronting pair at −40.5, found by a read-only end-state check); §5 and §8 wording on #196 and on timing cause. No matrix rerun; added a read-only end-state probe.
 - 0.1.2 (2026-12-26) — review R2 (Jarvis) P3: §3 cool-off column is the earliest eligible tick T + Q (was T + 721), with its convention and limits stated. No matrix rerun.
+- 0.1.3 (2026-12-26) — integrated with `main` `f9d11bc` (#196, PR #206) for the PR: tracking issue #207, and the measured base `5e972de` is marked as the historical base, not a measurement after #196. Numbers unchanged; no matrix rerun.
