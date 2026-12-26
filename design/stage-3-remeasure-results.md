@@ -1,6 +1,6 @@
 # Stage 3 — Colony Health Re-measure after #193 and C2
 
-**Version:** 0.1.1
+**Version:** 0.1.2
 **Phase:** Phase 3 — Stage 3 (measurement only)
 **Status:** Draft — awaiting review and Human approval. No card yet: this is the re-run that `design/stage-3-slice-1-results.md` §7 asks for; a tracking issue is needed before it goes to a PR. No simulation behavior, tuning value, save format, test or CLI surface changed.
 **Author:** Claude (Implementer)
@@ -61,18 +61,18 @@ Phase averages exclude the transition day, as in the first round.
 
 - **#193 holds.** After food runs out, decisions stay at the fed level (20–33 per colonist per day) instead of jumping to ~400. Higher-priority interrupts and suspension overflows after food out are 16–29 and 0.5–0.8 per colonist per day (first round: 358–400 and 345–386).
 - **Saves are about a quarter of the first round's size** at 8 colonists × 10 days (23 MB against 92 MB), and about half at 3 colonists × 14 days.
-- **C2 changes the run from the first cool-off on, and only from then.** C2 deliberately changes affinity, so after the first tick a cool-off can move a direction (first Confrontation + Q = 720 ticks), relationship state, the PRNG trace and therefore downstream decisions, events and logs can differ from the #193 build; the small decision changes in the table above (for example 3 colonists, seed 1, food out: 34.5 → 33.2) come from that. Before it, every per-day count field in the report (all fields except wall time) is identical to the #193 build:
+- **C2 changes the run from the first cool-off on, and only from then.** C2 deliberately changes affinity, so from the earliest tick a cool-off is eligible (first Confrontation + Q = 720 ticks), relationship state, the PRNG trace and therefore downstream decisions, events and logs can differ from the #193 build; the small decision changes in the table above (for example 3 colonists, seed 1, food out: 34.5 → 33.2) come from that. On the days before that, every per-day count field in the report (all fields except wall time) is identical to the #193 build; the report compares whole days, not single ticks:
 
-| Colonists | Seed | First Confrontation (tick, day) | First tick a cool-off can move affinity (day) | Days identical to #193 | First field(s) that differ |
+| Colonists | Seed | First Confrontation (tick, day) | Earliest eligible cool-off tick T + Q (day) | Days identical to #193 | First field(s) that differ |
 |---|---|---|---|---|---|
-| 3 | 1 | 11527, 9 | 12248 (9) | 1–8 | min affinity, hostile/fractured directions, save bytes |
-| 3 | 2 | 8641, 7 | 9362 (7) | 1–6 | min and max affinity, hostile/fractured directions, save bytes |
-| 3 | 3 | 11521, 9 | 12242 (9) | 1–8 | min affinity, hostile/fractured directions, save bytes |
-| 8 | 1 | 7201, 6 | 7922 (6) | 1–5 | hostile/fractured directions, save bytes |
-| 8 | 2 | 10079, 7 | 10800 (8) | 1–7 | hostile/fractured directions, save bytes |
-| 8 | 3 | 8626, 6 | 9347 (7) | 1–6 | hostile/fractured directions, save bytes |
+| 3 | 1 | 11527, 9 | 12247 (9) | 1–8 | min affinity, hostile/fractured directions, save bytes |
+| 3 | 2 | 8641, 7 | 9361 (7) | 1–6 | min and max affinity, hostile/fractured directions, save bytes |
+| 3 | 3 | 11521, 9 | 12241 (9) | 1–8 | min affinity, hostile/fractured directions, save bytes |
+| 8 | 1 | 7201, 6 | 7921 (6) | 1–5 | hostile/fractured directions, save bytes |
+| 8 | 2 | 10079, 7 | 10799 (8) | 1–7 | hostile/fractured directions, save bytes |
+| 8 | 3 | 8626, 6 | 9346 (7) | 1–6 | hostile/fractured directions, save bytes |
 
-  The first differing day is the day the first cool-off can start in every run. First Confrontation ticks come from the read-only probe (§4); the comparison is `compare-r1.md` in the evidence.
+  T is the clock tick the probe reads after the `tick()` call that emitted the Confrontation event (`state.clock.tick`); `applyCoolOff` skips a pair while `currentTick − anchor < Q`, so T + Q is the earliest eligible tick by this Confrontation's anchor, assuming the pair is not in that tick's `excludedPairs`. The probe does not record the tick a cool-off actually first applied, and this table says nothing about pairs that never confronted. In every run the first differing day is the day of T + Q. First Confrontation ticks come from the read-only probe (§4); the daily comparison is `compare-r1.md` in the evidence (its last table used T + 721; this table corrects that to T + Q, with the same days).
 
 ## 4. Conflict after C2
 
@@ -147,4 +147,5 @@ No finding here asks for a simulation code change.
 ## Changelog
 
 - 0.1.0 (2026-12-26) — re-measure on `main` `5e972de`, compared with `ed5ec5b` (baseline) and `9fdc7ec` (#193).
-- 0.1.1 (2026-12-26) — review R1 (Jarvis): §3 states what C2 changes and from which day, with the identical-day table; §4 defines pair, direction, M1a and first recovery, keeps PR #202's Gate C2 as the gate result, and corrects 0.1.0's claim that every hostile direction at the end came from a fresh Confrontation (seed 3 also has one non-confronting pair at −40.5, found by a read-only end-state check); §5 and §8 wording on #196 and on timing cause. No new measurement.
+- 0.1.1 (2026-12-26) — review R1 (Jarvis): §3 states what C2 changes and from which day, with the identical-day table; §4 defines pair, direction, M1a and first recovery, keeps PR #202's Gate C2 as the gate result, and corrects 0.1.0's claim that every hostile direction at the end came from a fresh Confrontation (seed 3 also has one non-confronting pair at −40.5, found by a read-only end-state check); §5 and §8 wording on #196 and on timing cause. No matrix rerun; added a read-only end-state probe.
+- 0.1.2 (2026-12-26) — review R2 (Jarvis) P3: §3 cool-off column is the earliest eligible tick T + Q (was T + 721), with its convention and limits stated. No matrix rerun.
