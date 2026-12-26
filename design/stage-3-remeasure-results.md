@@ -1,6 +1,6 @@
 # Stage 3 — Colony Health Re-measure after #193 and C2
 
-**Version:** 0.1.0
+**Version:** 0.1.1
 **Phase:** Phase 3 — Stage 3 (measurement only)
 **Status:** Draft — awaiting review and Human approval. No card yet: this is the re-run that `design/stage-3-slice-1-results.md` §7 asks for; a tracking issue is needed before it goes to a PR. No simulation behavior, tuning value, save format, test or CLI surface changed.
 **Author:** Claude (Implementer)
@@ -61,9 +61,22 @@ Phase averages exclude the transition day, as in the first round.
 
 - **#193 holds.** After food runs out, decisions stay at the fed level (20–33 per colonist per day) instead of jumping to ~400. Higher-priority interrupts and suspension overflows after food out are 16–29 and 0.5–0.8 per colonist per day (first round: 358–400 and 345–386).
 - **Saves are about a quarter of the first round's size** at 8 colonists × 10 days (23 MB against 92 MB), and about half at 3 colonists × 14 days.
-- **C2 changes only conflict numbers.** Every per-day count is identical to the #193 build until the first day a pair cools off (day 6–9), as expected from ADR-26.
+- **C2 changes the run from the first cool-off on, and only from then.** C2 deliberately changes affinity, so after the first tick a cool-off can move a direction (first Confrontation + Q = 720 ticks), relationship state, the PRNG trace and therefore downstream decisions, events and logs can differ from the #193 build; the small decision changes in the table above (for example 3 colonists, seed 1, food out: 34.5 → 33.2) come from that. Before it, every per-day count field in the report (all fields except wall time) is identical to the #193 build:
+
+| Colonists | Seed | First Confrontation (tick, day) | First tick a cool-off can move affinity (day) | Days identical to #193 | First field(s) that differ |
+|---|---|---|---|---|---|
+| 3 | 1 | 11527, 9 | 12248 (9) | 1–8 | min affinity, hostile/fractured directions, save bytes |
+| 3 | 2 | 8641, 7 | 9362 (7) | 1–6 | min and max affinity, hostile/fractured directions, save bytes |
+| 3 | 3 | 11521, 9 | 12242 (9) | 1–8 | min affinity, hostile/fractured directions, save bytes |
+| 8 | 1 | 7201, 6 | 7922 (6) | 1–5 | hostile/fractured directions, save bytes |
+| 8 | 2 | 10079, 7 | 10800 (8) | 1–7 | hostile/fractured directions, save bytes |
+| 8 | 3 | 8626, 6 | 9347 (7) | 1–6 | hostile/fractured directions, save bytes |
+
+  The first differing day is the day the first cool-off can start in every run. First Confrontation ticks come from the read-only probe (§4); the comparison is `compare-r1.md` in the evidence.
 
 ## 4. Conflict after C2
+
+Terms used here: a **pair** is two colonists; each pair has two **directions** (each one's affinity toward the other). "Worst day" is plan §8's M1a measure: the colony's Confrontations on its worst single day divided by the number of colonists. It is a colony rate, not the most any one colonist had. None of this is a new Gate C2 run: Gate C2 was measured and passed in PR #202 on `0925acd` (14 days, seeds 1, 2, 3, 17, baseline and C2 side by side) and that result stands; this note measures a different matrix (8 colonists × 10 days, seeds 1–3, no baseline arm).
 
 Whole run, per colonist per day, baseline → #193 → now:
 
@@ -76,9 +89,9 @@ Whole run, per colonist per day, baseline → #193 → now:
 | 8 | 2 | 0.163 → 0.075 → 0.075 | 0.500 → 0.250 → 0.250 | 20 → 12 → 0 | −65.5 → −53.0 → −40.0 |
 | 8 | 3 | 0.150 → 0.175 → 0.138 | 0.375 → 0.500 → 0.375 | 16 → 24 → 8 | −66.0 → −65.5 → −52.5 |
 
-A read-only probe (project files, not committed) ran the same fixture and `tick()` loop and recorded every Confrontation by pair:
+A read-only probe (project files, not committed) ran the same fixture and `tick()` loop and recorded every Confrontation by pair. "Recovered" is the **first recovery**: the first tick after the Confrontation at which both directions of the pair are at or above −40. The probe does not record the pair's state at T + W (Confrontation tick + refractory window), which Gate C2 also reported; that is not measured here.
 
-| Colonists | Seed | Days | Confrontations | Pairs confronting | Pairs confronting twice | Recovered to −40 (ticks after the Confrontation) | Not recovered at end |
+| Colonists | Seed | Days | Confrontations | Pairs confronting | Pairs confronting twice | Pairs with a first recovery (ticks after the Confrontation) | Pairs not recovered at end |
 |---|---|---|---|---|---|---|---|
 | 3 | 1–3 | 14 | 1 each | 1 each | 0 | 1/1 each, 1344–1369 | 0 |
 | 8 | 1 | 10 | 14 | 14 of 28 | 0 | 12/14, 1344–1369 | 2, both confronted 12–16 ticks before the end |
@@ -86,29 +99,32 @@ A read-only probe (project files, not committed) ran the same fixture and `tick(
 | 8 | 3 | 10 | 11 | 11 of 28 | 0 | 8/11, 1344–1394 | 3, all confronted 14–15 ticks before the end |
 | 8 | 1 / 2 / 3 | 14 | 18 / 18 / 18 | 18 / 18 / 18 | 0 | 18/18, 17/18, 17/18 | 0, 1, 1 (13 and 16 ticks before the end) |
 
-- **"Conflict as punctuation" holds on every day of every run.** The worst day is 5 Confrontations among 8 colonists (0.625 per colonist, against C1's ≤ 1). No pair confronts twice; every Confrontation that has had time to cool has cooled.
-- **The hostile directions and the −52.5 left on the last day are fresh episodes**, not stuck ones: each belongs to a pair that confronted in the last 16 ticks of the run.
-- **The 8-colonist × 14-day probe matches the Gate C2 measurement** recorded in PR #202 (made on `0925acd`): 18/18, 17/18, 17/18 recovered, in 1344–1369, 1344, 1344–1394 ticks. #204 is docs-only, so `5e972de` reproduces the gate result.
-- **Food-out-phase rate at 8 colonists, seed 1: 0.292 per colonist per day** (days 5–10). This is above Gate C2's M1 bar of 0.25, but M1 is measured over days 3–14 of a 14-day run; over days 3–10 of this run it is 0.219, and over days 3–14 of the 14-day probe 0.188 (the gate's figure). Reported, not judged.
+- **M1a (worst day ≤ 1 per colonist) holds in every run.** The worst day is 5 Confrontations among 8 colonists (8 colonists, seed 1, day 8: 0.625). No pair confronts twice, and every pair whose Confrontation was more than 1394 ticks before the end had its first recovery.
+- **The hostile/fractured directions and the −52.5 left on the last day are recent, not stuck.** A read-only end-state check (8 colonists, day 10) lists every direction below −40:
+  - seed 1: 4 directions = 2 pairs, both confronted 12–16 ticks before the end (−52.5 each way);
+  - seed 3: 8 directions = 3 pairs that confronted 14–15 ticks before the end (−52.5), plus 1 pair at −40.5 both ways that never confronted and has no history entry. Its last interaction was 479 ticks before the end, less than Q = 720, so its cool-off (anchored on the last interaction when there is no history, ADR-26) has not started yet.
+  - Seed 2 ends with none.
+- **The 8-colonist × 14-day probe's first-recovery numbers match those recorded in PR #202** for seeds 1–3 (made on `0925acd`): 18/18, 17/18, 17/18 pairs, in 1344–1369, 1344, 1344–1394 ticks. #204 is docs-only. This reproduces that one reported line for seeds 1–3 only; it does not re-run Gate C2 (no seed 17, no baseline arm, no T + W, no M2–M5).
+- **Food-out-phase rate at 8 colonists, seed 1: 0.292 per colonist per day** (days 5–10). This is above Gate C2's M1 bar of 0.25, but M1 is the mean over days 3–14 of a 14-day run; over days 3–10 of this run the same mean is 0.219, and over days 3–14 of the 14-day probe 0.188 (the figure in PR #202). Reported, not judged; no tuning.
 
 ## 5. Run cost
 
-Per-day wall time still grows with the retained event log (#196, design approved in #204, not implemented):
+Per-day wall time still grows with the retained event log (#196: design recorded in #204; implementation in progress separately, not merged as of the measured base `5e972de`):
 
 | Colonists | Wall on day 5 → last day (s), seeds 1–3 | Event-log records, day 5 → last day |
 |---|---|---|
 | 3 (day 14) | 0.11 → 1.50, 0.11 → 1.21, 0.10 → 1.17 | ~37k → ~105–110k |
 | 8 (day 10) | 0.30 → 2.50, 0.28 → 2.49, 0.33 → 2.85 | ~92–94k → ~192–196k |
 
-Per-day event counts are flat (≈ 20k per day at 8 colonists), so the growth is the per-tick whole-log copy, as in the first round's finding 4. It is smaller than the first round (8 colonists, day 10: 6.2 s) only because #193 halved the events per day. Wall times are one Bun run on a shared container: use them for shape, not as benchmarks.
+Per-day event counts are flat (≈ 20k per day at 8 colonists), which is consistent with the per-tick whole-log copy found in the first round's finding 4. Day-10 wall time at 8 colonists is lower than in the first round (2.5–2.9 s against 5.7–6.2 s), which is consistent with the smaller event log after #193 (about 20k against 42k events per food-out day); one timing run cannot isolate the cause. Wall times are one Bun run on a shared container: directional only, not benchmarks.
 
 ## 6. Findings
 
 1. **Determinism holds** at 3 and 8 colonists, across the food-out point and a mid-run save/load, on all six runs.
 2. **#193 is fixed on `main`.** Decisions after food runs out drop from ~390–433 to 20–33 per colonist per day, and the final save from 92 MB to 23 MB at 8 colonists × 10 days.
-3. **C2 is working on `main`.** Every Confrontation that had time to cool came back to −40 in 1344–1394 ticks; no pair confronted twice; hostile directions at the end are only pairs that confronted in the last 16 ticks. Gate C2's 8-colonist recovery numbers reproduce on `5e972de`.
-4. **Run cost (#196) remains.** Wall time per day still grows with the event log. Nothing to change here; #196 already has an approved plan.
-5. **Stale label in the report output.** The report test writes `conflictNumbers: "pre-C2, not for tuning"` on every build. On `main` after #202 that label is wrong. It is a one-line test-only change; it is not made here (measurement only). Proposed as a small follow-up or as part of the #196 PR.
+3. **C2 is working on `main`.** Every pair whose Confrontation had time to cool had its first recovery to −40 within 1344–1394 ticks; no pair confronted twice; the hostile/fractured directions at the end belong to pairs whose anchor is younger than Q (Confrontations 12–16 ticks before the end, and one non-confronting pair at −40.5 whose last interaction was 479 ticks before the end). PR #202's first-recovery line for seeds 1–3 reproduces on `5e972de`. This is not a new Gate C2 result.
+4. **Run cost (#196) remains on the measured base.** Wall time per day still grows with the event log. Nothing to change here; #196 is being implemented separately.
+5. **Stale label in the report output.** The report test writes `conflictNumbers: "pre-C2, not for tuning"` on every build. On `main` after #202 that label is wrong. It is a one-line test-only change; it is not made here (measurement only). Proposed as its own small follow-up, outside #196's scope.
 
 No finding here asks for a simulation code change.
 
@@ -117,17 +133,18 @@ No finding here asks for a simulation code change.
 - **Bun, not Vitest**, as in the first round. CI runs Vitest on Node 22; it does not run this report (the test is skipped unless `COLONY_HEALTH_REPORT` is set).
 - **One run.** Counts are deterministic; wall times are not.
 - **Same matrix as the first round** (3 × 14 days, 8 × 10 days, seeds 1–3), so the 8-colonist runs here are shorter than Gate C2's 14 days and do not include seed 17. The 14-day probe covers seeds 1–3 only.
-- **The probe is not part of the repository.** It imports the repository's own modules and writes nothing into the simulation; it lives in the project files with its output.
+- **The probe and the end-state check are not part of the repository.** They import the repository's own modules and write nothing into the simulation; they live in the project files with their output (`conflict-probe.ts`, `below-at-end.ts`).
 - Food is never restocked on `main`, so every run after day 3.5 (8 colonists) or day 9.5 (3 colonists) is a starvation run, as in the first round.
 - One fixed roster; no trait or skill sweep.
 
 ## 8. Follow-ups (not done here)
 
 - A tracking issue for this re-measure, if the Human wants it merged.
-- #196 — per-tick whole-log copy (design approved, implementation not approved yet).
+- #196 — per-tick whole-log copy (implementation in progress separately, not merged as of the measured base).
 - #199 — critical need eat/sleep just past the threshold (open, not started).
-- Report label `pre-C2` (finding 5).
+- Report label `pre-C2` (finding 5), its own small change.
 
 ## Changelog
 
 - 0.1.0 (2026-12-26) — re-measure on `main` `5e972de`, compared with `ed5ec5b` (baseline) and `9fdc7ec` (#193).
+- 0.1.1 (2026-12-26) — review R1 (Jarvis): §3 states what C2 changes and from which day, with the identical-day table; §4 defines pair, direction, M1a and first recovery, keeps PR #202's Gate C2 as the gate result, and corrects 0.1.0's claim that every hostile direction at the end came from a fresh Confrontation (seed 3 also has one non-confronting pair at −40.5, found by a read-only end-state check); §5 and §8 wording on #196 and on timing cause. No new measurement.
