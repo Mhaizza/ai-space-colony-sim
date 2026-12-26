@@ -123,6 +123,58 @@ export function appendTickRecords(
   };
 }
 
+/**
+ * Run-owned logs (#196 B-run, design/event-log-copy-performance.md §4 B). INTERNAL to run():
+ * never hand this object, or a state built on its arrays, to a caller before the run ends.
+ *
+ * `createRunOwnedLogs` copies BOTH input logs once, up front and without any condition (F3-a),
+ * so the caller's arrays are never written and never aliased by a growing array.
+ * `appendTickRecordsOwned` then appends one tick's records IN PLACE, with exactly the records,
+ * seq values and order that `appendTickRecords` produces (F3-b′), and copies no old record
+ * (F3-b = 0). Counters live on this object, i.e. in the locals of one run() call (§4.1 rule 4).
+ */
+export interface RunOwnedLogs {
+  readonly eventLog: EventRecord[];
+  readonly decisionLog: DecisionRecord[];
+  /** F3-a: old records written into the owned arrays by the up-front copy. */
+  readonly initCopiedEvent: number;
+  readonly initCopiedDecision: number;
+  /** F3-b′: new records appended so far by appendTickRecordsOwned. */
+  appendedEvent: number;
+  appendedDecision: number;
+}
+
+/** F3-a: one unconditional copy of each input log into a run-owned array. */
+export function createRunOwnedLogs(eventLog: EventLog, decisionLog: DecisionLog): RunOwnedLogs {
+  const ownedEvents: EventRecord[] = eventLog.slice();
+  const ownedDecisions: DecisionRecord[] = decisionLog.slice();
+  return {
+    eventLog: ownedEvents,
+    decisionLog: ownedDecisions,
+    initCopiedEvent: ownedEvents.length,
+    initCopiedDecision: ownedDecisions.length,
+    appendedEvent: 0,
+    appendedDecision: 0,
+  };
+}
+
+/**
+ * In-place twin of `appendTickRecords` for run-owned arrays only: same records, same shared seq
+ * space, same order; writes only the tick's new records (no old record is read or copied).
+ */
+export function appendTickRecordsOwned(owned: RunOwnedLogs, tick: number, events: readonly TickEvent[]): void {
+  let seq = owned.eventLog.length;
+  for (const event of events) {
+    owned.eventLog.push({ seq, tick, event });
+    owned.appendedEvent += 1;
+    if (event.kind === "decision") {
+      owned.decisionLog.push({ seq, tick, outcome: event.outcome });
+      owned.appendedDecision += 1;
+    }
+    seq += 1;
+  }
+}
+
 /** One entry in a reconstructed trace — an event or a decision, tagged so callers can discriminate. */
 export type TraceEntry =
   | { readonly kind: "event"; readonly tick: number; readonly seq: number; readonly event: TickEvent }
