@@ -1,0 +1,100 @@
+2026-12-26T18:06:47+0700 start: bash _evidence-196-impl/reproduce-rev2.sh tests tests-rev2.txt (HEAD a2c8f79a7f30, tree 0 uncommitted prototype paths)
+2026-12-26T18:06:47+0700   runtime: bun 1.5.0, cwd prototype/, BUN_RUNTIME_TRANSPILER_CACHE_PATH=0
+2026-12-26T18:07:08+0700 end ok (exit 0): wrote tests-rev2.txt (183 bytes)
+2026-12-26T18:07:12+0700 start: bash _evidence-196-impl/reproduce-rev2.sh scan copy-scan-src-impl-rev2.json (HEAD a2c8f79a7f30, tree 0 uncommitted prototype paths)
+2026-12-26T18:07:12+0700   runtime: bun 1.5.0, cwd prototype/, BUN_RUNTIME_TRANSPILER_CACHE_PATH=0
+2026-12-26T18:07:12+0700 start (cwd prototype/, BUN_RUNTIME_TRANSPILER_CACHE_PATH=0, bun 1.5.0): bun ../_evidence-196-impl/copy-scan-rev2.script.ts scan src ../_evidence-196-impl/copy-scan-allowlist-impl.json copy-scan-src-impl-rev2.json
+2026-12-26T18:07:12+0700 end ok (exit 0): wrote copy-scan-src-impl-rev2.json (30932 bytes); scan 31 files, 88 findings, 0 FAIL, closure 190, guarded in closure 0, result PASS
+2026-12-26T18:07:12+0700 end ok: scan 31 files, 88 findings, 0 FAIL, closure 190, guarded in closure 0, result PASS (the scanner wrote copy-scan-src-impl-rev2.json itself)
+2026-12-26T18:07:19+0700 start: bash _evidence-196-impl/reproduce-rev2.sh fixtures copy-scan-fixtures-scan-fixtures-impl-rev2.json scan-fixtures (HEAD a2c8f79a7f30, tree 0 uncommitted prototype paths)
+2026-12-26T18:07:19+0700   runtime: bun 1.5.0, cwd prototype/, BUN_RUNTIME_TRANSPILER_CACHE_PATH=0
+2026-12-26T18:07:19+0700 start (cwd prototype/, BUN_RUNTIME_TRANSPILER_CACHE_PATH=0, bun 1.5.0): bun ../_evidence-196-impl/copy-scan-rev2.script.ts fixtures ../_evidence-196/scan-fixtures ../_evidence-196-impl/copy-scan-allowlist-impl.json copy-scan-fixtures-scan-fixtures-impl-rev2.json
+2026-12-26T18:07:19+0700 end ok (exit 0): wrote copy-scan-fixtures-scan-fixtures-impl-rev2.json (14669 bytes); fixtures scan-fixtures: 7 files, 77 expectations, 77 met, 0 unmet
+2026-12-26T18:07:19+0700 end ok: fixtures scan-fixtures: 7 files, 77 expectations, 77 met, 0 unmet (the scanner wrote copy-scan-fixtures-scan-fixtures-impl-rev2.json itself)
+2026-12-26T18:07:19+0700 start: bash _evidence-196-impl/reproduce-rev2.sh fixtures copy-scan-fixtures-scan-fixtures-r4-impl-rev2.json scan-fixtures-r4 (HEAD a2c8f79a7f30, tree 0 uncommitted prototype paths)
+2026-12-26T18:07:20+0700   runtime: bun 1.5.0, cwd prototype/, BUN_RUNTIME_TRANSPILER_CACHE_PATH=0
+2026-12-26T18:07:20+0700 start (cwd prototype/, BUN_RUNTIME_TRANSPILER_CACHE_PATH=0, bun 1.5.0): bun ../_evidence-196-impl/copy-scan-rev2.script.ts fixtures ../_evidence-196/scan-fixtures-r4 ../_evidence-196-impl/copy-scan-allowlist-impl.json copy-scan-fixtures-scan-fixtures-r4-impl-rev2.json
+2026-12-26T18:07:20+0700 end ok (exit 0): wrote copy-scan-fixtures-scan-fixtures-r4-impl-rev2.json (9879 bytes); fixtures scan-fixtures-r4: 7 files, 49 expectations, 49 met, 0 unmet
+2026-12-26T18:07:20+0700 end ok: fixtures scan-fixtures-r4: 7 files, 49 expectations, 49 met, 0 unmet (the scanner wrote copy-scan-fixtures-scan-fixtures-r4-impl-rev2.json itself)
+2026-12-26T18:07:20+0700 start: bash _evidence-196-impl/reproduce-rev2.sh fixtures copy-scan-fixtures-scan-fixtures-r5-impl-rev2.json scan-fixtures-r5 (HEAD a2c8f79a7f30, tree 0 uncommitted prototype paths)
+2026-12-26T18:07:21+0700   runtime: bun 1.5.0, cwd prototype/, BUN_RUNTIME_TRANSPILER_CACHE_PATH=0
+2026-12-26T18:07:21+0700 start (cwd prototype/, BUN_RUNTIME_TRANSPILER_CACHE_PATH=0, bun 1.5.0): bun ../_evidence-196-impl/copy-scan-rev2.script.ts fixtures ../_evidence-196/scan-fixtures-r5 ../_evidence-196-impl/copy-scan-allowlist-impl.json copy-scan-fixtures-scan-fixtures-r5-impl-rev2.json
+2026-12-26T18:07:21+0700 end ok (exit 0): wrote copy-scan-fixtures-scan-fixtures-r5-impl-rev2.json (12157 bytes); fixtures scan-fixtures-r5: 10 files, 47 expectations, 47 met, 0 unmet
+2026-12-26T18:07:21+0700 end ok: fixtures scan-fixtures-r5: 10 files, 47 expectations, 47 met, 0 unmet (the scanner wrote copy-scan-fixtures-scan-fixtures-r5-impl-rev2.json itself)
+2026-12-26T18:07:21+0700 start: bash _evidence-196-impl/reproduce-rev2.sh fixtures copy-scan-fixtures-scan-fixtures-impl-impl-rev2.json scan-fixtures-impl (HEAD a2c8f79a7f30, tree 0 uncommitted prototype paths)
+2026-12-26T18:07:22+0700   runtime: bun 1.5.0, cwd prototype/, BUN_RUNTIME_TRANSPILER_CACHE_PATH=0
+2026-12-26T18:07:22+0700 start (cwd prototype/, BUN_RUNTIME_TRANSPILER_CACHE_PATH=0, bun 1.5.0): bun ../_evidence-196-impl/copy-scan-rev2.script.ts fixtures ../_evidence-196-impl/scan-fixtures-impl ../_evidence-196-impl/copy-scan-allowlist-impl.json copy-scan-fixtures-scan-fixtures-impl-impl-rev2.json
+2026-12-26T18:07:22+0700 end ok (exit 0): wrote copy-scan-fixtures-scan-fixtures-impl-impl-rev2.json (5057 bytes); fixtures scan-fixtures-impl: 4 files, 18 expectations, 18 met, 0 unmet
+2026-12-26T18:07:22+0700 end ok: fixtures scan-fixtures-impl: 4 files, 18 expectations, 18 met, 0 unmet (the scanner wrote copy-scan-fixtures-scan-fixtures-impl-impl-rev2.json itself)
+2026-12-26T18:07:25+0700 start: bash _evidence-196-impl/reproduce-rev2.sh matrix matrix-1-rev2.jsonl 1 (HEAD a2c8f79a7f30, tree 0 uncommitted prototype paths)
+2026-12-26T18:07:26+0700   runtime: bun 1.5.0, cwd prototype/, BUN_RUNTIME_TRANSPILER_CACHE_PATH=0
+2026-12-26T18:07:26+0700   matrix colonists=8 days=10 seed=1 round=1
+2026-12-26T18:07:30+0700   matrix colonists=8 days=10 seed=2 round=1
+2026-12-26T18:07:34+0700   matrix colonists=8 days=10 seed=3 round=1
+2026-12-26T18:07:37+0700   matrix colonists=3 days=14 seed=1 round=1
+2026-12-26T18:07:39+0700   matrix colonists=3 days=14 seed=2 round=1
+2026-12-26T18:07:41+0700   matrix colonists=3 days=14 seed=3 round=1
+2026-12-26T18:07:43+0700 end ok (exit 0): wrote matrix-1-rev2.jsonl (40314 bytes)
+2026-12-26T18:07:48+0700 start: bash _evidence-196-impl/reproduce-rev2.sh matrix matrix-2-rev2.jsonl 2 (HEAD a2c8f79a7f30, tree 0 uncommitted prototype paths)
+2026-12-26T18:07:49+0700   runtime: bun 1.5.0, cwd prototype/, BUN_RUNTIME_TRANSPILER_CACHE_PATH=0
+2026-12-26T18:07:49+0700   matrix colonists=8 days=10 seed=1 round=2
+2026-12-26T18:07:52+0700   matrix colonists=8 days=10 seed=2 round=2
+2026-12-26T18:07:55+0700   matrix colonists=8 days=10 seed=3 round=2
+2026-12-26T18:07:58+0700   matrix colonists=3 days=14 seed=1 round=2
+2026-12-26T18:08:00+0700   matrix colonists=3 days=14 seed=2 round=2
+2026-12-26T18:08:02+0700   matrix colonists=3 days=14 seed=3 round=2
+2026-12-26T18:08:04+0700 end ok (exit 0): wrote matrix-2-rev2.jsonl (40281 bytes)
+2026-12-26T18:08:04+0700 start: bash _evidence-196-impl/reproduce-rev2.sh matrix matrix-3-rev2.jsonl 3 (HEAD a2c8f79a7f30, tree 0 uncommitted prototype paths)
+2026-12-26T18:08:04+0700   runtime: bun 1.5.0, cwd prototype/, BUN_RUNTIME_TRANSPILER_CACHE_PATH=0
+2026-12-26T18:08:04+0700   matrix colonists=8 days=10 seed=1 round=3
+2026-12-26T18:08:08+0700   matrix colonists=8 days=10 seed=2 round=3
+2026-12-26T18:08:11+0700   matrix colonists=8 days=10 seed=3 round=3
+2026-12-26T18:08:14+0700   matrix colonists=3 days=14 seed=1 round=3
+2026-12-26T18:08:15+0700   matrix colonists=3 days=14 seed=2 round=3
+2026-12-26T18:08:17+0700   matrix colonists=3 days=14 seed=3 round=3
+2026-12-26T18:08:19+0700 end ok (exit 0): wrote matrix-3-rev2.jsonl (40313 bytes)
+2026-12-26T18:08:19+0700 start: bash _evidence-196-impl/reproduce-rev2.sh savebytes savebytes-rev2.jsonl (HEAD a2c8f79a7f30, tree 0 uncommitted prototype paths)
+2026-12-26T18:08:20+0700   runtime: bun 1.5.0, cwd prototype/, BUN_RUNTIME_TRANSPILER_CACHE_PATH=0
+2026-12-26T18:08:20+0700   savebytes colonists=8 days=10 seed=1
+2026-12-26T18:08:26+0700   savebytes colonists=8 days=10 seed=2
+2026-12-26T18:08:31+0700   savebytes colonists=8 days=10 seed=3
+2026-12-26T18:08:36+0700   savebytes colonists=3 days=14 seed=1
+2026-12-26T18:08:39+0700   savebytes colonists=3 days=14 seed=2
+2026-12-26T18:08:42+0700   savebytes colonists=3 days=14 seed=3
+2026-12-26T18:08:44+0700 end ok (exit 0): wrote savebytes-rev2.jsonl (40429 bytes)
+2026-12-26T18:08:47+0700 start: bash _evidence-196-impl/reproduce-rev2.sh resume resume-rev2.jsonl (HEAD a2c8f79a7f30, tree 0 uncommitted prototype paths)
+2026-12-26T18:08:47+0700   runtime: bun 1.5.0, cwd prototype/, BUN_RUNTIME_TRANSPILER_CACHE_PATH=0
+2026-12-26T18:08:48+0700   resume 8x10 seed=1
+2026-12-26T18:08:57+0700   resume 8x10 seed=2
+2026-12-26T18:09:11+0700   resume 8x10 seed=3
+2026-12-26T18:09:21+0700 end ok (exit 0): wrote resume-rev2.jsonl (5863 bytes)
+2026-12-26T18:09:22+0700 start: bash _evidence-196-impl/reproduce-rev2.sh m2 m2-rev2.jsonl (HEAD a2c8f79a7f30, tree 0 uncommitted prototype paths)
+2026-12-26T18:09:22+0700   runtime: bun 1.5.0, cwd prototype/, BUN_RUNTIME_TRANSPILER_CACHE_PATH=0
+2026-12-26T18:09:22+0700   m2 colonists=8 seed=1
+2026-12-26T18:09:27+0700   m2 colonists=8 seed=2
+2026-12-26T18:09:31+0700   m2 colonists=8 seed=3
+2026-12-26T18:09:36+0700   m2 colonists=3 seed=1
+2026-12-26T18:09:38+0700   m2 colonists=3 seed=2
+2026-12-26T18:09:41+0700   m2 colonists=3 seed=3
+2026-12-26T18:09:43+0700 end ok (exit 0): wrote m2-rev2.jsonl (3984 bytes)
+2026-12-26T18:09:43+0700 start: bash _evidence-196-impl/reproduce-rev2.sh m4 m4-rev2.jsonl (HEAD a2c8f79a7f30, tree 0 uncommitted prototype paths)
+2026-12-26T18:09:44+0700   runtime: bun 1.5.0, cwd prototype/, BUN_RUNTIME_TRANSPILER_CACHE_PATH=0
+2026-12-26T18:09:44+0700   m4 colonists=8 days=10 seed=1
+2026-12-26T18:10:35+0700   m4 colonists=8 days=10 seed=2
+2026-12-26T18:11:16+0700   m4 colonists=8 days=10 seed=3
+2026-12-26T18:11:58+0700   m4 colonists=3 days=14 seed=1
+2026-12-26T18:12:14+0700   m4 colonists=3 days=14 seed=2
+2026-12-26T18:12:27+0700   m4 colonists=3 days=14 seed=3
+2026-12-26T18:12:43+0700 end ok (exit 0): wrote m4-rev2.jsonl (4512 bytes)
+2026-12-26T18:12:47+0700 start: bash _evidence-196-impl/reproduce-rev2.sh copies-check copies-check-rev2.json (HEAD a2c8f79a7f30, tree 0 uncommitted prototype paths)
+2026-12-26T18:12:48+0700   runtime: bun 1.5.0, cwd prototype/, BUN_RUNTIME_TRANSPILER_CACHE_PATH=0
+2026-12-26T18:12:48+0700   copies colonists=8 days=10 seed=1
+2026-12-26T18:13:19+0700   copies colonists=8 days=10 seed=2
+2026-12-26T18:14:18+0700   copies colonists=8 days=10 seed=3
+2026-12-26T18:15:27+0700   copies colonists=3 days=14 seed=1
+2026-12-26T18:15:47+0700   copies colonists=3 days=14 seed=2
+2026-12-26T18:16:06+0700   copies colonists=3 days=14 seed=3
+2026-12-26T18:16:27+0700 end ok (exit 0): wrote copies-check-rev2.json (1330 bytes)
+2026-12-26T18:16:28+0700 start: bash _evidence-196-impl/reproduce-rev2.sh compare compare-rev2.json matrix-1-rev2.jsonl,matrix-2-rev2.jsonl,matrix-3-rev2.jsonl savebytes-rev2.jsonl resume-rev2.jsonl m2-rev2.jsonl m4-rev2.jsonl (HEAD a2c8f79a7f30, tree 0 uncommitted prototype paths)
+2026-12-26T18:16:29+0700   runtime: bun 1.5.0, cwd prototype/, BUN_RUNTIME_TRANSPILER_CACHE_PATH=0
+2026-12-26T18:16:30+0700 end ok (exit 0): wrote compare-rev2.json (16141 bytes)
