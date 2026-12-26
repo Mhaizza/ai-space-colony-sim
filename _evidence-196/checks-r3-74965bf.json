@@ -1,0 +1,63 @@
+{
+  "base": "74965bf52500613fb3e772b355b9851e0d3eae1f",
+  "runtime": "bun 1.5.0",
+  "checks": {
+    "run0IdentityFresh": true,
+    "run0IdentityMid": true,
+    "run0EventsEmpty": true,
+    "initProbeMidRun1Step": {
+      "ticks": 1,
+      "L0e": 4142,
+      "L0d": 27,
+      "eIndexGet": 4142,
+      "eIndexHas": 4142,
+      "eWrites": 0,
+      "dIndexGet": 0,
+      "dIndexHas": 0,
+      "dWrites": 0,
+      "inputLenUnchanged": true,
+      "sameSaveAsUnwrapped": true
+    },
+    "initProbeMidRun1Day": {
+      "ticks": 1440,
+      "L0e": 4142,
+      "L0d": 27,
+      "eIndexGet": 4142,
+      "eIndexHas": 4142,
+      "eWrites": 0,
+      "dIndexGet": 27,
+      "dIndexHas": 27,
+      "dWrites": 0,
+      "inputLenUnchanged": true,
+      "sameSaveAsUnwrapped": true
+    },
+    "initProbeAfterLoad1Day": {
+      "ticks": 1440,
+      "L0e": 4142,
+      "L0d": 27,
+      "eIndexGet": 4142,
+      "eIndexHas": 4142,
+      "eWrites": 0,
+      "dIndexGet": 27,
+      "dIndexHas": 27,
+      "dWrites": 0,
+      "inputLenUnchanged": true,
+      "sameSaveAsUnwrapped": true
+    },
+    "zeroEventFirstStep": {
+      "found": false,
+      "scanned": 4320
+    },
+    "zeroDecisionFirstStep": {
+      "found": true,
+      "atTick": 1440,
+      "firstStepEvents": 6,
+      "firstStepEventLogSameRef": false,
+      "firstStepDecisionLogSameRef": true,
+      "callerLogsUnchanged": true
+    },
+    "eventObjectAliasedInLog": true,
+    "runEventsAliasLogEvents": true,
+    "decisionOutcomeAliasedWithEvent": true
+  }
+}

@@ -117,6 +117,39 @@ export function createRelationshipStore(): RelationshipStore {
   return { pairs: {} };
 }
 
+/** Numbers-only summary of a store (moved from colonyHealth's pairExtremes for the #196 H1 observer). */
+export interface RelationshipExtrema {
+  /** Pair records in the store. */
+  readonly pairs: number;
+  /** Lowest / highest directional affinity over all pair records (0 when there are none). */
+  readonly minAffinity: number;
+  readonly maxAffinity: number;
+  /** Directions whose derived state is hostile or fractured. */
+  readonly hostileOrFracturedDirections: number;
+}
+
+/** Read-only: computes the extrema of `store`; returns numbers only, never a store object. */
+export function relationshipExtrema(store: RelationshipStore): RelationshipExtrema {
+  let pairs = 0;
+  let min = Infinity;
+  let max = -Infinity;
+  let hostile = 0;
+  for (const inner of Object.values(store.pairs)) {
+    for (const record of Object.values(inner)) {
+      pairs++;
+      for (const affinity of [record.minTowardMaxAffinity, record.maxTowardMinAffinity]) {
+        if (affinity < min) min = affinity;
+        if (affinity > max) max = affinity;
+        const named = deriveRelationshipState(affinity);
+        if (named === "hostile" || named === "fractured") hostile++;
+      }
+    }
+  }
+  return pairs === 0
+    ? { pairs, minAffinity: 0, maxAffinity: 0, hostileOrFracturedDirections: hostile }
+    : { pairs, minAffinity: min, maxAffinity: max, hostileOrFracturedDirections: hostile };
+}
+
 /** The deterministic default for an absent pair (ADR-20 D4): zero affinity, Acquainted, no history, no last-interaction tick. */
 export const ABSENT_PAIR_PERSPECTIVE: DirectionalPerspective = {
   affinity: 0,

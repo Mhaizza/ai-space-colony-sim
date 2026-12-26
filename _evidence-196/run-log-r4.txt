@@ -1,0 +1,12 @@
+2026-12-26T03:06:46+0700 start: bash _evidence-196/reproduce-r4.sh scan copy-scan-base-r4-74965bf.json
+2026-12-26T03:06:46+0700 end ok: wrote copy-scan-base-r4-74965bf.json (18053 bytes)
+2026-12-26T03:06:47+0700 start: bash _evidence-196/reproduce-r4.sh fixtures copy-scan-fixtures-r4-old.json scan-fixtures
+2026-12-26T03:06:47+0700 end ok: wrote copy-scan-fixtures-r4-old.json (14594 bytes)
+2026-12-26T03:06:48+0700 start: bash _evidence-196/reproduce-r4.sh fixtures copy-scan-fixtures-r4-new.json scan-fixtures-r4
+2026-12-26T03:06:48+0700 end ok: wrote copy-scan-fixtures-r4-new.json (9804 bytes)
+2026-12-26T03:06:51+0700 start: bash _evidence-196/reproduce-r4.sh dayprobe hidden-copy-day-probe-r4-round1.jsonl 3 14 1 1
+2026-12-26T03:07:09+0700 end ok: wrote hidden-copy-day-probe-r4-round1.jsonl (3177 bytes)
+2026-12-26T03:07:12+0700 start: bash _evidence-196/reproduce-r4.sh dayprobe hidden-copy-day-probe-r4-round2.jsonl 3 14 1 2
+2026-12-26T03:07:28+0700 end ok: wrote hidden-copy-day-probe-r4-round2.jsonl (3177 bytes)
+2026-12-26T03:07:31+0700 start: bash _evidence-196/reproduce-r4.sh dayprobe hidden-copy-day-probe-r4-round3.jsonl 3 14 1 3
+2026-12-26T03:07:48+0700 end ok: wrote hidden-copy-day-probe-r4-round3.jsonl (3171 bytes)

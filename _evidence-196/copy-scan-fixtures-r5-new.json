@@ -1,0 +1,476 @@
+{
+ "mode": "fixtures",
+ "scanner": "copy-scan-r5",
+ "dir": "scan-fixtures-r5",
+ "expectations": 47,
+ "met": 47,
+ "unmet": 0,
+ "result": "ALL EXPECTATIONS MET",
+ "results": [
+  {
+   "file": "inspector.r5-inloop.fixture.ts",
+   "line": 14,
+   "expect": "expect slice#loop-position",
+   "got": [
+    "slice:FAIL (loop-position: inLoop=true, allowed inLoop=false)"
+   ],
+   "pass": true
+  },
+  {
+   "file": "inspector.r5-inloop.fixture.ts",
+   "line": 21,
+   "expect": "expect-allowed slice",
+   "got": [
+    "slice:allowed"
+   ],
+   "pass": true
+  },
+  {
+   "file": "inspector.r5-inloop.fixture.ts",
+   "summary": true,
+   "findings": 2,
+   "fail": 1,
+   "scanResult": "FAIL"
+  },
+  {
+   "file": "inspector.r5-unpinned.fixture.ts",
+   "line": 11,
+   "expect": "expect slice#unpinned",
+   "got": [
+    "slice:FAIL (unpinned: allowlist entry has no inLoop (R4-3 requires it for every entry))"
+   ],
+   "pass": true
+  },
+  {
+   "file": "inspector.r5-unpinned.fixture.ts",
+   "summary": true,
+   "findings": 1,
+   "fail": 1,
+   "scanResult": "FAIL"
+  },
+  {
+   "file": "logs.r5-misses.fixture.ts",
+   "line": 17,
+   "expect": "expect-miss at-read-in-loop-with-non-length-bound",
+   "got": [],
+   "pass": true
+  },
+  {
+   "file": "logs.r5-misses.fixture.ts",
+   "line": 19,
+   "expect": "expect-miss optional-chain-element-read-in-loop",
+   "got": [],
+   "pass": true
+  },
+  {
+   "file": "logs.r5-misses.fixture.ts",
+   "line": 21,
+   "expect": "expect-miss json-stringify-of-log-in-logs-context",
+   "got": [],
+   "pass": true
+  },
+  {
+   "file": "logs.r5-misses.fixture.ts",
+   "line": 24,
+   "expect": "expect-miss do-without-braces",
+   "got": [],
+   "pass": true
+  },
+  {
+   "file": "logs.r5-misses.fixture.ts",
+   "line": 27,
+   "expect": "expect-miss destructured-prototype-method-call",
+   "got": [],
+   "pass": true
+  },
+  {
+   "file": "logs.r5-misses.fixture.ts",
+   "line": 29,
+   "expect": "expect-miss iterable-constructor-copy",
+   "got": [],
+   "pass": true
+  },
+  {
+   "file": "logs.r5-misses.fixture.ts",
+   "line": 31,
+   "expect": "expect-miss object-getOwnPropertyDescriptors",
+   "got": [],
+   "pass": true
+  },
+  {
+   "file": "logs.r5-misses.fixture.ts",
+   "line": 33,
+   "expect": "expect-miss parenthesised-method-reference-call",
+   "got": [],
+   "pass": true
+  },
+  {
+   "file": "logs.r5-misses.fixture.ts",
+   "line": 35,
+   "expect": "expect-allowed loop",
+   "got": [
+    "loop:allowed:run-owned-append (F3-b')"
+   ],
+   "pass": true
+  },
+  {
+   "file": "logs.r5-misses.fixture.ts",
+   "line": 37,
+   "expect": "expect-allowed push",
+   "got": [
+    "push:allowed:run-owned-append (F3-b')"
+   ],
+   "pass": true
+  },
+  {
+   "file": "logs.r5-misses.fixture.ts",
+   "line": 40,
+   "expect": "expect-allowed push",
+   "got": [
+    "push:allowed:run-owned-append (F3-b')"
+   ],
+   "pass": true
+  },
+  {
+   "file": "logs.r5-misses.fixture.ts",
+   "summary": true,
+   "findings": 3,
+   "fail": 0,
+   "scanResult": "PASS"
+  },
+  {
+   "file": "run.r5-guard-count.fixture.ts",
+   "line": 12,
+   "expect": "expect call-outside-run-only#guarded",
+   "got": [
+    "call-outside-run-only:FAIL (guarded F3-d/replay/inspector call reachable from the per-tick closure) via tick -> firstDecisionDivergence"
+   ],
+   "pass": true
+  },
+  {
+   "file": "run.r5-guard-count.fixture.ts",
+   "line": 14,
+   "expect": "expect call-outside-run-only#guarded",
+   "got": [
+    "call-outside-run-only:FAIL (guarded F3-d/replay/inspector call reachable from the per-tick closure) via tick -> firstDecisionDivergence"
+   ],
+   "pass": true
+  },
+  {
+   "file": "run.r5-guard-count.fixture.ts",
+   "line": 17,
+   "expect": "expect call-outside-run-only#guarded",
+   "got": [
+    "call-outside-run-only:FAIL (guarded F3-d/replay/inspector call reachable from the per-tick closure) via tick -> recentDecisions"
+   ],
+   "pass": true
+  },
+  {
+   "file": "run.r5-guard-count.fixture.ts",
+   "summary": true,
+   "findings": 3,
+   "fail": 3,
+   "scanResult": "FAIL"
+  },
+  {
+   "file": "run.r5-guard-direct.fixture.ts",
+   "line": 13,
+   "expect": "expect call-outside-run-only#guarded",
+   "got": [
+    "call-outside-run-only:FAIL (guarded F3-d/replay/inspector call reachable from the per-tick closure) via tick -> serialize"
+   ],
+   "pass": true
+  },
+  {
+   "file": "run.r5-guard-direct.fixture.ts",
+   "line": 15,
+   "expect": "expect call-outside-run-only#guarded",
+   "got": [
+    "call-outside-run-only:FAIL (guarded F3-d/replay/inspector call reachable from the per-tick closure) via tick -> compareTraces"
+   ],
+   "pass": true
+  },
+  {
+   "file": "run.r5-guard-direct.fixture.ts",
+   "line": 17,
+   "expect": "expect call-outside-run-only#guarded",
+   "got": [
+    "call-outside-run-only:FAIL (guarded F3-d/replay/inspector call reachable from the per-tick closure) via tick -> verifyReplay"
+   ],
+   "pass": true
+  },
+  {
+   "file": "run.r5-guard-direct.fixture.ts",
+   "line": 19,
+   "expect": "expect call-outside-run-only#guarded",
+   "got": [
+    "call-outside-run-only:FAIL (guarded F3-d/replay/inspector call reachable from the per-tick closure) via tick -> recentEvents"
+   ],
+   "pass": true
+  },
+  {
+   "file": "run.r5-guard-direct.fixture.ts",
+   "line": 25,
+   "expect": "expect call-outside-run-only#guarded",
+   "got": [
+    "call-outside-run-only:FAIL (guarded F3-d/replay/inspector call reachable from the per-tick closure) via finish -> deserialize"
+   ],
+   "pass": true
+  },
+  {
+   "file": "run.r5-guard-direct.fixture.ts",
+   "line": 27,
+   "expect": "expect call-outside-run-only#guarded",
+   "got": [
+    "call-outside-run-only:FAIL (guarded F3-d/replay/inspector call reachable from the per-tick closure) via finish -> inspect"
+   ],
+   "pass": true
+  },
+  {
+   "file": "run.r5-guard-direct.fixture.ts",
+   "line": 32,
+   "expect": "expect-allowed call-outside-run-only",
+   "got": [
+    "call-outside-run-only:reported:F3-d"
+   ],
+   "pass": true
+  },
+  {
+   "file": "run.r5-guard-direct.fixture.ts",
+   "summary": true,
+   "findings": 7,
+   "fail": 6,
+   "scanResult": "FAIL"
+  },
+  {
+   "file": "run.r5-guard-transitive.fixture.ts",
+   "line": 22,
+   "expect": "expect call-outside-run-only#guarded",
+   "got": [
+    "call-outside-run-only:FAIL (guarded F3-d/replay/inspector call reachable from the per-tick closure) via run -> stepOnce -> dayEnd -> serialize"
+   ],
+   "pass": true
+  },
+  {
+   "file": "run.r5-guard-transitive.fixture.ts",
+   "line": 24,
+   "expect": "expect call-outside-run-only#guarded",
+   "got": [
+    "call-outside-run-only:FAIL (guarded F3-d/replay/inspector call reachable from the per-tick closure) via run -> stepOnce -> dayEnd -> inspect"
+   ],
+   "pass": true
+  },
+  {
+   "file": "run.r5-guard-transitive.fixture.ts",
+   "line": 29,
+   "expect": "expect call-outside-run-only#guarded",
+   "got": [
+    "call-outside-run-only:FAIL (guarded F3-d/replay/inspector call reachable from the per-tick closure) via run -> stepOnce -> checkDay -> assertDecisionLogMatchesEventLog"
+   ],
+   "pass": true
+  },
+  {
+   "file": "run.r5-guard-transitive.fixture.ts",
+   "line": 31,
+   "expect": "expect call-outside-run-only#guarded",
+   "got": [
+    "call-outside-run-only:FAIL (guarded F3-d/replay/inspector call reachable from the per-tick closure) via run -> stepOnce -> checkDay -> firstEventDivergence"
+   ],
+   "pass": true
+  },
+  {
+   "file": "run.r5-guard-transitive.fixture.ts",
+   "line": 36,
+   "expect": "expect-allowed call-outside-run-only",
+   "got": [
+    "call-outside-run-only:reported:F3-d"
+   ],
+   "pass": true
+  },
+  {
+   "file": "run.r5-guard-transitive.fixture.ts",
+   "line": 51,
+   "expect": "expect-allowed call-outside-run-only",
+   "got": [
+    "call-outside-run-only:reported:F3-d"
+   ],
+   "pass": true
+  },
+  {
+   "file": "run.r5-guard-transitive.fixture.ts",
+   "summary": true,
+   "findings": 6,
+   "fail": 4,
+   "scanResult": "FAIL"
+  },
+  {
+   "file": "run.r5-h1-disabled.fixture.ts",
+   "line": 16,
+   "expect": "expect call-outside-run-only#boundary-exception",
+   "got": [
+    "call-outside-run-only:FAIL (boundary-exception fixture-H1-disabled is defined but NOT enabled (H1 not chosen)) via run -> boundarySaveBytes -> serialize"
+   ],
+   "pass": true
+  },
+  {
+   "file": "run.r5-h1-disabled.fixture.ts",
+   "line": 21,
+   "expect": "expect call-outside-run-only#guarded",
+   "got": [
+    "call-outside-run-only:FAIL (guarded F3-d/replay/inspector call reachable from the per-tick closure) via run -> boundarySaveBytes -> serialize -> assertDecisionLogMatchesEventLog"
+   ],
+   "pass": true
+  },
+  {
+   "file": "run.r5-h1-disabled.fixture.ts",
+   "summary": true,
+   "findings": 2,
+   "fail": 2,
+   "scanResult": "FAIL"
+  },
+  {
+   "file": "run.r5-h1-mechanism.fixture.ts",
+   "line": 17,
+   "expect": "expect-allowed call-outside-run-only",
+   "got": [
+    "call-outside-run-only:allowed:boundary-exception:fixture-H1-mechanism via run -> boundarySaveBytes -> serialize"
+   ],
+   "pass": true
+  },
+  {
+   "file": "run.r5-h1-mechanism.fixture.ts",
+   "line": 19,
+   "expect": "expect call-outside-run-only#over-count",
+   "got": [
+    "call-outside-run-only:FAIL (over-count: boundary call 2 > allowed n=1 (fixture-H1-mechanism)) via run -> boundarySaveBytes -> serialize"
+   ],
+   "pass": true
+  },
+  {
+   "file": "run.r5-h1-mechanism.fixture.ts",
+   "line": 25,
+   "expect": "expect-allowed call-outside-run-only",
+   "got": [
+    "call-outside-run-only:reported:F3-d"
+   ],
+   "pass": true
+  },
+  {
+   "file": "run.r5-h1-mechanism.fixture.ts",
+   "line": 27,
+   "expect": "expect-allowed call-outside-run-only",
+   "got": [
+    "call-outside-run-only:reported:F3-d"
+   ],
+   "pass": true
+  },
+  {
+   "file": "run.r5-h1-mechanism.fixture.ts",
+   "summary": true,
+   "findings": 4,
+   "fail": 1,
+   "scanResult": "FAIL"
+  },
+  {
+   "file": "run.r5-h1-misuse.fixture.ts",
+   "line": 14,
+   "expect": "expect call-outside-run-only#guarded",
+   "got": [
+    "call-outside-run-only:FAIL (guarded F3-d/replay/inspector call reachable from the per-tick closure) via run -> stepOnce -> serialize"
+   ],
+   "pass": true
+  },
+  {
+   "file": "run.r5-h1-misuse.fixture.ts",
+   "line": 21,
+   "expect": "expect call-outside-run-only#loop-position",
+   "got": [
+    "call-outside-run-only:FAIL (loop-position: inLoop=true, allowed inLoop=false (fixture-H1-misuse)) via run -> boundarySaveBytes -> serialize"
+   ],
+   "pass": true
+  },
+  {
+   "file": "run.r5-h1-misuse.fixture.ts",
+   "line": 28,
+   "expect": "expect call-outside-run-only#guarded",
+   "got": [
+    "call-outside-run-only:FAIL (guarded F3-d/replay/inspector call reachable from the per-tick closure) via run -> stepOnce -> serialize -> assertDecisionLogMatchesEventLog"
+   ],
+   "pass": true
+  },
+  {
+   "file": "run.r5-h1-misuse.fixture.ts",
+   "summary": true,
+   "findings": 3,
+   "fail": 3,
+   "scanResult": "FAIL"
+  },
+  {
+   "file": "run.r5-misses.fixture.ts",
+   "line": 13,
+   "expect": "expect-miss at-read-in-loop-with-non-length-bound",
+   "got": [],
+   "pass": true
+  },
+  {
+   "file": "run.r5-misses.fixture.ts",
+   "line": 15,
+   "expect": "expect-miss optional-chain-element-read-in-loop",
+   "got": [],
+   "pass": true
+  },
+  {
+   "file": "run.r5-misses.fixture.ts",
+   "line": 18,
+   "expect": "expect-miss do-without-braces",
+   "got": [],
+   "pass": true
+  },
+  {
+   "file": "run.r5-misses.fixture.ts",
+   "line": 20,
+   "expect": "expect-miss rest-destructure-copy",
+   "got": [],
+   "pass": true
+  },
+  {
+   "file": "run.r5-misses.fixture.ts",
+   "line": 23,
+   "expect": "expect-miss copy-through-object-property-alias",
+   "got": [],
+   "pass": true
+  },
+  {
+   "file": "run.r5-misses.fixture.ts",
+   "line": 25,
+   "expect": "expect-miss parenthesised-method-reference-call",
+   "got": [],
+   "pass": true
+  },
+  {
+   "file": "run.r5-misses.fixture.ts",
+   "line": 27,
+   "expect": "expect arg-pass",
+   "got": [
+    "arg-pass:FAIL (not listed for this function)"
+   ],
+   "pass": true
+  },
+  {
+   "file": "run.r5-misses.fixture.ts",
+   "line": 29,
+   "expect": "expect arg-pass",
+   "got": [
+    "arg-pass:FAIL (not listed for this function)"
+   ],
+   "pass": true
+  },
+  {
+   "file": "run.r5-misses.fixture.ts",
+   "summary": true,
+   "findings": 2,
+   "fail": 2,
+   "scanResult": "FAIL"
+  }
+ ]
+}

@@ -1,0 +1,8 @@
+# bun test (Bun's own runner, not Vitest), cwd prototype/, exit 0
+bun test v1.5.0 (9749a871a)
+
+ 873 pass
+ 1 skip
+ 0 fail
+ 25619 expect() calls
+Ran 874 tests across 32 files. [19.67s]

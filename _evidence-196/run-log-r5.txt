@@ -1,0 +1,8 @@
+2026-12-26T03:52:37+0700 start (cwd prototype/, BUN_RUNTIME_TRANSPILER_CACHE_PATH=0, bun 1.5.0): bun ../_evidence-196/copy-scan-r5.script.ts fixtures ../_evidence-196/scan-fixtures-r5 ../_evidence-196/copy-scan-allowlist-r5.json copy-scan-fixtures-r5-new.json
+2026-12-26T03:52:37+0700 end ok (exit 0): wrote copy-scan-fixtures-r5-new.json (12155 bytes); fixtures scan-fixtures-r5: 10 files, 47 expectations, 47 met, 0 unmet
+2026-12-26T03:52:45+0700 start (cwd prototype/, BUN_RUNTIME_TRANSPILER_CACHE_PATH=0, bun 1.5.0): bun ../_evidence-196/copy-scan-r5.script.ts fixtures ../_evidence-196/scan-fixtures ../_evidence-196/copy-scan-allowlist-r5.json copy-scan-fixtures-r5-old-r3.json
+2026-12-26T03:52:45+0700 end ok (exit 0): wrote copy-scan-fixtures-r5-old-r3.json (14667 bytes); fixtures scan-fixtures: 7 files, 77 expectations, 77 met, 0 unmet
+2026-12-26T03:52:45+0700 start (cwd prototype/, BUN_RUNTIME_TRANSPILER_CACHE_PATH=0, bun 1.5.0): bun ../_evidence-196/copy-scan-r5.script.ts fixtures ../_evidence-196/scan-fixtures-r4 ../_evidence-196/copy-scan-allowlist-r5.json copy-scan-fixtures-r5-old-r4.json
+2026-12-26T03:52:45+0700 end ok (exit 0): wrote copy-scan-fixtures-r5-old-r4.json (9877 bytes); fixtures scan-fixtures-r4: 7 files, 49 expectations, 49 met, 0 unmet
+2026-12-26T03:52:45+0700 start (cwd prototype/, BUN_RUNTIME_TRANSPILER_CACHE_PATH=0, bun 1.5.0): bun ../_evidence-196/copy-scan-r5.script.ts scan src ../_evidence-196/copy-scan-allowlist-r5.json copy-scan-base-r5-74965bf.json
+2026-12-26T03:52:45+0700 end ok (exit 0): wrote copy-scan-base-r5-74965bf.json (27748 bytes); scan 30 files, 80 findings, 0 FAIL, closure 175, guarded in closure 0, result PASS

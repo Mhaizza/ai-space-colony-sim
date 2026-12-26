@@ -1,0 +1,134 @@
+{
+ "note": "#196 R5 proposal (R3 and R4 allowlists are kept unchanged). Same logsFunctions entries as R4. R4-3: every otherFiles entry now pins inLoop (the loop position seen at 74965bf), and the R5 scanner FAILs a finding matched to an entry without inLoop. R4-1: forbiddenInPerTick lists the F3-d save/load, replay and inspector functions (plus the public copy helpers that must stay unreachable from run()); a call of any of them, or of an outsideRunOnly function, from a function in the transitive per-tick closure FAILs. perTickBoundaryExceptions DEFINES the one H1 exception (the opt-in saveBytes serialize at a day boundary); its src entry is enabled: false because H1 is a proposal that the owner has not chosen. Entries marked fixtureOnly apply only in fixtures mode and are ignored by a scan of src.",
+ "logsFunctions": {
+  "createEventLog": { "class": "create", "allow": {} },
+  "createDecisionLog": { "class": "create", "allow": {} },
+  "appendEvent": { "class": "public-copy-test-helper", "allow": {
+    "spread:log": { "n": 1, "inLoop": false, "why": "O(L) copy; public pure helper; no non-test caller at 74965bf; must stay unreachable from run()" } } },
+  "appendEvents": { "class": "public-copy-test-helper", "allow": {
+    "loop:events": { "n": 1, "inLoop": false, "why": "iterates the tick's new events (not a log)" },
+    "alias:log": { "n": 1, "inLoop": false, "why": "let next = log: reference binding, no copy (copies happen in appendEvent)" } } },
+  "appendDecision": { "class": "public-copy-test-helper", "allow": {
+    "spread:log": { "n": 1, "inLoop": false, "why": "O(L) copy; public pure helper; no non-test caller at 74965bf; must stay unreachable from run()" } } },
+  "appendDecisionsFromEvents": { "class": "public-copy-test-helper", "allow": {
+    "loop:events": { "n": 1, "inLoop": false, "why": "iterates the tick's new events (not a log)" },
+    "alias:log": { "n": 1, "inLoop": false, "why": "let next = log: reference binding, no copy (copies happen in appendDecision)" } } },
+  "appendTickRecords": { "class": "public-copy-on-append", "allow": {
+    "loop:events": { "n": 1, "inLoop": false, "why": "iterates the tick's new events (not a log)" },
+    "push:newEventRecords": { "n": 1, "inLoop": true, "why": "builds the tick's new records (O(events))" },
+    "push:newDecisionRecords": { "n": 1, "inLoop": true, "why": "builds the tick's new records (O(events))" },
+    "concat:eventLog": { "n": 1, "inLoop": false, "why": "public copy-on-append contract of the direct tick() path (K-IMM, logs.test.ts:87-93); ONE copy per call, outside the events loop (#180); not on the run() path under B-run" },
+    "concat:decisionLog": { "n": 1, "inLoop": false, "why": "same as concat:eventLog" } } },
+  "reconstructTrace": { "class": "F3-d", "outsideRunOnly": true, "allow": {
+    "spread:eventLog": { "n": 1, "inLoop": false, "why": "O(L) read+copy of the event log for an inspection trace; outside run only, never per tick (N3)" },
+    "spread:decisionLog": { "n": 1, "inLoop": false, "why": "same, decision log" },
+    "map:eventLog": { "n": 1, "inLoop": false, "why": "same" },
+    "map:decisionLog": { "n": 1, "inLoop": false, "why": "same" },
+    "sort:entries": { "n": 1, "inLoop": false, "why": "sorts its own new array" } } },
+  "appendTickRecordsOwned": { "class": "run-owned-append (F3-b')", "allow": {
+    "loop:events": { "n": 1, "inLoop": false, "why": "iterates the tick's new events (not a log)" },
+    "push:eventLog": { "n": 1, "inLoop": true, "why": "in-place append of the step's new records to the run-owned array, one push per event" },
+    "push:decisionLog": { "n": 1, "inLoop": true, "why": "in-place append of the step's new decision records to the run-owned array" } } }
+ },
+ "otherFiles": {
+  "core/serialization.ts": {
+   "rebuildDecisionLog": {
+    "loop:eventLog": { "n": 1, "inLoop": false, "why": "F3-d save/load: O(L) walk of the event log at deserialize time, once per load, never per tick" },
+    "push:decisionLog": { "n": 1, "inLoop": true, "why": "F3-d save/load: builds a NEW local decision log at load, one push per decision event inside that walk (O(L) once per load)" } },
+   "encodeEventLog": { "map:eventLog": { "n": 1, "inLoop": false, "why": "F3-d save/load: O(L) encode at serialize time, once per save, never per tick" } },
+   "assertDecisionLogMatchesEventLog": {
+    "loop:eventLog": { "n": 1, "inLoop": false, "why": "F3-d save/load: O(L) check at serialize time" },
+    "loop-index:decisionLog": { "n": 1, "inLoop": true, "why": "F3-d save/load: decisionLog[next] read once per decision event during the same O(L) serialize-time check (serialization.ts:751); reads, never copies" } },
+   "assertCanonicalStressEvents": { "loop:eventLog": { "n": 1, "inLoop": false, "why": "F3-d save/load: O(L) check at serialize time" } },
+   "serialize": {
+    "arg-pass:eventLog": { "n": 3, "inLoop": false, "why": "passes the log to the save-time helpers above (outside run, once per save), never from inside a loop" },
+    "arg-pass:decisionLog": { "n": 1, "inLoop": false, "why": "same, decision log" } },
+   "deserialize": { "arg-pass:eventLog": { "n": 2, "inLoop": false, "why": "passes the loaded log to readEventLog/rebuildDecisionLog (once per load), never from inside a loop" } } },
+  "inspection/inspector.ts": {
+   "recentEvents": { "slice:eventLog": { "n": 1, "inLoop": false, "why": "F3-d inspection: ONE slice(-limit) per call, outside any loop: copies at most `limit` records (O(limit), not O(L)); outside run" } },
+   "recentDecisions": { "slice:decisionLog": { "n": 1, "inLoop": false, "why": "F3-d inspection: ONE slice(-limit) per call, outside any loop, O(limit); outside run" } } },
+  "replay/replay.ts": {
+   "firstEventDivergence": {
+    "loop-index:expected": { "n": 1, "inLoop": true, "why": "F3-d replay check: expected[i] read in the read-only divergence walk (replay.ts:109), outside run, stops at the first difference; reads, never copies" },
+    "loop-index:actual": { "n": 1, "inLoop": true, "why": "same, actual[i] (replay.ts:110)" } },
+   "firstDecisionDivergence": {
+    "loop-index:expected": { "n": 1, "inLoop": true, "why": "F3-d replay check: expected[i] read in the read-only divergence walk (replay.ts:120), outside run; reads, never copies" },
+    "loop-index:actual": { "n": 1, "inLoop": true, "why": "same, actual[i] (replay.ts:121)" } },
+   "compareTraces": {
+    "arg-pass:expectedEvents": { "n": 1, "inLoop": false, "why": "F3-d replay check: read-only divergence walk, outside run" },
+    "arg-pass:actualEvents": { "n": 1, "inLoop": false, "why": "same" },
+    "arg-pass:expectedDecisions": { "n": 1, "inLoop": false, "why": "same" },
+    "arg-pass:actualDecisions": { "n": 1, "inLoop": false, "why": "same" } },
+   "verifyReplay": {
+    "arg-pass:eventLog": { "n": 2, "inLoop": false, "why": "F3-d replay check: passes both runs' logs to compareTraces after run() returns" },
+    "arg-pass:decisionLog": { "n": 2, "inLoop": false, "why": "same" } } },
+  "simulation/tick.ts": {
+   "finish": {
+    "alias-destructure:eventLog": { "n": 1, "inLoop": false, "why": "receives the logs returned by appendTickRecords (base direct-tick path; copy cost is inside appendTickRecords, judged there)" },
+    "alias-destructure:decisionLog": { "n": 1, "inLoop": false, "why": "same" },
+    "arg-pass:eventLog": { "n": 1, "inLoop": false, "why": "per-tick call into appendTickRecords: the base copy-on-append path; under F3 the run() path must call the owned append instead (checked by m1/m4, not by this lexical rule)" },
+    "arg-pass:decisionLog": { "n": 1, "inLoop": false, "why": "same" } } },
+  "inspector.boundary.fixture.ts": {
+   "recentEvents": { "slice:eventLog": { "n": 1, "inLoop": false, "why": "fixture copy of the real inspector rule (O(limit) slice, outside any loop)" } } },
+  "inspector.r4-count.fixture.ts": {
+   "recentEvents": { "slice:eventLog": { "n": 1, "inLoop": false, "why": "R4 count fixture: same rule as inspection/inspector.ts recentEvents (n=1); the second slice must FAIL" } } },
+  "inspector.r5-inloop.fixture.ts": {
+   "recentEvents": { "slice:eventLog": { "n": 1, "inLoop": false, "why": "R5 (R4-3) fixture: same rule as inspection/inspector.ts recentEvents; the fixture moves the one slice into a loop, so it must FAIL loop-position" } },
+   "recentDecisions": { "slice:decisionLog": { "n": 1, "inLoop": false, "why": "R5 (R4-3) fixture: same rule as inspection/inspector.ts recentDecisions, left outside any loop (allowed)" } } },
+  "inspector.r5-unpinned.fixture.ts": {
+   "recentEvents": { "slice:eventLog": { "n": 1, "why": "R5 (R4-3) fixture ONLY: an entry deliberately WITHOUT inLoop, to show that the R5 scanner FAILs an unpinned entry. No src entry is unpinned." } } }
+ },
+ "perTickFunctions": ["tick", "finish", "run", "appendTickRecords", "appendTickRecordsOwned"],
+ "forbiddenInPerTick": {
+  "serialize": "F3-d save: core/serialization.ts:807, O(L) over both logs (encodeEventLog, assertDecisionLogMatchesEventLog, assertCanonicalStressEvents)",
+  "deserialize": "F3-d load: core/serialization.ts:831, O(L) (readEventLog, rebuildDecisionLog)",
+  "readEventLog": "F3-d load helper: core/serialization.ts:665, O(L)",
+  "rebuildDecisionLog": "F3-d load helper: core/serialization.ts:688, O(L) walk + new decision log",
+  "encodeEventLog": "F3-d save helper: core/serialization.ts:709, O(L) map",
+  "assertDecisionLogMatchesEventLog": "F3-d save helper: core/serialization.ts:747, O(L) walk (decisionLog[next] at :751)",
+  "assertCanonicalStressEvents": "F3-d save helper: core/serialization.ts:776, O(L) walk",
+  "firstEventDivergence": "F3-d replay helper: replay/replay.ts:106, O(L) walk (:109-110)",
+  "firstDecisionDivergence": "F3-d replay helper: replay/replay.ts:117, O(L) walk (:120-121)",
+  "firstStateDivergence": "replay helper: replay/replay.ts:145, whole-state comparison",
+  "compareTraces": "F3-d replay: replay/replay.ts:161, compares both logs",
+  "verifyReplay": "F3-d replay: replay/replay.ts:183, runs run() again and compares; calling it per tick would also re-enter run()",
+  "recentEvents": "F3-d inspection: inspection/inspector.ts:125, slice(-limit) + detached JSON copy",
+  "recentDecisions": "F3-d inspection: inspection/inspector.ts:131, slice(-limit) + detached JSON copy",
+  "inspect": "inspection: inspection/inspector.ts:141, builds a summary that calls recentEvents/recentDecisions",
+  "summarizeReplay": "inspection: inspection/inspector.ts:188, formats a replay result",
+  "appendEvent": "records/logs.ts:44, public copy helper (spread, O(L)); allowlist says it must stay unreachable from run()",
+  "appendEvents": "records/logs.ts:49, public copy helper (calls appendEvent per event); must stay unreachable from run()",
+  "appendDecision": "records/logs.ts:58, public copy helper (spread, O(L)); must stay unreachable from run()",
+  "appendDecisionsFromEvents": "records/logs.ts:73, public copy helper; must stay unreachable from run()"
+ },
+ "perTickBoundaryExceptions": {
+  "H1-saveBytes": {
+   "status": "DEFINED ONLY. Not chosen, not accepted: H1 is a proposal for the owner (design §4.1). enabled stays false until the owner chooses H1.",
+   "enabled": false,
+   "file": "simulation/run.ts",
+   "caller": "measureBoundarySaveBytes",
+   "callee": "serialize",
+   "n": 1,
+   "inLoop": false,
+   "why": "H1 opt-in saveBytes (design §4.1 rule 1, BoundaryProjection.saveBytes): ONE serialize(state) site, in one named boundary function of run.ts, not inside a loop of that function. Admitted only when enabled; the edge measureBoundarySaveBytes -> serialize is then not followed by the per-tick closure, and serialize's own O(L) reads are F3-d serializeRead (reported, not gated). Any other caller, a second site, or a site inside a loop of the boundary function still FAILs."
+  },
+  "fixture-H1-disabled": {
+   "status": "fixture only: the same exception shape, disabled, as for src",
+   "enabled": false, "fixtureOnly": true,
+   "file": "run.r5-h1-disabled.fixture.ts", "caller": "boundarySaveBytes", "callee": "serialize", "n": 1, "inLoop": false,
+   "why": "shows that a defined but disabled exception admits nothing"
+  },
+  "fixture-H1-mechanism": {
+   "status": "fixture only: enabled ONLY to test the mechanism; it does not enable H1 for src (fixtureOnly entries are ignored by a scan)",
+   "enabled": true, "fixtureOnly": true,
+   "file": "run.r5-h1-mechanism.fixture.ts", "caller": "boundarySaveBytes", "callee": "serialize", "n": 1, "inLoop": false,
+   "why": "mechanism test: first site admitted, second site over-count"
+  },
+  "fixture-H1-misuse": {
+   "status": "fixture only: enabled ONLY to test the mechanism; ignored by a scan",
+   "enabled": true, "fixtureOnly": true,
+   "file": "run.r5-h1-misuse.fixture.ts", "caller": "boundarySaveBytes", "callee": "serialize", "n": 1, "inLoop": false,
+   "why": "mechanism test: a site inside a loop of the boundary function, and a call from another per-tick function, both FAIL"
+  }
+ }
+}

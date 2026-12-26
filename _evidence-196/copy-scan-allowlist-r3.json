@@ -1,0 +1,61 @@
+{
+ "note": "#196 R3 proposal. logsFunctions: per-function allowlist for records/logs.ts (and logs.*.fixture.ts). Key = <rule>:<receiver root>. Any copy-like operation in logs.ts that is not listed for its function FAILs, so a discarded hidden copy fails too. otherFiles: per file suffix, per function. perTickFunctions: functions that run on every step; an outsideRunOnly function called from one of them FAILs.",
+ "logsFunctions": {
+  "createEventLog": { "class": "create", "allow": {} },
+  "createDecisionLog": { "class": "create", "allow": {} },
+  "appendEvent": { "class": "public-copy-test-helper", "allow": { "spread:log": "O(L) copy; public pure helper; no non-test caller at 74965bf; must stay unreachable from run()" } },
+  "appendEvents": { "class": "public-copy-test-helper", "allow": { "loop:events": "iterates the tick's new events (not a log)", "alias:log": "let next = log: reference binding, no copy (copies happen in appendEvent)" } },
+  "appendDecision": { "class": "public-copy-test-helper", "allow": { "spread:log": "O(L) copy; public pure helper; no non-test caller at 74965bf; must stay unreachable from run()" } },
+  "appendDecisionsFromEvents": { "class": "public-copy-test-helper", "allow": { "loop:events": "iterates the tick's new events (not a log)", "alias:log": "let next = log: reference binding, no copy (copies happen in appendDecision)" } },
+  "appendTickRecords": { "class": "public-copy-on-append", "allow": {
+    "loop:events": "iterates the tick's new events (not a log)",
+    "push:newEventRecords": "builds the tick's new records (O(events))",
+    "push:newDecisionRecords": "builds the tick's new records (O(events))",
+    "concat:eventLog": "public copy-on-append contract of the direct tick() path (K-IMM, logs.test.ts:87-93); not on the run() path under B-run",
+    "concat:decisionLog": "same as concat:eventLog" } },
+  "reconstructTrace": { "class": "F3-d", "outsideRunOnly": true, "allow": {
+    "spread:eventLog": "O(L) read+copy of the event log for an inspection trace; outside run only, never per tick (N3)",
+    "spread:decisionLog": "same, decision log",
+    "map:eventLog": "same",
+    "map:decisionLog": "same",
+    "sort:entries": "sorts its own new array" } },
+  "appendTickRecordsOwned": { "class": "run-owned-append (F3-b')", "allow": {
+    "loop:events": "iterates the tick's new events (not a log)",
+    "push:eventLog": "in-place append of the step's new records to the run-owned array",
+    "push:decisionLog": "in-place append of the step's new decision records to the run-owned array" } }
+ },
+ "otherFiles": {
+  "core/serialization.ts": {
+   "rebuildDecisionLog": {
+    "loop:eventLog": "F3-d save/load: O(L) walk of the event log at deserialize time, once per load, never per tick",
+    "push:decisionLog": "F3-d save/load: builds a NEW local decision log at load (O(L) once per load)" },
+   "encodeEventLog": { "map:eventLog": "F3-d save/load: O(L) encode at serialize time, once per save, never per tick" },
+   "assertDecisionLogMatchesEventLog": { "loop:eventLog": "F3-d save/load: O(L) check at serialize time" },
+   "assertCanonicalStressEvents": { "loop:eventLog": "F3-d save/load: O(L) check at serialize time" },
+   "serialize": {
+    "arg-pass:eventLog": "passes the log to the save-time helpers above (outside run, once per save)",
+    "arg-pass:decisionLog": "same, decision log" },
+   "deserialize": { "arg-pass:eventLog": "passes the loaded log to readEventLog/rebuildDecisionLog (once per load)" } },
+  "inspection/inspector.ts": {
+   "recentEvents": { "slice:eventLog": "F3-d inspection: slice(-limit) copies at most `limit` records (O(limit), not O(L)); outside run" },
+   "recentDecisions": { "slice:decisionLog": "F3-d inspection: slice(-limit), O(limit); outside run" } },
+  "replay/replay.ts": {
+   "compareTraces": {
+    "arg-pass:expectedEvents": "F3-d replay check: read-only divergence walk, outside run",
+    "arg-pass:actualEvents": "same",
+    "arg-pass:expectedDecisions": "same",
+    "arg-pass:actualDecisions": "same" },
+   "verifyReplay": {
+    "arg-pass:eventLog": "F3-d replay check: passes both runs' logs to compareTraces after run() returns",
+    "arg-pass:decisionLog": "same" } },
+  "simulation/tick.ts": {
+   "finish": {
+    "alias-destructure:eventLog": "receives the logs returned by appendTickRecords (base direct-tick path; copy cost is inside appendTickRecords, judged there)",
+    "alias-destructure:decisionLog": "same",
+    "arg-pass:eventLog": "per-tick call into appendTickRecords: the base copy-on-append path; under F3 the run() path must call the owned append instead (checked by m1/m4, not by this lexical rule)",
+    "arg-pass:decisionLog": "same" } },
+  "inspector.boundary.fixture.ts": {
+   "recentEvents": { "slice:eventLog": "fixture copy of the real inspector rule (O(limit) slice)" } }
+ },
+ "perTickFunctions": ["tick", "finish", "run", "appendTickRecords", "appendTickRecordsOwned"]
+}
