@@ -17,6 +17,7 @@ import { createSocialOfferStore } from "../task/socialOffers.js";
 import { createDefaultPolicy } from "../world/policy.js";
 import { createWorld } from "../world/world.js";
 import { createDecisionLog, createEventLog, createRunOwnedLogs } from "../records/logs.js";
+import { countStepCopies } from "./runStepCopies.js";
 import { createFreshMemoryBaselines, tickOwned, validateSimulationState, type ColonistRuntime, type SimulationState, type TickEvent } from "./tick.js";
 
 /**
@@ -140,7 +141,10 @@ export interface RunCopyStats {
   readonly stepDecisionEvents: number;
   /** Steps whose length growth differed from the step's (decision) events. */
   readonly appendMismatchSteps: number;
-  /** Steps after which a log was a different array object than before (one live owned array per log: 0). */
+  /**
+   * Steps after which a log was a different array object than before, by identity alone, so an
+   * empty array replaced by another empty array counts too (one live owned array per log: 0).
+   */
   readonly ownedArrayChanges: number;
   /** F3-c: event objects deep-copied for onStep (reported, not gated). */
   readonly projectionCopied: number;
@@ -252,9 +256,12 @@ export function run(initial: SimulationState, totalTicks: number, observer?: Run
     state = result.state;
 
     // m1: identity/length rule (same rule as the §2.4 probe, independent of the copy method).
-    const copiedEvent = state.eventLog === inEvent ? 0 : lengthEvent;
-    const copiedDecision = state.decisionLog === inDecision ? 0 : lengthDecision;
-    if (copiedEvent > 0 || copiedDecision > 0) ownedArrayChanges++;
+    // ownedArrayChanges counts an identity change of either array directly, also of an EMPTY array
+    // (F3 §5.1: the same array object on every step); the copy counts keep the length rule.
+    const sameEvent = state.eventLog === inEvent;
+    const sameDecision = state.decisionLog === inDecision;
+    const { copiedEvent, copiedDecision, arrayChanged } = countStepCopies(sameEvent, sameDecision, lengthEvent, lengthDecision);
+    if (arrayChanged) ownedArrayChanges++;
     stepCopiedEvent += copiedEvent;
     stepCopiedDecision += copiedDecision;
     if (copiedEvent > maxStepCopiedEvent) maxStepCopiedEvent = copiedEvent;

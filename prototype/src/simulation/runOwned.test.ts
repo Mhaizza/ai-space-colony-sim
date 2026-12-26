@@ -5,9 +5,14 @@
 // Small colonies and short runs only; the 6-config matrix, F1 and the baseline comparison are in
 // _evidence-196-impl/ (they are measurements, not unit tests).
 
+// @ts-expect-error — no @types/node in this zero-runtime-dependency prototype (Stage 1 plan);
+// Node/Vitest resolve this builtin at runtime regardless of the missing type declarations.
 import { createHash } from "node:crypto";
+// @ts-expect-error — no @types/node in this zero-runtime-dependency prototype (Stage 1 plan);
+// Node/Vitest resolve this builtin at runtime regardless of the missing type declarations.
+import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
-import { TICKS_PER_DAY } from "../config/constants.js";
+import { BASE_TICKS_PER_STEP, TICKS_PER_DAY } from "../config/constants.js";
 import { deserialize, serialize } from "../core/serialization.js";
 import { recentEvents } from "../inspection/inspector.js";
 import { appendTickRecords, appendTickRecordsOwned, createRunOwnedLogs } from "../records/logs.js";
@@ -22,6 +27,7 @@ import {
   type RunStartProjection,
   type StepProjection,
 } from "./run.js";
+import { countStepCopies } from "./runStepCopies.js";
 import { tick, type SimulationState } from "./tick.js";
 
 const LONG = 120_000;
@@ -321,11 +327,90 @@ describe("#196 first step with no events / no decision (§6 test 7, m2)", () => 
     }
   }
 
+  for (const [name, make] of fixtures) {
+    it(`${name}: the step keeps both owned arrays (ownedArrayChanges 0, nothing recopied)`, () => {
+      const x = make();
+      const r = recorder();
+      const result = run(x, 1, r.observer);
+      const s = r.stats[0]!;
+      expect(s.steps).toBe(1);
+      expect(s.ownedArrayChanges).toBe(0);
+      expect(s.stepCopiedEvent + s.stepCopiedDecision).toBe(0);
+      expect(s.appendedEvent).toBe(result.events.length);
+      expect(s.appendedDecision).toBe(result.events.filter((e) => e.kind === "decision").length);
+      expect(s.appendMismatchSteps).toBe(0);
+    }, LONG);
+  }
+
   it("the tick-1440 fixture really has events and no decision on its next step", () => {
     const events = run(run(createColonyState(1, 3), TICKS_PER_DAY).finalState, 1).events;
     expect(events.length).toBeGreaterThan(0);
     expect(events.filter((e) => e.kind === "decision").length).toBe(0);
   }, LONG);
+});
+
+describe("#196 m1 ownedArrayChanges counts identity, also for empty arrays (F3 §5.1, D-196-IMPL-R2 P2-2)", () => {
+  it("regression: a zero-length replacement is a change that copies 0 records", () => {
+    // The 1edfac9 rule (change only when a copy count > 0) missed these three cases.
+    for (const [sameEvent, sameDecision] of [
+      [false, true],
+      [true, false],
+      [false, false],
+    ] as const) {
+      const c = countStepCopies(sameEvent, sameDecision, 0, 0);
+      expect(c.arrayChanged).toBe(true);
+      expect(c.copiedEvent).toBe(0);
+      expect(c.copiedDecision).toBe(0);
+    }
+    // One empty log replaced while the other, non-empty one is kept: still a change, still 0 copied.
+    expect(countStepCopies(false, true, 0, 42)).toEqual({ copiedEvent: 0, copiedDecision: 0, arrayChanged: true });
+    expect(countStepCopies(true, false, 17, 0)).toEqual({ copiedEvent: 0, copiedDecision: 0, arrayChanged: true });
+  });
+
+  it("negative control: the same arrays are no change and no copy, at any length", () => {
+    for (const [le, ld] of [
+      [0, 0],
+      [0, 9],
+      [9, 0],
+      [53490, 580],
+    ] as const) {
+      expect(countStepCopies(true, true, le, ld)).toEqual({ copiedEvent: 0, copiedDecision: 0, arrayChanged: false });
+    }
+  });
+
+  it("a replaced non-empty array counts its prior length as copied (copy counts keep the length rule)", () => {
+    expect(countStepCopies(false, true, 120, 7)).toEqual({ copiedEvent: 120, copiedDecision: 0, arrayChanged: true });
+    expect(countStepCopies(true, false, 120, 7)).toEqual({ copiedEvent: 0, copiedDecision: 7, arrayChanged: true });
+    expect(countStepCopies(false, false, 120, 7)).toEqual({ copiedEvent: 120, copiedDecision: 7, arrayChanged: true });
+  });
+
+  it("run() counts ownedArrayChanges from countStepCopies' identity flag, not from the copy counts", () => {
+    const source: string = readFileSync(new URL("./run.ts", import.meta.url), "utf8");
+    expect(source).toContain("const sameEvent = state.eventLog === inEvent;");
+    expect(source).toContain("const sameDecision = state.decisionLog === inDecision;");
+    expect(source).toContain("countStepCopies(sameEvent, sameDecision, lengthEvent, lengthDecision)");
+    expect(source).toContain("if (arrayChanged) ownedArrayChanges++;");
+    expect(source).not.toContain("copiedEvent > 0 || copiedDecision > 0");
+  });
+
+  it("run(): an owned log that is still EMPTY after a step is the same array object (0 changes)", () => {
+    // A fresh colony: both logs are empty before step 1. Whatever step 1 appends, the arrays must be the run-owned ones.
+    const initial = createColonyState(1, 3);
+    let firstStepDecisions = -1;
+    const r = recorder({
+      onStep: (p) => {
+        if (firstStepDecisions < 0) firstStepDecisions = p.events.filter((e) => e.kind === "decision").length;
+      },
+    });
+    const result = run(initial, 1, r.observer);
+    const s = r.stats[0]!;
+    expect(s.initOwnedArrays).toBe(2);
+    expect(s.ownedArrayChanges).toBe(0);
+    expect(s.stepCopiedEvent + s.stepCopiedDecision).toBe(0);
+    expect(result.finalState.decisionLog.length).toBe(firstStepDecisions);
+    expect(result.finalState.eventLog).not.toBe(initial.eventLog);
+    expect(result.finalState.decisionLog).not.toBe(initial.decisionLog);
+  });
 });
 
 describe("#196 K-IMM and K-REP (§6 tests 1, 4)", () => {
@@ -511,4 +596,60 @@ describe("#196 save/load resume (§6 test 3), 3 colonists", () => {
       expect(serialize(loaded)).toBe(save);
     }
   }, LONG);
+});
+
+describe("#196 save/load resume, 8 colonists x 10 days, seed 1, at day 3 and day 7 (D-196-IMPL-R2 P3-b)", () => {
+  // Pinned from the archived baseline (_evidence-196/baseline-74965bf.jsonl, 8x10 seed 1) and from the
+  // implementation evidence (_evidence-196-impl/resume-impl.jsonl): the loaded log lengths at day 3 and 7.
+  const BASE_SHA256 = "3410ff3ebe9539c3a9222d5dc0187e351e856d097ae55b868f482a7c984fd4c3";
+  const BASE_BYTES = 23180860;
+  const LOADED: Record<number, readonly [number, number]> = { 3: [53490, 580], 7: [133066, 1260] };
+  const days = 10;
+  const bytes = (text: string): number => new TextEncoder().encode(text).length;
+
+  it("straight run = baseline; resume at day 3 and 7 = straight; exact init timing and copy counts; no alias", () => {
+    const straight = serialize(run(createColonyState(1, 8), days * TICKS_PER_DAY).finalState);
+    expect(sha(straight)).toBe(BASE_SHA256);
+    expect(bytes(straight)).toBe(BASE_BYTES);
+    for (const at of [3, 7]) {
+      const save = serialize(run(createColonyState(1, 8), at * TICKS_PER_DAY).finalState);
+      const loaded = deserialize(save);
+      const loadedEvent = loaded.eventLog;
+      const loadedDecision = loaded.decisionLog;
+      const [le, ld] = LOADED[at]!;
+      expect([loaded.eventLog.length, loaded.decisionLog.length]).toEqual([le, ld]);
+      const clock = countingClock(11);
+      const r = recorder({ now: clock.now });
+      const result = run(loaded, (days - at) * TICKS_PER_DAY, r.observer);
+      const resumed = serialize(result.finalState);
+      // Same save as the straight run, byte for byte.
+      expect(resumed).toBe(straight);
+      expect(sha(resumed)).toBe(BASE_SHA256);
+      expect(bytes(resumed)).toBe(BASE_BYTES);
+      // Ruling A: non-empty logs, so the init copy is timed with exactly 2 calls of the same clock.
+      expect(clock.calls()).toBe(2);
+      const start = r.start[0]!;
+      expect(start.initTimed).toBe(true);
+      expect(start.initMs).toBe(11);
+      expect(start.initOwnedArrays).toBe(2);
+      expect(start.initCopiedEvent).toBe(le);
+      expect(start.initCopiedDecision).toBe(ld);
+      const s = r.stats[0]!;
+      expect(s.steps).toBe(((days - at) * TICKS_PER_DAY) / BASE_TICKS_PER_STEP);
+      expect(s.initCopiedEvent).toBe(le);
+      expect(s.initCopiedDecision).toBe(ld);
+      expect(s.stepCopiedEvent + s.stepCopiedDecision).toBe(0);
+      expect(s.ownedArrayChanges).toBe(0);
+      expect(s.appendMismatchSteps).toBe(0);
+      expect(s.appendedEvent).toBe(result.finalState.eventLog.length - le);
+      expect(s.appendedDecision).toBe(result.finalState.decisionLog.length - ld);
+      // No alias, and the loaded state is unchanged.
+      expect(result.finalState.eventLog).not.toBe(loadedEvent);
+      expect(result.finalState.decisionLog).not.toBe(loadedDecision);
+      expect(loaded.eventLog).toBe(loadedEvent);
+      expect(loaded.decisionLog).toBe(loadedDecision);
+      expect([loaded.eventLog.length, loaded.decisionLog.length]).toEqual([le, ld]);
+      expect(serialize(loaded)).toBe(save);
+    }
+  }, 300_000);
 });
