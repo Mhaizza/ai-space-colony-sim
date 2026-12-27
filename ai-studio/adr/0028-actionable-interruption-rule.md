@@ -41,7 +41,7 @@ Phase 4 evaluates D3 against the structural snapshot (no `nearbyColonists`). Act
 
 ### D5 - Re-decision semantics
 
-"A higher-priority condition appears" (decision-loop §2 trigger 2) means a counting candidate appears. A blocked tier 2–4 candidate is re-checked every tick by D3's query, without a re-decision, and becomes a trigger on the tick it becomes actionable (for example, food returns). It is still recorded in `blockedCandidates` at every real re-decision. Trigger 6 uses the same test.
+"A higher-priority condition appears" (decision-loop §2 trigger 2) means a counting candidate appears. A blocked tier 2–4 candidate is re-checked every tick by D3's query, without a re-decision, and becomes a trigger on the tick it becomes actionable (for example, food returns). It is still recorded in `blockedCandidates` at every real re-decision. Trigger 6 uses the same candidate test, after ADR-30's hold.
 
 ### D6 - What this ADR does not change
 
@@ -49,7 +49,7 @@ No new state; save format v9 unchanged; no tuning constant. Same-build replay on
 
 ## Required Invariants
 
-1. D1 and D2 are evaluated by one predicate; no other call site decides interruption or suspension resolution.
+1. D1 and D2 are evaluated by one **candidate** predicate (`outranksActionably`); no other call site decides interruption, and the only other input to suspension resolution is ADR-30's current-goal hold.
 2. A tier 2–4 candidate with no eligible, available serving task never fires `higherPriorityCondition` and never keeps a suspension parked.
 3. A tier-1 candidate always counts.
 4. On the tick a blocked tier 2–4 candidate becomes actionable, it interrupts (or holds a suspension) exactly as an actionable candidate does.
@@ -81,7 +81,7 @@ Mitigation only: keeps the per-tick decisions and log growth. Rejected.
 - A starving colonist keeps working with no visible signal until DQ-D5's second half (Blocked-state onset) is designed.
 
 ### Neutral / Deferred
-- Critical-edge oscillation (a critical-need goal ends when the need leaves "critical") is separate: issue #199.
+- Critical-edge oscillation (a critical-need goal ends when the need leaves "critical") is separate: issue #199, decided in ADR-30.
 
 ## Revisit Triggers
 
@@ -93,3 +93,4 @@ Mitigation only: keeps the per-tick decisions and log growth. Rejected.
 
 - **2026-12-25:** first draft, from ChatGPT review round 1 of PR #198 (P2: write an ADR, state the tier-1 exception exactly).
 - **2026-12-25:** Accepted by the Human after ChatGPT round 2 Approved at `ad9a4d1`; no content change.
+- **2026-12-27:** amended by ADR-30 (issue #199). Trigger 6 (suspension resolution) gains one **current-goal precondition**: while the current goal is a `criticalNeed` goal that is `active` with a non-null `inProgress` execution for its key, the suspended goal does not resolve. Required Invariant 1 now reads: "D1 and D2 are evaluated by one **candidate** predicate (`outranksActionably`); no other call site decides interruption, and the only other input to suspension resolution is ADR-30's current-goal hold." D5's last sentence now reads: "Trigger 6 uses the same candidate test, after ADR-30's hold." D1, D3, D4, D6 and Required Invariants 2–4 are unchanged; D2 is unchanged when ADR-30's hold is false. The Neutral/Deferred entry for #199 points to ADR-30. This is an Accepted design rule that is not yet implemented: the current code still follows the pre-amendment rule, and the earlier wording of Required Invariant 1 and D5 is cited in ADR-30 D5.

@@ -1,11 +1,11 @@
 # ADR-30 - A Critical-Need Goal Holds the Suspension Until It Completes or Is Blocked
 
-**Status:** Proposed (draft, work orders D-199, D-199-R2, D-199-R3 and D-199-R5; MPT Reviewer round 1 and round 2 findings addressed; owner chose R-A and Q1–Q7 as proposed on 2026-12-26, see Decision log, but this ADR stays Proposed until an exact PR is separately approved; not accepted, no code approved)
+**Status:** Accepted (Human acceptance 2026-12-27 06:50 ICT, issue #199, PR #205; see Decision log). Accepted as a **design only**: not merged, not implemented, and this behaviour has not been tested. No code is approved by this acceptance.
 **Date:** 2026-12-25
 **Phase:** Phase 3 - Stage 3 (critical-edge oscillation)
 **Deciders:** Project owner, Technical Architect
-**Tracks:** GitHub issue #199. Design: `design/critical-need-resume.md` v0.3.2 (this branch; owner decision in its §4.4).
-**Amends (on acceptance):** `design/decision-loop.md` §2 trigger 6 and §10 (Tier 3, v0.2.0 → v0.3.0, in the code PR). **ADR-28 (Accepted):** the literal text of its Required Invariant 1 (ADR-28 line 52) and its D5 sentence "Trigger 6 uses the same test" conflict with D1 below (see D5); the proposed ADR-28 revision entry is drafted in this ADR ("Proposed ADR-28 revision entry") and is **not** applied — ADR-28 is not edited in this branch. ADR-28 D1, D3, D4 and D6 are unchanged; D2's candidate test is unchanged.
+**Tracks:** GitHub issue #199. Design: `design/critical-need-resume.md` v0.3.4 (this branch; owner decisions in its §4.4 and §14).
+**Amends:** `design/decision-loop.md` §2 trigger 6 and §10 (Tier 3, v0.2.0 → v0.3.0) — **pending the code PR; `decision-loop.md` is not edited yet**. **ADR-28 (Accepted):** the literal text of its Required Invariant 1 (ADR-28 line 52) and its D5 sentence "Trigger 6 uses the same test" conflicted with D1 below (see D5); the ADR-28 revision entry ("ADR-28 revision entry" below) was **applied on 2026-12-27**. ADR-28 D1, D3, D4 and D6 are unchanged; D2's candidate test is unchanged.
 **Governed by:** ADR-01 (priority resolution; "Critical: colonist overrides shift assignment and immediately seeks satisfaction"; tier 1 overrides everything), ADR-02 (condition-triggered only), ADR-28 (actionable interruption and suspension resolution, tier-1 exception, no state), `design/decision-loop.md` §10 (need goals complete past their satisfaction point), `design/goal-system.md` (Interrupted = suspend, not destroy; Risk 3).
 
 **Numbering:** 0029 is held for #196 by the work order. 0030 was checked free on `main` `74965bf` and on every remote branch on 2026-12-25 (design §7).
@@ -20,7 +20,7 @@ On `main` `74965bf`, trigger 6 (suspension resolved) checks only whether a highe
 
 Measured on `74965bf` (design §5.2, 14 days, #177 roster): 6–17 critical-rest goal adoptions per colonist per fed day, against exactly one `restAtBunk` completion per colonist per day; every work interruption is matched by one `suspensionResolved` of `shiftAssignment:work`.
 
-## Decision (proposed)
+## Decision
 
 **D1.** A suspended goal does not resolve (trigger 6 does not fire), whatever candidates exist, while the current goal **holds the suspension**: its source is `criticalNeed`, its status is `active`, and the colonist's execution is non-null, `inProgress` and for that goal's key. The check runs after Phase 4's completion/blockage pass, so a holding goal has just passed `resolveTask` on the structural snapshot (it is actionable on that tick).
 
@@ -30,7 +30,7 @@ Measured on `74965bf` (design §5.2, 14 days, #177 roster): 6–17 critical-rest
 
 **D4.** No state, tuning or save change: D1 reads `currentGoal.source`, `.status`, `.key` and the execution's `status` and `goalKey`, all already persisted. Same-build replay only, as ADR-28 D6.
 
-**D5.** Relation to ADR-28 (rewritten D-199-R3, review round 2). **D1 conflicts with the literal text of ADR-28 Required Invariant 1** (ADR-28 line 52: "D1 and D2 are evaluated by one predicate; no other call site decides interruption or suspension resolution"). Under D1, `holdsSuspension` is a second condition that decides suspension resolution, and it is evaluated outside `outranksActionably`; ADR-28 D5's last sentence ("Trigger 6 uses the same test", line 44) is then no longer the whole rule either. This is therefore an **amendment of ADR-28**, not merely an addition next to it, and accepting this ADR requires the ADR-28 revision entry drafted below (a proposal; design §4.3 Q6). What does not change: `outranksActionably` stays the **single candidate predicate** for trigger 2 and trigger 6, and D1/D2 of ADR-28 still cannot diverge on candidates. Reviewed against the rest of ADR-28:
+**D5.** Relation to ADR-28 (rewritten D-199-R3, review round 2). **D1 conflicts with the literal text of ADR-28 Required Invariant 1** as it read before the 2026-12-27 amendment (the ADR-28 text quoted in this paragraph is the pre-amendment version) (ADR-28 line 52: "D1 and D2 are evaluated by one predicate; no other call site decides interruption or suspension resolution"). Under D1, `holdsSuspension` is a second condition that decides suspension resolution, and it is evaluated outside `outranksActionably`; ADR-28 D5's last sentence ("Trigger 6 uses the same test", line 44) is then no longer the whole rule either. This is therefore an **amendment of ADR-28**, not merely an addition next to it, and accepting this ADR required the ADR-28 revision entry below (design §4.3 Q6), applied on 2026-12-27. What does not change: `outranksActionably` stays the **single candidate predicate** for trigger 2 and trigger 6, and D1/D2 of ADR-28 still cannot diverge on candidates. Reviewed against the rest of ADR-28:
 - **ADR-28 D2** ("A suspended goal of tier *T* resolves only when no candidate *c* has `c.tier < T` and counts by D3"): still true as a necessary condition; this ADR adds a second necessary condition. When `holdsSuspension` is false, trigger 6 is exactly D2.
 - **Required Invariant 2** (a tier 2–4 candidate with no eligible, available serving task never keeps a suspension parked): holds. The hold comes from the current goal's running execution, not from a candidate, and a non-actionable critical-need goal is `blocked` by Phase 4's completion/blockage pass before the hold check, so it holds nothing.
 - **Tier 1 (ADR-28 D3, Required Invariant 3):** unchanged. A tier-1 candidate still counts for trigger 2 and interrupts the critical-need goal, which leaves the current slot and ends the hold; it still holds any suspension by D2. Covered by the predicate-level unit test T1 (design §6 item 1).
@@ -38,13 +38,13 @@ Measured on `74965bf` (design §5.2, 14 days, #177 roster): 6–17 critical-rest
 
 **Scope.** Only `criticalNeed` goals. The same silent overwrite by `resumeSuspended` of an active `lowNeed` or `voluntary` current goal is **outside** this ADR (design §2.1, §4.3 Q2/Q7).
 
-## Proposed ADR-28 revision entry (draft — not applied; ADR-28 stays as Accepted on `74965bf`)
+## ADR-28 revision entry (applied to ADR-28 on 2026-12-27; the draft text is kept below)
 
-To be added to ADR-28 only if the Human accepts this ADR and chooses Q6's default (design §4.3). Proposed text:
+The Human accepted this ADR and Q6's default (design §4.3), so the entry was added to ADR-28 with the date filled in and one sentence added saying that the rule is not yet implemented. The draft, as written before acceptance:
 
 > - **<date of acceptance>:** amended by ADR-30 (issue #199). Trigger 6 (suspension resolution) gains one **current-goal precondition**: while the current goal is a `criticalNeed` goal that is `active` with a non-null `inProgress` execution for its key, the suspended goal does not resolve. Required Invariant 1 now reads: "D1 and D2 are evaluated by one **candidate** predicate (`outranksActionably`); no other call site decides interruption, and the only other input to suspension resolution is ADR-30's current-goal hold." D5's last sentence now reads: "Trigger 6 uses the same candidate test, after ADR-30's hold." D1, D3, D4, D6 and Required Invariants 2–4 are unchanged; D2 is unchanged when ADR-30's hold is false. The Neutral/Deferred entry for #199 points to ADR-30.
 
-Recommended (proposal only, the Human decides): apply this entry to ADR-28 in the same PR that sets this ADR to Accepted, rather than leaving the conflict recorded only here.
+The earlier recommendation (apply this entry in the same PR that sets this ADR to Accepted, rather than leaving the conflict recorded only here) was followed: both changes are made together on the PR #205 branch.
 
 ## Options considered
 
@@ -64,6 +64,10 @@ Recommended (proposal only, the Human decides): apply this entry to ADR-28 in th
 
 ChatGPT review of `design/critical-need-resume.md` and this ADR → Human decision on design §4.3 Q1–Q7 (Q6: the ADR-28 revision entry above) → Status Accepted, with the ADR-28 revision entry applied if Q6's default is chosen → code PR (after #196, per work order), carrying the decision-loop amendment text from design §4.2.
 
+State on 2026-12-27:
+- **Done:** Human decision on Q1–Q7 (2026-12-26); Status Accepted and the ADR-28 revision entry applied (2026-12-27). Review rounds by the MPT Reviewer are recorded in design §9–§12; this ADR does not record a separate ChatGPT verdict.
+- **Not done:** independent review of this acceptance change; merge of PR #205; the code PR (its own separate approval), with the decision-loop amendment; any test of this behaviour.
+
 ## Decision log
 
 - **2026-12-26 04:15 ICT, project owner (relayed by Jarvis to MPT Manager; work order D-199-R5):** "#199 เลือก R-A critical need only, Q1–Q7 ตามข้อเสนอ: ไม่ขยาย R-B/เพิ่ม tuning/state, measure work-time effect before decision, ADR30 stays Proposed until exact PR separately approved; record proposed ADR28 amendment but do not edit Accepted ADR28 or accept ADR30 yet; separate lowNeed issue only if later authorized." Also: "#196 ต้องทำ implementation ก่อน #199 หลังอนุมัติแยกอีกครั้ง."
@@ -73,3 +77,9 @@ ChatGPT review of `design/critical-need-resume.md` and this ADR → Human decisi
   - The work-time effect of full critical sleeps (Consequences) must be measured before the next decision; no measurement exists yet.
   - No issue is opened for the lowNeed/voluntary overwrite unless later authorized.
   - No implementation exists; M8 (design §5.4) stays BLOCKED; #199 code follows #196's implementation, after its own separate approval.
+- **2026-12-27 06:50 ICT, project owner (work order D-199-ADR30-ACCEPT):** "อนุมัติรับ ADR-30 และแก้เอกสาร ADR-28 ให้ทีมตรวจซ้ำ (แนะนำ)"
+  - **Status is Accepted** (design only). The ADR-28 revision entry is applied. The 2026-12-26 lines above that say Proposed or not edited are history.
+  - Not merged, not implemented, not tested. #199 code needs its own separate approval; the `decision-loop.md` amendment waits for the code PR.
+  - The work-time effect (Q4) is still not measured; it is measured in the code phase and brought back to the owner before the next decision.
+  - lowNeed/voluntary stays out of scope; no issue is opened (Q7).
+  - Since the 2026-12-26 entry, #196 is implemented and merged (`f9d11bc`) and design §5.4 re-measure point 1 is done, with M8 supported by CI evidence (design §13).

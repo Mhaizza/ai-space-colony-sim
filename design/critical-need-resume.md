@@ -1,11 +1,13 @@
 # Design — A Critical-Need Goal Runs to Satisfaction Before the Parked Goal Resumes (#199)
 
-**Version:** 0.3.3 (draft for review; v0.3.2 + §5.4 re-measure point 1 run on `main` `f9d11bc` after #196, §13 — v0.3.3 adds §13 and short update notes in the header, §4.4, §5.4 plan item 1 and §12, which shift later line numbers by a few lines; line numbers quoted in §9–§12 are those of their own versions; v0.3.2 = v0.3.1 + owner decision of 2026-12-26 04:15 ICT recorded in §4.4 and MPT Reviewer round 4 P3 recorded as non-blocking limits, §12 — v0.3.2 adds §4.4 and §12, so line numbers quoted in §9–§11 refer to v0.3.1 and are shifted below line 154; v0.3.0 + MPT Reviewer round 3 P3 fixes, §11; v0.2.0 + round 2 fixes, §10; round 1 fixes, §9)
+**Version:** 0.3.4 (for review; v0.3.3 + owner acceptance of ADR-30 and the ADR-28 amendment on 2026-12-27, §14 — v0.3.4 adds §14, a current-state header and short update notes, which shift later line numbers; v0.3.3 = v0.3.2 + §5.4 re-measure point 1 run on `main` `f9d11bc` after #196, §13 — v0.3.3 adds §13 and short update notes in the header, §4.4, §5.4 plan item 1 and §12, which shift later line numbers by a few lines; line numbers quoted in §9–§12 are those of their own versions; v0.3.2 = v0.3.1 + owner decision of 2026-12-26 04:15 ICT recorded in §4.4 and MPT Reviewer round 4 P3 recorded as non-blocking limits, §12 — v0.3.2 adds §4.4 and §12, so line numbers quoted in §9–§11 refer to v0.3.1 and are shifted below line 154; v0.3.0 + MPT Reviewer round 3 P3 fixes, §11; v0.2.0 + round 2 fixes, §10; round 1 fixes, §9)
 **Phase:** Phase 3 — Stage 3 (critical-edge oscillation)
-**Status:** Draft — design and baseline only. No `prototype/` file is changed by this document. **v0.3.2:** the owner chose R-A (critical need only) and Q1–Q7 as proposed in §4.3 on 2026-12-26 04:15 ICT (§4.4). That is a design decision, not an implementation: R-A is **not implemented and not measured**, ADR-30 stays **Proposed** until an exact PR is separately approved, ADR-28 is not edited, M8 stays **BLOCKED**, and #196 implementation comes before #199 after a separate approval. No code is approved by this document. **v0.3.3:** #196 is merged (`main` `f9d11bc`, PR #206) and merged into this branch; §5.4 re-measure **point 1 is done** (§13): all 8 harness and 8 determinism runs on `f9d11bc` are identical to `74965bf` except wall-clock time, every Gate C2 row is met as before, and M8 is now supported by CI run 51973286220 at `f9d11bc` (tsc + Vitest success; CI evidence, not a local run). Point 2 (after #199 code) is not done; #199 code still needs its own approval.
-**Author:** MPT Developer (OpenBot), work orders D-199, D-199-R2, D-199-R3, D-199-R4, D-199-R5 and D-199-POST196-BASELINE
-**Tracks:** GitHub issue #199. Related: #193 / ADR-28 (merged as #201, where this pattern was noticed: `design/blocked-candidate-interruption.md` §5.4, §9), #176 (C2 merged as #202 — not touched here), #196 (separate design, holds ADR number 0029).
-**Authority (treated as authoritative):** ADR-01 (priority resolution; "Low: colonist continues current task but seeks satisfaction at next available opportunity"; "Critical: colonist overrides shift assignment and immediately seeks satisfaction"; tier 1 override, no exceptions), ADR-02 (condition-triggered, never clock-triggered), ADR-28 (D1 interruption and D2 suspension resolution use the same actionability predicate; D3 tier-1 exception; D6 no state, v9 unchanged, same-build replay only), `design/decision-loop.md` v0.2.0 §2 trigger 6 and §10, `design/goal-system.md` (Interrupted = suspend, not destroy; Risk 3), `design/needs-system.md` P3.
+**Status:** Design accepted, not implemented. No `prototype/` file is changed by this document. **Current (v0.3.4, 2026-12-27):** ADR-30 (R-A) is **Accepted** and its amendment is applied to ADR-28 (§14). PR #205 is **not merged**; #199 implementation is **not started** and needs its own separate approval; R-A has **not been tested** and its work-time effect is not measured. No code is approved by this document. The two notes that follow, v0.3.2 and v0.3.3, are **history**: they state the position at their own version.
+**History, v0.3.2:** the owner chose R-A (critical need only) and Q1–Q7 as proposed in §4.3 on 2026-12-26 04:15 ICT (§4.4). That is a design decision, not an implementation: R-A is **not implemented and not measured**, ADR-30 stays **Proposed** until an exact PR is separately approved, ADR-28 is not edited, M8 stays **BLOCKED**, and #196 implementation comes before #199 after a separate approval. No code is approved by this document.
+**History, v0.3.3:** #196 is merged (`main` `f9d11bc`, PR #206) and merged into this branch; §5.4 re-measure **point 1 is done** (§13): all 8 harness and 8 determinism runs on `f9d11bc` are identical to `74965bf` except wall-clock time, every Gate C2 row is met as before, and M8 is now supported by CI run 51973286220 at `f9d11bc` (tsc + Vitest success; CI evidence, not a local run). Point 2 (after #199 code) is not done; #199 code still needs its own approval.
+**Author:** MPT Developer (OpenBot), work orders D-199, D-199-R2, D-199-R3, D-199-R4, D-199-R5, D-199-POST196-BASELINE and D-199-ADR30-ACCEPT
+**Tracks:** GitHub issue #199, PR #205; record of the rule: ADR-30 (Accepted 2026-12-27), which amends ADR-28. Related: #193 / ADR-28 (merged as #201, where this pattern was noticed: `design/blocked-candidate-interruption.md` §5.4, §9), #176 (C2 merged as #202 — not touched here), #196 (separate design, holds ADR number 0029).
+**Authority (treated as authoritative):** ADR-01 (priority resolution; "Low: colonist continues current task but seeks satisfaction at next available opportunity"; "Critical: colonist overrides shift assignment and immediately seeks satisfaction"; tier 1 override, no exceptions), ADR-02 (condition-triggered, never clock-triggered), ADR-28 (D1 interruption and D2 suspension resolution use the same actionability predicate; D3 tier-1 exception; D6 no state, v9 unchanged, same-build replay only; amended by ADR-30 on 2026-12-27, §14), ADR-30 (Accepted 2026-12-27), `design/decision-loop.md` v0.2.0 §2 trigger 6 and §10, `design/goal-system.md` (Interrupted = suspend, not destroy; Risk 3), `design/needs-system.md` P3.
 
 **Traceability rule:** every claim about current code was read in the named file on `main` `74965bf52500613fb3e772b355b9851e0d3eae1f`, in the worktree `wt-design-199`. Every number comes from local runs of that same commit with the existing #177 harness (`prototype/src/testing/colonyHealth.ts`) or, for §5.4, with `_evidence-199/c2-harness.script.ts` / `determinism.script.ts` (read-only use of `prototype/src`); raw output is in `_evidence-199/` (§5). Nothing in §4 has been implemented or run; §4 effects are reasoning, marked as such.
 
@@ -107,6 +109,8 @@ evaluated in Phase 4's interruption/suspension block (`tick.ts:793-829`), i.e. *
 - **Scope:** only goals whose source is `criticalNeed`; lowNeed and voluntary behaviour unchanged.
 - **Expected effect (reasoning, not measured):** one long meal (≈ 37–39 ticks from 0.12 to 0.85) and one long sleep (≈ 200–250 ticks from 0.1 to 0.9, depending on whether decay also applies while resting) instead of many 1–2-tick ones. Work time lost per critical sleep is then a large share of the 480-tick work period. This is ADR-01's stated meaning of critical, and needs-system Risk 3 ("Biological overrides erode the shift baseline") already says critical overrides should be exceptional under a reasonable policy — but the shift-baseline effect must be measured in the code phase (§6), and the Human should know it before accepting.
 
+**Update v0.3.4:** R-A is the Accepted rule in ADR-30, and the ADR-28 revision entry that the ADR-28 bullet above calls "not applied" is applied (§14). R-A is still not implemented or measured.
+
 ### R-B — Generic form: an active current goal of a higher tier than the suspended goal holds the suspension
 
 Trigger 6 also requires that the current goal is not an active goal with `tier < suspendedGoal.tier`. Same inputs, no state, no tuning. Equivalent to R-A for case (a)/(b), but it also changes **tier 4 interrupting tier 5** (a low-need meal in free time would run to 0.85 instead of ending when the need leaves "low"), and any future tier-3 → tier-5 case. More "systems over scripts" (no source-specific check), but it widens behaviour beyond #199 → **ต้องให้บอสตัดสิน** whether the widening is wanted. Not recommended as the first step.
@@ -140,6 +144,8 @@ Tier 3 change (`ai-studio/governance/change-management.md`): v0.2.0 → v0.3.0, 
 - §2 trigger 6, proposed: "Resolution of the condition that caused a suspension (re-decision with the suspended goal as default candidate) — the current goal is not a critical-need goal that is active with its execution in progress (it has completed at its satisfaction point, is blocked, or has no execution), **and** no candidate of a higher tier than the suspended goal remains that is actionable or tier 1 (the same test as trigger 2, ADR-28). A critical-need goal is never ended by its need merely leaving the critical band (ADR-30)."
 - §10, add one sentence: "A critical-need goal that interrupted another goal completes at its satisfaction point like any need goal; the interrupted goal resumes after that completion or after the critical-need goal is blocked (ADR-30)."
 
+**Update v0.3.4:** ADR-30 is now Accepted. This `decision-loop.md` amendment is **still pending the code PR**; the file is not edited.
+
 ### 4.3 Decisions for the Human
 
 | # | Question | Default proposed here |
@@ -153,6 +159,8 @@ Tier 3 change (`ai-studio/governance/change-management.md`): v0.2.0 → v0.3.0, 
 | Q7 | The lowNeed/voluntary silent overwrite (§2.1, out of scope): separate issue, R-B, or leave? | Separate issue, opened by the Human if wanted |
 
 The "Default proposed here" column is the v0.3.1 text, kept as history; the owner's answer is §4.4.
+
+**Update v0.3.4:** for Q5 and Q6 the later decision is §14: ADR-30 is Accepted and the ADR-28 revision entry is applied.
 
 ### 4.4 Owner decision log (v0.3.2, work order D-199-R5)
 
@@ -177,6 +185,8 @@ What this means for this document:
 Still **not** done or approved: any `prototype/` code, the S2 test change (§6 item 2), the decision-loop amendment (§4.2), the re-measure runs (§5.4), Vitest (M8 **BLOCKED**), and Accepted status for ADR-30. #199 implementation waits for #196's implementation and then for its own separate approval.
 
 **Update v0.3.3 (D-199-POST196-BASELINE):** #196's implementation is merged (`f9d11bc`, PR #206) and the §5.4 point-1 re-measure is done (§13, no difference from `74965bf`). Still not done or approved: any `prototype/` code for #199, the S2 test change, the decision-loop amendment, re-measure point 2, a local Vitest run, the ADR-28 revision entry and Accepted status for ADR-30. #199 code still needs its own separate approval.
+
+**Update v0.3.4:** on 2026-12-27 the owner accepted ADR-30 and the ADR-28 amendment (§14). The table and the v0.3.3 note above are history for Q5, Q6 and the ADR status.
 
 ## 5. Baseline on `74965bf` (run)
 
@@ -318,6 +328,7 @@ The scripts import from `prototype/src` by relative path and use only `tick`, `c
 - **R-A effects are not measured (v0.3.2):** the owner chose R-A (§4.4) on the basis of reasoning; its work-time effect is a required measurement in the code phase, before any further decision.
 - The offer-expiry "initiator's suspended goal names the same responder" count matches by `relatedColonistId`, not by offer id (the goal does not store the offer id); it is a proxy.
 - The ADR README index (`ai-studio/adr/README.md`) is not updated here (existing file; out of the work order).
+- **Update v0.3.4:** the M8 **BLOCKED** bullet above is the `74965bf` baseline position and still applies to local Vitest runs; for re-measure point 1, M8 is supported by CI evidence (§13).
 
 ## 9. MPT Reviewer round 1 — closure (v0.2.0, work order D-199-R2)
 
@@ -374,6 +385,8 @@ Still not done: implementation (after #196's implementation and a separate appro
 
 **Update v0.3.3:** §5.4 re-measure point 1 is now done (§13); M8 is supported by CI evidence at `f9d11bc` (local Vitest still not run). The rest of the list above is still not done.
 
+**Update v0.3.4:** ADR-30 acceptance and the ADR-28 revision entry are now done (§14).
+
 ## 13. Re-measure point 1 after #196 — `f9d11bc` (v0.3.3, work order D-199-POST196-BASELINE; run)
 
 **What was measured.** `origin/main` `f9d11bca4ba9cf26c44562a64d39ace7c5c6f3f8` (#196, PR #206) was merged into this branch with `--no-ff` (merge `01388dd4b50480cc51a0a423de8d35c3d3eef218`; parents `38235806` and `f9d11bc`). After the merge, `HEAD:prototype` is the same tree as `f9d11bc:prototype` (`git diff --quiet f9d11bc HEAD -- prototype` exit 0), and `git diff --name-status f9d11bc HEAD` lists only ADR-30, this file and `_evidence-199/*` (all `A`). So the runs below measure `f9d11bc`'s prototype, with no #199 code. Raw output and commands: `_evidence-199/r5-*`, `run-log-r5.txt`.
@@ -420,6 +433,29 @@ Still not done: implementation (after #196's implementation and a separate appro
 **R4-C note (read from raw, v0.3.3).** Counting the `kind` tags in `r4-classifier-fixtures-synthetic.jsonl` (35 case lines + 1 summary line; in memory, file not changed) gives exactly 9 `positive` / 11 `negative` / 15 boundary, so the §5.4 "9 positive / 11 negative / 15 boundary" is the split **by tag**. Line 33 (`R4-M3-M4b1-responderNotInterruptible-is-friction`) is tagged `negative` but expects `M3_hostileEntries: 1`, `M4b1: 1` and `declinesSincePrev: 1`; read as "positive-asserting", the split is 10 / 10 / 15. Both readings are kept, and pass/fail (35/35) is the same.
 
 **Not done in this round:** any #199 code or `prototype/` change, 28-day runs, re-measure point 2, a local tsc or Vitest run, the decision-loop amendment, the ADR-28 revision entry. ADR-30 stays **Proposed**.
+
+**Update v0.3.4:** the last two sentences above are history; see §14.
+
+## 14. Owner acceptance of ADR-30 — record (v0.3.4, work order D-199-ADR30-ACCEPT; documents only)
+
+**2026-12-27 06:50 ICT, project owner,** verbatim:
+
+> "อนุมัติรับ ADR-30 และแก้เอกสาร ADR-28 ให้ทีมตรวจซ้ำ (แนะนำ)"
+
+The rule accepted is the one the owner chose on 2026-12-26 (§4.4): R-A, critical-need goals only, with Q1–Q7 as proposed. Changed in v0.3.4: ADR-30 (Status Accepted and current-state text; D1–D5 meaning, Scope and Options unchanged), ADR-28 (Required Invariant 1, the last sentence of D5, the #199 cross-reference and a Revision History entry) and this file. Sentences elsewhere in this file that say ADR-30 is Proposed or that the ADR-28 entry is not applied are history at their own version.
+
+Four separate things:
+
+| Item | State on 2026-12-27 |
+|---|---|
+| Accepted design (ADR-30, ADR-28 amendment) | **done** as documents on the PR #205 branch; independent review of this change is still to come |
+| Merge of PR #205 | **not done**; needs its own approval |
+| #199 implementation (including the S2 test change and the `decision-loop.md` amendment) | **not started**; needs its own separate approval |
+| Real test of R-A behaviour | **none**; no simulation, harness or test was run for v0.3.4 |
+
+- **Q4:** the work-time effect of R-A is **not measured**. It must be measured in the code phase and brought back to the owner before the next decision.
+- **Q7:** no widening to lowNeed/voluntary, and no issue is opened.
+- **Base:** the measurements stay those of §13 (`f9d11bc`). `main` has since moved to `0f86605`; it was not fetched or merged for this change.
 
 ## Appendix A — harness script (run from `wt-design-199/prototype`)
 
