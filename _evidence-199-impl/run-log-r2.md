@@ -10,7 +10,8 @@ start, end and exit code. Raw files were not edited after they were written.
 | base | `99182dd62227c23f58589fad643001855f802c78` | — | accepted design (PR #205) |
 | 1 | `3c94a9cc67c3e32b2caf28f8b20722e0920aaf88` | `99182dd` | base measurements, before any code change (2026-12-27 08:44) |
 | 2 | `fcb926b4a23455257a8f8eeaa72fecec9f5623fc` | `3c94a9cc` | code, tests, `decision-loop.md` amendment, evidence (2026-12-28 10:31) |
-| 3 | the commit that contains this file | `fcb926b4` | evidence and documents only |
+| 3 | `6130a2529844a7cf03436cabffa9f502572d0337` | `fcb926b4` | evidence and documents only (2026-12-28 12:10) |
+| 4 | the commit that contains this version of the file | `6130a252` | document corrections only |
 
 ## Order of work
 
@@ -29,6 +30,9 @@ start, end and exit code. Raw files were not edited after they were written.
 7. Optional extra probe `new-170-values` (below); the work stopped and was reported.
 8. After the owner's approval (2026-12-28 11:48): observer per colonist (16 runs, `obs-*`, summary
    `observer-per-colonist.json`, all checks true), documents, validator (`doc-validator`), private-data scan, manifest, commit 3.
+9. Commit 4, after the owner's approval (2026-12-28 15:56), document corrections only: this run log; design §15.3 base
+   adoptions for 3 colonists, 356–471 → 356–498 (an error made when copying into the document; the raw data is
+   unchanged); the design Author line; and the manifest row for this file.
 
 ## Failed runs (non-zero exit)
 
@@ -44,7 +48,13 @@ All other logs in this folder record exit 0.
 
 - **#170 search moved to the background.** The 50-seed search passed the 600 s tool limit and the tool moved it to the
   background (not requested). All three parts finished with exit 0. The tool keeps its own output file for such a move
-  outside the worktree. No background run was used afterwards. The owner allowed this as an exception.
+  outside the worktree. The owner allowed this as an exception. A later, separate move is the next item.
+- **Manifest hash check moved to the background (while preparing commit 3).** The first run of the manifest hash check
+  passed 120 s and the tool moved it to the background (not intended); it created a result file in TEMP, outside the
+  worktree. The job was stopped and its result was not used. The check was run again in the foreground and passed
+  197/197. The TEMP file is kept, not deleted. No measurement result came from this command. The owner accepted this
+  one occurrence as an exception (2026-12-28 15:56); it does not cover any later one.
+- **Commit 3 message passed through a heredoc.** It therefore cannot be proven that the shell created no temporary file.
 - **Trailing white space, four lines, owner exception (2026-12-28 10:25):** `pin-runowned-tests.txt:6`,
   `stop-c2-targeted.txt:19`, `stop-full-suite.txt:39` and `:52`. No exception applies to any later file.
 - **Observer runs:** for some configurations the base run and the new run were started one after the other in one tool

@@ -6,7 +6,7 @@
 **History, v0.3.4 (2026-12-27):** ADR-30 (R-A) is **Accepted** and its amendment is applied to ADR-28 (§14). PR #205 is **not merged**; #199 implementation is **not started** and needs its own separate approval; R-A has **not been tested** and its work-time effect is not measured. No code is approved by this document. The two notes that follow, v0.3.2 and v0.3.3, are **history**: they state the position at their own version.
 **History, v0.3.2:** the owner chose R-A (critical need only) and Q1–Q7 as proposed in §4.3 on 2026-12-26 04:15 ICT (§4.4). That is a design decision, not an implementation: R-A is **not implemented and not measured**, ADR-30 stays **Proposed** until an exact PR is separately approved, ADR-28 is not edited, M8 stays **BLOCKED**, and #196 implementation comes before #199 after a separate approval. No code is approved by this document.
 **History, v0.3.3:** #196 is merged (`main` `f9d11bc`, PR #206) and merged into this branch; §5.4 re-measure **point 1 is done** (§13): all 8 harness and 8 determinism runs on `f9d11bc` are identical to `74965bf` except wall-clock time, every Gate C2 row is met as before, and M8 is now supported by CI run 51973286220 at `f9d11bc` (tsc + Vitest success; CI evidence, not a local run). Point 2 (after #199 code) is not done; #199 code still needs its own approval.
-**Author:** MPT Developer (OpenBot), work orders D-199, D-199-R2, D-199-R3, D-199-R4, D-199-R5, D-199-POST196-BASELINE and D-199-ADR30-ACCEPT
+**Author:** MPT Developer (OpenBot), work orders D-199, D-199-R2, D-199-R3, D-199-R4, D-199-R5, D-199-POST196-BASELINE, D-199-ADR30-ACCEPT, D-199-IMPLEMENT and D-199-IMPLEMENT-R2
 **Tracks:** GitHub issue #199, PR #205; record of the rule: ADR-30 (Accepted 2026-12-27), which amends ADR-28. Related: #193 / ADR-28 (merged as #201, where this pattern was noticed: `design/blocked-candidate-interruption.md` §5.4, §9), #176 (C2 merged as #202 — not touched here), #196 (separate design, holds ADR number 0029).
 **Authority (treated as authoritative):** ADR-01 (priority resolution; "Low: colonist continues current task but seeks satisfaction at next available opportunity"; "Critical: colonist overrides shift assignment and immediately seeks satisfaction"; tier 1 override, no exceptions), ADR-02 (condition-triggered, never clock-triggered), ADR-28 (D1 interruption and D2 suspension resolution use the same actionability predicate; D3 tier-1 exception; D6 no state, v9 unchanged, same-build replay only; amended by ADR-30 on 2026-12-27, §14), ADR-30 (Accepted 2026-12-27), `design/decision-loop.md` v0.2.0 §2 trigger 6 and §10, `design/goal-system.md` (Interrupted = suspend, not destroy; Risk 3), `design/needs-system.md` P3.
 
@@ -510,7 +510,7 @@ Every closed hold in the new runs ends with `completion` (3 colonists) or `compl
 
 | Count per colonist, 14 days | 3 col. base | 3 col. new | 8 col. base | 8 col. new |
 |---|---|---|---|---|
-| Adoptions | 356–471 | 102–287 | 130–431 | 69–205 |
+| Adoptions | 356–498 | 102–287 | 130–431 | 69–205 |
 | (1) Back-to-back adoptions | 0 | 0–1 | 0 | 0 |
 | (2) Critical-need goal left the slot while `active` | 203–337 | 0 | 51–308 | 0 |
 | Not a gate: critical rest → work on the tick after adoption | 179–324 | 0 | 35–296 | 0 |
