@@ -2,11 +2,11 @@
 
 **Version:** 0.4.0 (for review; v0.3.4 + implementation and re-measure point 2 record, §15 — v0.4.0 adds §15, a new current-state header and one history line, which shift later line numbers; v0.3.4 = v0.3.3 + owner acceptance of ADR-30 and the ADR-28 amendment on 2026-12-27, §14 — v0.3.4 adds §14, a current-state header and short update notes, which shift later line numbers; v0.3.3 = v0.3.2 + §5.4 re-measure point 1 run on `main` `f9d11bc` after #196, §13 — v0.3.3 adds §13 and short update notes in the header, §4.4, §5.4 plan item 1 and §12, which shift later line numbers by a few lines; line numbers quoted in §9–§12 are those of their own versions; v0.3.2 = v0.3.1 + owner decision of 2026-12-26 04:15 ICT recorded in §4.4 and MPT Reviewer round 4 P3 recorded as non-blocking limits, §12 — v0.3.2 adds §4.4 and §12, so line numbers quoted in §9–§11 refer to v0.3.1 and are shifted below line 154; v0.3.0 + MPT Reviewer round 3 P3 fixes, §11; v0.2.0 + round 2 fixes, §10; round 1 fixes, §9)
 **Phase:** Phase 3 — Stage 3 (critical-edge oscillation)
-**Status:** Design accepted; implemented in a local branch only. **Current (v0.4.0, 2026-12-28):** R-A is implemented in commit `fcb926b` on the local branch `impl/199-critical-need-resume` and re-measured (§15). It is **not pushed and not merged**; Gate C2 M8 is **BLOCKED** (tsc and Vitest not run); the Q4 work-time effect is measured and **awaits the owner's decision**; no Reviewer or owner acceptance of the results is recorded. The notes that follow are **history** and state the position at their own version.
+**Status:** Design accepted; implemented in a local branch only. **Current (v0.4.0, 2026-12-28):** R-A is implemented in commit `fcb926b` on the local branch `impl/199-critical-need-resume` and re-measured (§15; F3 re-measured at Phase 4 as §6 defines it, §15.2). It is **not pushed and not merged**; Gate C2 M8 is **BLOCKED** (tsc and Vitest not run); the Q4 work-time effect is measured and **awaits the owner's decision**; no Reviewer or owner acceptance of the results is recorded. The notes that follow are **history** and state the position at their own version.
 **History, v0.3.4 (2026-12-27):** ADR-30 (R-A) is **Accepted** and its amendment is applied to ADR-28 (§14). PR #205 is **not merged**; #199 implementation is **not started** and needs its own separate approval; R-A has **not been tested** and its work-time effect is not measured. No code is approved by this document. The two notes that follow, v0.3.2 and v0.3.3, are **history**: they state the position at their own version.
 **History, v0.3.2:** the owner chose R-A (critical need only) and Q1–Q7 as proposed in §4.3 on 2026-12-26 04:15 ICT (§4.4). That is a design decision, not an implementation: R-A is **not implemented and not measured**, ADR-30 stays **Proposed** until an exact PR is separately approved, ADR-28 is not edited, M8 stays **BLOCKED**, and #196 implementation comes before #199 after a separate approval. No code is approved by this document.
 **History, v0.3.3:** #196 is merged (`main` `f9d11bc`, PR #206) and merged into this branch; §5.4 re-measure **point 1 is done** (§13): all 8 harness and 8 determinism runs on `f9d11bc` are identical to `74965bf` except wall-clock time, every Gate C2 row is met as before, and M8 is now supported by CI run 51973286220 at `f9d11bc` (tsc + Vitest success; CI evidence, not a local run). Point 2 (after #199 code) is not done; #199 code still needs its own approval.
-**Author:** MPT Developer (OpenBot), work orders D-199, D-199-R2, D-199-R3, D-199-R4, D-199-R5, D-199-POST196-BASELINE, D-199-ADR30-ACCEPT, D-199-IMPLEMENT and D-199-IMPLEMENT-R2
+**Author:** MPT Developer (OpenBot), work orders D-199, D-199-R2, D-199-R3, D-199-R4, D-199-R5, D-199-POST196-BASELINE, D-199-ADR30-ACCEPT, D-199-IMPLEMENT, D-199-IMPLEMENT-R2 and D-199-IMPLEMENT-R3
 **Tracks:** GitHub issue #199, PR #205; record of the rule: ADR-30 (Accepted 2026-12-27), which amends ADR-28. Related: #193 / ADR-28 (merged as #201, where this pattern was noticed: `design/blocked-candidate-interruption.md` §5.4, §9), #176 (C2 merged as #202 — not touched here), #196 (separate design, holds ADR number 0029).
 **Authority (treated as authoritative):** ADR-01 (priority resolution; "Low: colonist continues current task but seeks satisfaction at next available opportunity"; "Critical: colonist overrides shift assignment and immediately seeks satisfaction"; tier 1 override, no exceptions), ADR-02 (condition-triggered, never clock-triggered), ADR-28 (D1 interruption and D2 suspension resolution use the same actionability predicate; D3 tier-1 exception; D6 no state, v9 unchanged, same-build replay only; amended by ADR-30 on 2026-12-27, §14), ADR-30 (Accepted 2026-12-27), `design/decision-loop.md` v0.2.0 §2 trigger 6 and §10, `design/goal-system.md` (Interrupted = suspend, not destroy; Risk 3), `design/needs-system.md` P3.
 
@@ -502,7 +502,26 @@ M2, M4b-1 and M4b-2 classification and the M4 supplement keep the limits of §5.
 
 ### 15.2 Holds (F3, natural)
 
-Every closed hold in the new runs ends with `completion` (3 colonists) or `completion`/`blockage` (8 colonists); no trigger-2 interruption occurred; 0 holds longer than their bound; 0 open at the end of a run. Longest hunger hold 45 ticks, longest rest hold 257 ticks. The bound is computed from the need level at adoption, so it can exceed the ≈ 39 / ≈ 250 ticks of §4 (which count from the critical threshold): up to 45 for hunger and 260 for rest.
+Two different intervals are reported. The **wide** interval is what the first measurement (`measure-v2.script.ts`) counted: from the **adoption** of the critical goal for as long as a goal stays suspended behind it. It did **not** test "no candidate outranks it", so it is not the F3 interval of §6. The **§6** interval was measured later (D-199-IMPLEMENT-R3) at Phase 4, after completion/blockage, on the arguments `tick.ts` passes to `suspensionResolves`: a goal is suspended, no candidate outranks it (`outranksActionably` false) and `holdsSuspension` is true. The same 8 runs were repeated with wrappers only (`f3-phase4.preload.ts`, no source change); all metric fields except label and wall time, and all final-save SHA-256 values, equal the first measurement.
+
+**Wide intervals (from adoption).** Every closed one in the new runs ends with `completion` (3 colonists) or `completion`/`blockage` (8 colonists); no trigger-2 interruption occurred; 0 longer than their bound; 0 open at the end of a run. Longest hunger 45 ticks, longest rest 257. The bound is computed from the need level at adoption, so it can exceed the ≈ 39 / ≈ 250 ticks of §4 (which count from the critical threshold): up to 45 for hunger (base and new) and, for rest, up to 260 in the base runs and 257 in the new runs.
+
+**§6 intervals (8 new runs together).**
+
+| Count | hunger | rest |
+|---|---|---|
+| Wide intervals / §6 intervals | 180 / 180 | 296 / 296 |
+| §6 ends: `completion` | 148 | 234 |
+| §6 ends: `blockage` | 11 | 0 |
+| §6 ends: paused (a candidate now outranks) | 21 | 62 |
+| §6 ends: trigger 2 / open / other | 0 / 0 / 0 | 0 / 0 / 0 |
+| Longest §6 interval (ticks) | 39 | 250 |
+| §6 intervals longer than their bound | 0 | 0 |
+
+- The tightest §6 interval is 1 tick under its own bound.
+- **Before counting starts:** 49 hunger and 21 rest goals begin with a candidate of the same need still outranking the suspended goal, for at most 6 ticks. These ticks are not part of a §6 interval.
+- **Paused:** 21 hunger and 62 rest goals later have a candidate of the other need outranking the suspended goal (longest pause 27 ticks behind hunger, 244 behind rest). A pause suspends the count; it is not a stuck hold. All 83 end with `completion` of the holding goal.
+- A wide interval is 1 tick (the adoption tick, before Phase 4 sees the goal) plus its parts above. Each interval is listed in `_evidence-199-impl/f3-phase4-summary.json`.
 
 ### 15.3 §5.3 observer, per colonist
 
@@ -557,7 +576,7 @@ All §5.2 columns: `compare-199.json`, key `table52`.
 
 ### 15.6 Q4 — work time (numbers only; the owner decides)
 
-Mean work ticks per colonist per work shift (480 ticks), base → new. "Minimum" is the lowest single shift.
+Mean work ticks per colonist per work shift, base → new. A shift is 480 ticks; the first shift has 479 observed ticks (observation starts at tick 1) and the other 13 have 480. "Minimum" is the lowest single shift.
 
 | Run | fed: mean | fed: minimum | fed: critical rest ticks | food-out: mean |
 |---|---|---|---|---|
