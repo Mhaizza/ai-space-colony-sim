@@ -1,0 +1,6 @@
+cmd: bash -c cd .. && node tools/ai-workflow/validate-workflow-pack.mjs .
+cwd: <wt>/prototype
+start: 2026-12-28T10:44:45+0700
+end: 2026-12-28T10:44:46+0700
+exit: 0
+stdout+stderr: new-validator.txt

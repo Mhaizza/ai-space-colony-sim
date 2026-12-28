@@ -1,0 +1,6 @@
+cmd: bash ../_evidence-199-impl/redact.sh bun ../_evidence-199-impl/observer-per-colonist-summary.script.ts
+cwd: <wt>/prototype
+start: 2026-12-28T12:02:53+0700
+end: 2026-12-28T12:02:54+0700
+exit: 0
+stdout+stderr: observer-per-colonist.json

@@ -1,0 +1,6 @@
+cmd: bun ../_evidence-199-impl/compare.script.ts
+cwd: <wt>/prototype
+start: 2026-12-28T10:45:37+0700
+end: 2026-12-28T10:45:37+0700
+exit: 0
+stdout+stderr: compare-199.json
