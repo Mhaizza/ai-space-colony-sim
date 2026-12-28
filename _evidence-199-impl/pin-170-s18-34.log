@@ -1,0 +1,6 @@
+cmd: bun ../_evidence-199-impl/pin-170.script.ts 18-34
+cwd: <wt>/prototype
+start: 2026-12-27T23:34:49+0700
+end: 2026-12-27T23:52:24+0700
+exit: 0
+stdout+stderr: pin-170-s18-34.jsonl

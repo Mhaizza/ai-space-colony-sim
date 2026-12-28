@@ -68,7 +68,7 @@ import {
   suspendGoal,
   type Goal,
 } from "../decision/goals.js";
-import { decideFromCandidates, outranksActionably, type DecisionOutcome } from "../decision/decide.js";
+import { decideFromCandidates, outranksActionably, suspensionResolves, type DecisionOutcome } from "../decision/decide.js";
 import { isTaskComplete, resolveTask, taskDefinition, type TaskId, type TaskResolution } from "../task/tasks.js";
 import {
   createPendingOffer,
@@ -846,9 +846,19 @@ function stepTick(state: SimulationState, deltaTicks: number, owned: RunOwnedLog
     // resolve is resolved in favor of the new interruption.
     let resumed = false;
     if (!interrupted && rt.colonist.suspendedGoal !== null) {
-      // ADR-28: the same predicate as the interruption check, so the two cannot diverge.
-      const outranksSuspended = outranksActionably(tierCandidates, rt.colonist.suspendedGoal.tier, rt.colonist.identity.skills, structuralSnapshot);
-      if (!outranksSuspended) {
+      // ADR-28: the same candidate predicate as the interruption check, so the two cannot diverge.
+      // ADR-30: a critical-need goal whose execution is in progress holds the suspension. `rt` is
+      // read after the completion/blockage pass, so a goal that just completed or blocked does not.
+      if (
+        suspensionResolves(
+          rt.colonist.currentGoal,
+          rt.execution,
+          rt.colonist.suspendedGoal,
+          tierCandidates,
+          rt.colonist.identity.skills,
+          structuralSnapshot,
+        )
+      ) {
         events.push({ kind: "suspensionResolved", goalKey: rt.colonist.suspendedGoal.key });
         setTriggered(id);
         resumed = true;

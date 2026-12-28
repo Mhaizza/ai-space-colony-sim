@@ -1,0 +1,6 @@
+cmd: bash ../_evidence-199-impl/redact.sh bun test src/simulation/conflictDetection.test.ts src/colonist/coolOff.test.ts src/simulation/coolOff.tick.test.ts
+cwd: <wt>/prototype
+start: 2026-12-27T23:53:55+0700
+end: 2026-12-27T23:54:02+0700
+exit: 0
+stdout+stderr: post-c2-targeted.txt

@@ -1,0 +1,6 @@
+cmd: bash ../_evidence-199-impl/redact.sh bun test src/main.test.ts src/simulation/coolOff.tick.test.ts src/simulation/runOwned.test.ts src/simulation/criticalNeedResume.test.ts src/simulation/blockedInterruption.test.ts
+cwd: <wt>/prototype
+start: 2026-12-27T23:52:59+0700
+end: 2026-12-27T23:53:54+0700
+exit: 0
+stdout+stderr: post-edited-tests.txt

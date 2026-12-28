@@ -1,0 +1,22 @@
+bun test v1.5.0 (9749a871a)
+
+src\simulation\runOwned.test.ts:
+607 |   const days = 10;
+608 |   const bytes = (text: string): number => new TextEncoder().encode(text).length;
+609 | 
+610 |   it("straight run = baseline; resume at day 3 and 7 = straight; exact init timing and copy counts; no alias", () => {
+611 |     const straight = serialize(run(createColonyState(1, 8), days * TICKS_PER_DAY).finalState);
+612 |     expect(sha(straight)).toBe(BASE_SHA256);
+                                ^
+error: expect(received).toBe(expected)
+
+Expected: "3410ff3ebe9539c3a9222d5dc0187e351e856d097ae55b868f482a7c984fd4c3"
+Received: "54c126c27789f740e24c123318c1b795c466c835334c6a3fc40924c1cd143dc1"
+
+      at <anonymous> (<wt>\prototype\src\simulation\runOwned.test.ts:612:27)
+(fail) #196 save/load resume, 8 colonists x 10 days, seed 1, at day 3 and day 7 (D-196-IMPL-R2 P3-b) > straight run = baseline; resume at day 3 and 7 = straight; exact init timing and copy counts; no alias [3874.30ms]
+
+ 34 pass
+ 1 fail
+ 9114 expect() calls
+Ran 35 tests across 1 file. [7.29s]

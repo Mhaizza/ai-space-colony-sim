@@ -1,0 +1,32 @@
+bun test v1.5.0 (9749a871a)
+
+src\simulation\coolOff.tick.test.ts:
+124 |     }
+125 |     expect(coolOffOnlyTicks).toBeGreaterThan(2900);
+126 |     expect(worstDrift).toBeLessThan(1e-10);
+127 |     // The pair gets back to Tense, and the real run's later positive interactions are reachable again.
+128 |     expect(samples.some((s) => s.c1ToC2 >= CAP && s.c2ToC1 >= CAP)).toBe(true);
+129 |     expect(final.relationships.pairs.c1!.c2!.minTowardMaxAffinity).toBeGreaterThan(CAP);
+                                                                         ^
+error: expect(received).toBeGreaterThan(expected)
+
+Expected: > -40
+Received: -40
+
+      at <anonymous> (<wt>\prototype\src\simulation\coolOff.tick.test.ts:129:68)
+(fail) ADR-26 cool-off through tick() — D4 memory rule and save/load (tests g, i) > (g) a full cool-off from −100 forms no Relational memory; every cool-off-only tick keeps (affinity − baseline) unchanged to 1e-10 [7.08ms]
+231 |   }
+232 | 
+233 |   it("positive: a baseline set at −52 (as a Confrontation-formed memory would), cooled to −40, then the run's positive interactions — forms on the first tick the strict comparison is met, on seed 11", () => {
+234 |     const { samples } = runSamples(confrontedPair(11, -40, -52), 3000);
+235 |     const formed = firstFormationOfC1(samples)!;
+236 |     expect(formed.tick).toBe(2775);
+                 ^
+TypeError: undefined is not an object (evaluating 'formed.tick')
+      at <anonymous> (<wt>\prototype\src\simulation\coolOff.tick.test.ts:236:12)
+(fail) ADR-26 D4 strict threshold after a cool-off phase, through tick() (test j; Human Decision 9) > positive: a baseline set at −52 (as a Confrontation-formed memory would), cooled to −40, then the run's positive interactions — forms on the first tick the strict comparison is met, on seed 11 [210.46ms]
+
+ 54 pass
+ 2 fail
+ 7731 expect() calls
+Ran 56 tests across 3 files. [2.54s]

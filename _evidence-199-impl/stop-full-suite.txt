@@ -1,0 +1,70 @@
+bun test v1.5.0 (9749a871a)
+
+src\main.test.ts:
+
+# Unhandled error between tests
+-------------------------------
+652 |   const ownerPool = (state: SimulationState): readonly MemoryEntry[] => owner(state).colonist.memory;
+653 |   const target = ownerPool(beforeDecision).find(isTarget)!;
+654 |   const withoutTarget: SimulationState = {
+655 |     ...beforeDecision,
+656 |     colonists: beforeDecision.colonists.map((c) =>
+657 |       c.colonist.identity.id !== OWNER ? c : { ...c, colonist: { ...c.colonist, memory: c.colonist.memory.filter((m) => m.id !== target.id) } },
+                                                                                                                                       ^
+TypeError: undefined is not an object (evaluating 'target.id')
+      at <anonymous> (<wt>\prototype\src\main.test.ts:657:130)
+      at filter (1:11)
+      at <anonymous> (<wt>\prototype\src\main.test.ts:657:107)
+      at map (1:11)
+      at <anonymous> (<wt>\prototype\src\main.test.ts:656:41)
+-------------------------------
+
+
+src\simulation\coolOff.tick.test.ts:
+124 |     }
+125 |     expect(coolOffOnlyTicks).toBeGreaterThan(2900);
+126 |     expect(worstDrift).toBeLessThan(1e-10);
+127 |     // The pair gets back to Tense, and the real run's later positive interactions are reachable again.
+128 |     expect(samples.some((s) => s.c1ToC2 >= CAP && s.c2ToC1 >= CAP)).toBe(true);
+129 |     expect(final.relationships.pairs.c1!.c2!.minTowardMaxAffinity).toBeGreaterThan(CAP);
+                                                                         ^
+error: expect(received).toBeGreaterThan(expected)
+
+Expected: > -40
+Received: -40
+
+      at <anonymous> (<wt>\prototype\src\simulation\coolOff.tick.test.ts:129:68)
+(fail) ADR-26 cool-off through tick() — D4 memory rule and save/load (tests g, i) > (g) a full cool-off from −100 forms no Relational memory; every cool-off-only tick keeps (affinity − baseline) unchanged to 1e-10 [4.06ms]
+231 |   }
+232 | 
+233 |   it("positive: a baseline set at −52 (as a Confrontation-formed memory would), cooled to −40, then the run's positive interactions — forms on the first tick the strict comparison is met, on seed 11", () => {
+234 |     const { samples } = runSamples(confrontedPair(11, -40, -52), 3000);
+235 |     const formed = firstFormationOfC1(samples)!;
+236 |     expect(formed.tick).toBe(2775);
+                 ^
+TypeError: undefined is not an object (evaluating 'formed.tick')
+      at <anonymous> (<wt>\prototype\src\simulation\coolOff.tick.test.ts:236:12)
+(fail) ADR-26 D4 strict threshold after a cool-off phase, through tick() (test j; Human Decision 9) > positive: a baseline set at −52 (as a Confrontation-formed memory would), cooled to −40, then the run's positive interactions — forms on the first tick the strict comparison is met, on seed 11 [192.00ms]
+
+src\simulation\runOwned.test.ts:
+607 |   const days = 10;
+608 |   const bytes = (text: string): number => new TextEncoder().encode(text).length;
+609 | 
+610 |   it("straight run = baseline; resume at day 3 and 7 = straight; exact init timing and copy counts; no alias", () => {
+611 |     const straight = serialize(run(createColonyState(1, 8), days * TICKS_PER_DAY).finalState);
+612 |     expect(sha(straight)).toBe(BASE_SHA256);
+                                ^
+error: expect(received).toBe(expected)
+
+Expected: "3410ff3ebe9539c3a9222d5dc0187e351e856d097ae55b868f482a7c984fd4c3"
+Received: "54c126c27789f740e24c123318c1b795c466c835334c6a3fc40924c1cd143dc1"
+
+      at <anonymous> (<wt>\prototype\src\simulation\runOwned.test.ts:612:27)
+(fail) #196 save/load resume, 8 colonists x 10 days, seed 1, at day 3 and day 7 (D-196-IMPL-R2 P3-b) > straight run = baseline; resume at day 3 and 7 = straight; exact init timing and copy counts; no alias [3333.32ms]
+
+ 886 pass
+ 1 skip
+ 3 fail
+ 1 error
+ 22164 expect() calls
+Ran 890 tests across 33 files. [26.71s]

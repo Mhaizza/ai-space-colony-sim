@@ -90,9 +90,19 @@ describe("#193 scenarios (design §4)", () => {
     expect(first.events).toContainEqual({ kind: "higherPriorityCondition", interruptedGoalKey: "shiftAssignment:work", interruptedTier: 3 });
     expect(c1(first.state).colonist.currentGoal?.key).toBe("criticalNeed:hunger");
     expect(c1(first.state).colonist.suspendedGoal?.key).toBe("shiftAssignment:work");
-    // Unchanged by #193 (issue #199): the meal ends once hunger is back above the critical
-    // threshold, because tier-4 lowNeed:hunger does not outrank tier-3 work.
-    const after = step(first.state, 10);
+    // ADR-30 (#199): the meal is not ended by hunger leaving the critical band. Ten ticks in,
+    // hunger is above the threshold and the work goal is still parked.
+    const during = step(first.state, 10);
+    expect(count(during.events, "suspensionResolved")).toBe(0);
+    expect(during.events.some((e) => e.kind === "executionResumed")).toBe(false);
+    expect(c1(during.state).colonist.needs.hunger.level).toBeGreaterThan(0.12);
+    expect(c1(during.state).colonist.currentGoal?.key).toBe("criticalNeed:hunger");
+    expect(c1(during.state).colonist.suspendedGoal?.key).toBe("shiftAssignment:work");
+    // It runs to the satisfaction point, then the work resumes.
+    let after = during;
+    for (let i = 0; i < 60 && count(after.events, "suspensionResolved") === 0; i++) after = step(after.state, 1);
+    expect(after.events).toContainEqual({ kind: "completion", goalKey: "criticalNeed:hunger", taskId: "eatAtFoodStation" });
+    expect(c1(after.state).colonist.needs.hunger.level).toBeGreaterThanOrEqual(0.85);
     expect(count(after.events, "suspensionResolved")).toBe(1);
     expect(after.events.some((e) => e.kind === "executionResumed")).toBe(true);
     expect(c1(after.state).colonist.currentGoal?.key).toBe("shiftAssignment:work");
