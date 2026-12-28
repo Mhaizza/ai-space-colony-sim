@@ -1,0 +1,6 @@
+cmd: bash ../_evidence-199-impl/redact.sh bun --preload ../_evidence-199-impl/rc-holdoff.preload.ts ../_evidence-199-impl/observer-per-colonist.script.ts obs 8 14 17 base-holdoff
+cwd: <wt>/prototype
+start: 2026-12-28T12:01:22+0700
+end: 2026-12-28T12:02:33+0700
+exit: 0
+stdout+stderr: obs-base-c8-s17.jsonl

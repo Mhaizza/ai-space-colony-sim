@@ -1,0 +1,6 @@
+cmd: bash ../_evidence-199-impl/redact.sh bun test src/main.test.ts -t #170
+cwd: <wt>/prototype
+start: 2026-12-28T10:44:10+0700
+end: 2026-12-28T10:44:14+0700
+exit: 0
+stdout+stderr: new-test-170.txt

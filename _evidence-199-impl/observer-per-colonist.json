@@ -1,0 +1,3052 @@
+{
+ "runs": 16,
+ "allChecksPass": true,
+ "commitDifferenceEqualsCancelledOffersInAllRuns": true,
+ "results": [
+  {
+   "config": "c3-s1",
+   "side": "base",
+   "saveSha256": "d08940b65947d329bde11eac2eba54b3121f7deb3152fdaf234104a9d31d5a43",
+   "referenceSaveSha256": "d08940b65947d329bde11eac2eba54b3121f7deb3152fdaf234104a9d31d5a43",
+   "checks": {
+    "saveSha256Equal": true,
+    "observerTotalsEqual": true,
+    "holdsTotalsEqual": true,
+    "ran14DaysWithoutThrow": true
+   },
+   "commitDecisions": 1318,
+   "adoptions": 1309,
+   "commitsMinusAdoptions": 9,
+   "offersCancelledInReference": 9,
+   "perColonist": [
+    {
+     "colonist": "colonist-1",
+     "adoptions": 498,
+     "backToBack": {},
+     "criticalLeftSlotWhileActive": {
+      "criticalNeed:hunger": 52,
+      "criticalNeed:rest": 265
+     },
+     "trigger2": {},
+     "hunger": {
+      "closed": 54,
+      "reasons": {
+       "leftWhileActive": 52,
+       "completion": 2
+      },
+      "maxLength": 39,
+      "overBound": 0,
+      "openAtEnd": 0
+     },
+     "rest": {
+      "closed": 267,
+      "reasons": {
+       "leftWhileActive": 265,
+       "completion": 2
+      },
+      "maxLength": 251,
+      "overBound": 0,
+      "openAtEnd": 0
+     },
+     "notGate_switchTickAfterAdoptionTotal": 410,
+     "notGate_criticalRestToWork": 263,
+     "notGate_criticalHungerToWork": 36,
+     "notGate_slotEmptiedTickAfterAdoptionTotal": 6
+    },
+    {
+     "colonist": "colonist-2",
+     "adoptions": 392,
+     "backToBack": {},
+     "criticalLeftSlotWhileActive": {
+      "criticalNeed:hunger": 22,
+      "criticalNeed:rest": 255
+     },
+     "trigger2": {},
+     "hunger": {
+      "closed": 25,
+      "reasons": {
+       "leftWhileActive": 22,
+       "completion": 2,
+       "blockage": 1
+      },
+      "maxLength": 39,
+      "overBound": 0,
+      "openAtEnd": 0
+     },
+     "rest": {
+      "closed": 256,
+      "reasons": {
+       "leftWhileActive": 255,
+       "completion": 1
+      },
+      "maxLength": 251,
+      "overBound": 0,
+      "openAtEnd": 0
+     },
+     "notGate_switchTickAfterAdoptionTotal": 297,
+     "notGate_criticalRestToWork": 253,
+     "notGate_criticalHungerToWork": 22,
+     "notGate_slotEmptiedTickAfterAdoptionTotal": 15
+    },
+    {
+     "colonist": "colonist-3",
+     "adoptions": 419,
+     "backToBack": {},
+     "criticalLeftSlotWhileActive": {
+      "criticalNeed:hunger": 25,
+      "criticalNeed:rest": 270
+     },
+     "trigger2": {},
+     "hunger": {
+      "closed": 27,
+      "reasons": {
+       "leftWhileActive": 25,
+       "completion": 1,
+       "blockage": 1
+      },
+      "maxLength": 39,
+      "overBound": 0,
+      "openAtEnd": 0
+     },
+     "rest": {
+      "closed": 272,
+      "reasons": {
+       "leftWhileActive": 270,
+       "completion": 2
+      },
+      "maxLength": 251,
+      "overBound": 0,
+      "openAtEnd": 0
+     },
+     "notGate_switchTickAfterAdoptionTotal": 331,
+     "notGate_criticalRestToWork": 269,
+     "notGate_criticalHungerToWork": 24,
+     "notGate_slotEmptiedTickAfterAdoptionTotal": 10
+    }
+   ]
+  },
+  {
+   "config": "c3-s1",
+   "side": "new",
+   "saveSha256": "f125250e57304545f7c2cd51bab97d608b60c8679eb7e6daf9133414f5fd34ef",
+   "referenceSaveSha256": "f125250e57304545f7c2cd51bab97d608b60c8679eb7e6daf9133414f5fd34ef",
+   "checks": {
+    "saveSha256Equal": true,
+    "observerTotalsEqual": true,
+    "holdsTotalsEqual": true,
+    "ran14DaysWithoutThrow": true
+   },
+   "commitDecisions": 650,
+   "adoptions": 643,
+   "commitsMinusAdoptions": 7,
+   "offersCancelledInReference": 7,
+   "perColonist": [
+    {
+     "colonist": "colonist-1",
+     "adoptions": 261,
+     "backToBack": {},
+     "criticalLeftSlotWhileActive": {},
+     "trigger2": {},
+     "hunger": {
+      "closed": 8,
+      "reasons": {
+       "completion": 8
+      },
+      "maxLength": 45,
+      "overBound": 0,
+      "openAtEnd": 0
+     },
+     "rest": {
+      "closed": 8,
+      "reasons": {
+       "completion": 8
+      },
+      "maxLength": 251,
+      "overBound": 0,
+      "openAtEnd": 0
+     },
+     "notGate_switchTickAfterAdoptionTotal": 167,
+     "notGate_criticalRestToWork": 0,
+     "notGate_criticalHungerToWork": 0,
+     "notGate_slotEmptiedTickAfterAdoptionTotal": 14
+    },
+    {
+     "colonist": "colonist-2",
+     "adoptions": 177,
+     "backToBack": {},
+     "criticalLeftSlotWhileActive": {},
+     "trigger2": {},
+     "hunger": {
+      "closed": 8,
+      "reasons": {
+       "completion": 8
+      },
+      "maxLength": 39,
+      "overBound": 0,
+      "openAtEnd": 0
+     },
+     "rest": {
+      "closed": 7,
+      "reasons": {
+       "completion": 7
+      },
+      "maxLength": 251,
+      "overBound": 0,
+      "openAtEnd": 0
+     },
+     "notGate_switchTickAfterAdoptionTotal": 76,
+     "notGate_criticalRestToWork": 0,
+     "notGate_criticalHungerToWork": 0,
+     "notGate_slotEmptiedTickAfterAdoptionTotal": 13
+    },
+    {
+     "colonist": "colonist-3",
+     "adoptions": 205,
+     "backToBack": {},
+     "criticalLeftSlotWhileActive": {},
+     "trigger2": {},
+     "hunger": {
+      "closed": 8,
+      "reasons": {
+       "completion": 8
+      },
+      "maxLength": 45,
+      "overBound": 0,
+      "openAtEnd": 0
+     },
+     "rest": {
+      "closed": 6,
+      "reasons": {
+       "completion": 6
+      },
+      "maxLength": 257,
+      "overBound": 0,
+      "openAtEnd": 0
+     },
+     "notGate_switchTickAfterAdoptionTotal": 114,
+     "notGate_criticalRestToWork": 0,
+     "notGate_criticalHungerToWork": 0,
+     "notGate_slotEmptiedTickAfterAdoptionTotal": 11
+    }
+   ]
+  },
+  {
+   "config": "c3-s2",
+   "side": "base",
+   "saveSha256": "cf7df946e3e23bc4431112956b46793463fd853474b1c75f3444a2815e510697",
+   "referenceSaveSha256": "cf7df946e3e23bc4431112956b46793463fd853474b1c75f3444a2815e510697",
+   "checks": {
+    "saveSha256Equal": true,
+    "observerTotalsEqual": true,
+    "holdsTotalsEqual": true,
+    "ran14DaysWithoutThrow": true
+   },
+   "commitDecisions": 1266,
+   "adoptions": 1259,
+   "commitsMinusAdoptions": 7,
+   "offersCancelledInReference": 7,
+   "perColonist": [
+    {
+     "colonist": "colonist-1",
+     "adoptions": 421,
+     "backToBack": {},
+     "criticalLeftSlotWhileActive": {
+      "criticalNeed:hunger": 19,
+      "criticalNeed:rest": 279
+     },
+     "trigger2": {},
+     "hunger": {
+      "closed": 23,
+      "reasons": {
+       "leftWhileActive": 19,
+       "completion": 4
+      },
+      "maxLength": 39,
+      "overBound": 0,
+      "openAtEnd": 0
+     },
+     "rest": {
+      "closed": 279,
+      "reasons": {
+       "leftWhileActive": 279
+      },
+      "maxLength": 10,
+      "overBound": 0,
+      "openAtEnd": 0
+     },
+     "notGate_switchTickAfterAdoptionTotal": 321,
+     "notGate_criticalRestToWork": 275,
+     "notGate_criticalHungerToWork": 19,
+     "notGate_slotEmptiedTickAfterAdoptionTotal": 15
+    },
+    {
+     "colonist": "colonist-2",
+     "adoptions": 430,
+     "backToBack": {},
+     "criticalLeftSlotWhileActive": {
+      "criticalNeed:hunger": 30,
+      "criticalNeed:rest": 274
+     },
+     "trigger2": {},
+     "hunger": {
+      "closed": 34,
+      "reasons": {
+       "leftWhileActive": 30,
+       "completion": 4
+      },
+      "maxLength": 39,
+      "overBound": 0,
+      "openAtEnd": 0
+     },
+     "rest": {
+      "closed": 275,
+      "reasons": {
+       "leftWhileActive": 274,
+       "completion": 1
+      },
+      "maxLength": 251,
+      "overBound": 0,
+      "openAtEnd": 0
+     },
+     "notGate_switchTickAfterAdoptionTotal": 330,
+     "notGate_criticalRestToWork": 270,
+     "notGate_criticalHungerToWork": 15,
+     "notGate_slotEmptiedTickAfterAdoptionTotal": 15
+    },
+    {
+     "colonist": "colonist-3",
+     "adoptions": 408,
+     "backToBack": {},
+     "criticalLeftSlotWhileActive": {
+      "criticalNeed:hunger": 43,
+      "criticalNeed:rest": 220
+     },
+     "trigger2": {},
+     "hunger": {
+      "closed": 45,
+      "reasons": {
+       "leftWhileActive": 43,
+       "completion": 2
+      },
+      "maxLength": 39,
+      "overBound": 0,
+      "openAtEnd": 0
+     },
+     "rest": {
+      "closed": 222,
+      "reasons": {
+       "leftWhileActive": 220,
+       "completion": 2
+      },
+      "maxLength": 251,
+      "overBound": 0,
+      "openAtEnd": 0
+     },
+     "notGate_switchTickAfterAdoptionTotal": 317,
+     "notGate_criticalRestToWork": 213,
+     "notGate_criticalHungerToWork": 29,
+     "notGate_slotEmptiedTickAfterAdoptionTotal": 11
+    }
+   ]
+  },
+  {
+   "config": "c3-s2",
+   "side": "new",
+   "saveSha256": "237a23474a5c46bcdd4b83f0f3d611199915ff71c27103a588870651fb763f70",
+   "referenceSaveSha256": "237a23474a5c46bcdd4b83f0f3d611199915ff71c27103a588870651fb763f70",
+   "checks": {
+    "saveSha256Equal": true,
+    "observerTotalsEqual": true,
+    "holdsTotalsEqual": true,
+    "ran14DaysWithoutThrow": true
+   },
+   "commitDecisions": 648,
+   "adoptions": 640,
+   "commitsMinusAdoptions": 8,
+   "offersCancelledInReference": 8,
+   "perColonist": [
+    {
+     "colonist": "colonist-1",
+     "adoptions": 224,
+     "backToBack": {},
+     "criticalLeftSlotWhileActive": {},
+     "trigger2": {},
+     "hunger": {
+      "closed": 7,
+      "reasons": {
+       "completion": 7
+      },
+      "maxLength": 45,
+      "overBound": 0,
+      "openAtEnd": 0
+     },
+     "rest": {
+      "closed": 8,
+      "reasons": {
+       "completion": 8
+      },
+      "maxLength": 257,
+      "overBound": 0,
+      "openAtEnd": 0
+     },
+     "notGate_switchTickAfterAdoptionTotal": 125,
+     "notGate_criticalRestToWork": 0,
+     "notGate_criticalHungerToWork": 0,
+     "notGate_slotEmptiedTickAfterAdoptionTotal": 17
+    },
+    {
+     "colonist": "colonist-2",
+     "adoptions": 241,
+     "backToBack": {},
+     "criticalLeftSlotWhileActive": {},
+     "trigger2": {},
+     "hunger": {
+      "closed": 8,
+      "reasons": {
+       "completion": 8
+      },
+      "maxLength": 45,
+      "overBound": 0,
+      "openAtEnd": 0
+     },
+     "rest": {
+      "closed": 8,
+      "reasons": {
+       "completion": 8
+      },
+      "maxLength": 251,
+      "overBound": 0,
+      "openAtEnd": 0
+     },
+     "notGate_switchTickAfterAdoptionTotal": 147,
+     "notGate_criticalRestToWork": 0,
+     "notGate_criticalHungerToWork": 0,
+     "notGate_slotEmptiedTickAfterAdoptionTotal": 13
+    },
+    {
+     "colonist": "colonist-3",
+     "adoptions": 175,
+     "backToBack": {},
+     "criticalLeftSlotWhileActive": {},
+     "trigger2": {},
+     "hunger": {
+      "closed": 8,
+      "reasons": {
+       "completion": 8
+      },
+      "maxLength": 45,
+      "overBound": 0,
+      "openAtEnd": 0
+     },
+     "rest": {
+      "closed": 7,
+      "reasons": {
+       "completion": 7
+      },
+      "maxLength": 257,
+      "overBound": 0,
+      "openAtEnd": 0
+     },
+     "notGate_switchTickAfterAdoptionTotal": 81,
+     "notGate_criticalRestToWork": 0,
+     "notGate_criticalHungerToWork": 0,
+     "notGate_slotEmptiedTickAfterAdoptionTotal": 14
+    }
+   ]
+  },
+  {
+   "config": "c3-s3",
+   "side": "base",
+   "saveSha256": "18b544fe66c41333dac7f697d4279bc3e807e91cfeb8de3095ea734ca7085ab4",
+   "referenceSaveSha256": "18b544fe66c41333dac7f697d4279bc3e807e91cfeb8de3095ea734ca7085ab4",
+   "checks": {
+    "saveSha256Equal": true,
+    "observerTotalsEqual": true,
+    "holdsTotalsEqual": true,
+    "ran14DaysWithoutThrow": true
+   },
+   "commitDecisions": 1147,
+   "adoptions": 1136,
+   "commitsMinusAdoptions": 11,
+   "offersCancelledInReference": 11,
+   "perColonist": [
+    {
+     "colonist": "colonist-1",
+     "adoptions": 389,
+     "backToBack": {},
+     "criticalLeftSlotWhileActive": {
+      "criticalNeed:hunger": 44,
+      "criticalNeed:rest": 218
+     },
+     "trigger2": {},
+     "hunger": {
+      "closed": 45,
+      "reasons": {
+       "leftWhileActive": 44,
+       "completion": 1
+      },
+      "maxLength": 39,
+      "overBound": 0,
+      "openAtEnd": 0
+     },
+     "rest": {
+      "closed": 221,
+      "reasons": {
+       "leftWhileActive": 218,
+       "completion": 3
+      },
+      "maxLength": 251,
+      "overBound": 0,
+      "openAtEnd": 0
+     },
+     "notGate_switchTickAfterAdoptionTotal": 292,
+     "notGate_criticalRestToWork": 217,
+     "notGate_criticalHungerToWork": 27,
+     "notGate_slotEmptiedTickAfterAdoptionTotal": 16
+    },
+    {
+     "colonist": "colonist-2",
+     "adoptions": 391,
+     "backToBack": {},
+     "criticalLeftSlotWhileActive": {
+      "criticalNeed:hunger": 23,
+      "criticalNeed:rest": 231
+     },
+     "trigger2": {},
+     "hunger": {
+      "closed": 26,
+      "reasons": {
+       "leftWhileActive": 23,
+       "completion": 3
+      },
+      "maxLength": 39,
+      "overBound": 0,
+      "openAtEnd": 0
+     },
+     "rest": {
+      "closed": 234,
+      "reasons": {
+       "leftWhileActive": 231,
+       "completion": 3
+      },
+      "maxLength": 251,
+      "overBound": 0,
+      "openAtEnd": 0
+     },
+     "notGate_switchTickAfterAdoptionTotal": 294,
+     "notGate_criticalRestToWork": 228,
+     "notGate_criticalHungerToWork": 20,
+     "notGate_slotEmptiedTickAfterAdoptionTotal": 11
+    },
+    {
+     "colonist": "colonist-3",
+     "adoptions": 356,
+     "backToBack": {},
+     "criticalLeftSlotWhileActive": {
+      "criticalNeed:hunger": 21,
+      "criticalNeed:rest": 182
+     },
+     "trigger2": {},
+     "hunger": {
+      "closed": 24,
+      "reasons": {
+       "leftWhileActive": 21,
+       "completion": 2,
+       "blockage": 1
+      },
+      "maxLength": 39,
+      "overBound": 0,
+      "openAtEnd": 0
+     },
+     "rest": {
+      "closed": 186,
+      "reasons": {
+       "leftWhileActive": 182,
+       "completion": 4
+      },
+      "maxLength": 251,
+      "overBound": 0,
+      "openAtEnd": 0
+     },
+     "notGate_switchTickAfterAdoptionTotal": 267,
+     "notGate_criticalRestToWork": 179,
+     "notGate_criticalHungerToWork": 18,
+     "notGate_slotEmptiedTickAfterAdoptionTotal": 9
+    }
+   ]
+  },
+  {
+   "config": "c3-s3",
+   "side": "new",
+   "saveSha256": "12ddc3968899d8ed9d6ccff4c9f1a27989ee57d043b203a52ba5604aedb4ca41",
+   "referenceSaveSha256": "12ddc3968899d8ed9d6ccff4c9f1a27989ee57d043b203a52ba5604aedb4ca41",
+   "checks": {
+    "saveSha256Equal": true,
+    "observerTotalsEqual": true,
+    "holdsTotalsEqual": true,
+    "ran14DaysWithoutThrow": true
+   },
+   "commitDecisions": 449,
+   "adoptions": 436,
+   "commitsMinusAdoptions": 13,
+   "offersCancelledInReference": 13,
+   "perColonist": [
+    {
+     "colonist": "colonist-1",
+     "adoptions": 184,
+     "backToBack": {},
+     "criticalLeftSlotWhileActive": {},
+     "trigger2": {},
+     "hunger": {
+      "closed": 7,
+      "reasons": {
+       "completion": 7
+      },
+      "maxLength": 45,
+      "overBound": 0,
+      "openAtEnd": 0
+     },
+     "rest": {
+      "closed": 7,
+      "reasons": {
+       "completion": 7
+      },
+      "maxLength": 251,
+      "overBound": 0,
+      "openAtEnd": 0
+     },
+     "notGate_switchTickAfterAdoptionTotal": 85,
+     "notGate_criticalRestToWork": 0,
+     "notGate_criticalHungerToWork": 0,
+     "notGate_slotEmptiedTickAfterAdoptionTotal": 19
+    },
+    {
+     "colonist": "colonist-2",
+     "adoptions": 150,
+     "backToBack": {},
+     "criticalLeftSlotWhileActive": {},
+     "trigger2": {},
+     "hunger": {
+      "closed": 8,
+      "reasons": {
+       "completion": 8
+      },
+      "maxLength": 45,
+      "overBound": 0,
+      "openAtEnd": 0
+     },
+     "rest": {
+      "closed": 7,
+      "reasons": {
+       "completion": 7
+      },
+      "maxLength": 251,
+      "overBound": 0,
+      "openAtEnd": 0
+     },
+     "notGate_switchTickAfterAdoptionTotal": 55,
+     "notGate_criticalRestToWork": 0,
+     "notGate_criticalHungerToWork": 0,
+     "notGate_slotEmptiedTickAfterAdoptionTotal": 14
+    },
+    {
+     "colonist": "colonist-3",
+     "adoptions": 102,
+     "backToBack": {},
+     "criticalLeftSlotWhileActive": {},
+     "trigger2": {},
+     "hunger": {
+      "closed": 7,
+      "reasons": {
+       "completion": 7
+      },
+      "maxLength": 45,
+      "overBound": 0,
+      "openAtEnd": 0
+     },
+     "rest": {
+      "closed": 6,
+      "reasons": {
+       "completion": 6
+      },
+      "maxLength": 251,
+      "overBound": 0,
+      "openAtEnd": 0
+     },
+     "notGate_switchTickAfterAdoptionTotal": 8,
+     "notGate_criticalRestToWork": 0,
+     "notGate_criticalHungerToWork": 0,
+     "notGate_slotEmptiedTickAfterAdoptionTotal": 15
+    }
+   ]
+  },
+  {
+   "config": "c3-s17",
+   "side": "base",
+   "saveSha256": "5672dad7c266390478465591ce23e82b9fcea8dc898413d5abadd8bbe975006d",
+   "referenceSaveSha256": "5672dad7c266390478465591ce23e82b9fcea8dc898413d5abadd8bbe975006d",
+   "checks": {
+    "saveSha256Equal": true,
+    "observerTotalsEqual": true,
+    "holdsTotalsEqual": true,
+    "ran14DaysWithoutThrow": true
+   },
+   "commitDecisions": 1308,
+   "adoptions": 1303,
+   "commitsMinusAdoptions": 5,
+   "offersCancelledInReference": 5,
+   "perColonist": [
+    {
+     "colonist": "colonist-1",
+     "adoptions": 400,
+     "backToBack": {},
+     "criticalLeftSlotWhileActive": {
+      "criticalNeed:hunger": 29,
+      "criticalNeed:rest": 246
+     },
+     "trigger2": {},
+     "hunger": {
+      "closed": 30,
+      "reasons": {
+       "leftWhileActive": 29,
+       "completion": 1
+      },
+      "maxLength": 39,
+      "overBound": 0,
+      "openAtEnd": 0
+     },
+     "rest": {
+      "closed": 247,
+      "reasons": {
+       "leftWhileActive": 246,
+       "completion": 1
+      },
+      "maxLength": 251,
+      "overBound": 0,
+      "openAtEnd": 0
+     },
+     "notGate_switchTickAfterAdoptionTotal": 307,
+     "notGate_criticalRestToWork": 245,
+     "notGate_criticalHungerToWork": 28,
+     "notGate_slotEmptiedTickAfterAdoptionTotal": 14
+    },
+    {
+     "colonist": "colonist-2",
+     "adoptions": 432,
+     "backToBack": {},
+     "criticalLeftSlotWhileActive": {
+      "criticalNeed:hunger": 38,
+      "criticalNeed:rest": 278
+     },
+     "trigger2": {},
+     "hunger": {
+      "closed": 41,
+      "reasons": {
+       "leftWhileActive": 38,
+       "completion": 3
+      },
+      "maxLength": 39,
+      "overBound": 0,
+      "openAtEnd": 0
+     },
+     "rest": {
+      "closed": 280,
+      "reasons": {
+       "leftWhileActive": 278,
+       "completion": 2
+      },
+      "maxLength": 251,
+      "overBound": 0,
+      "openAtEnd": 0
+     },
+     "notGate_switchTickAfterAdoptionTotal": 334,
+     "notGate_criticalRestToWork": 275,
+     "notGate_criticalHungerToWork": 22,
+     "notGate_slotEmptiedTickAfterAdoptionTotal": 14
+    },
+    {
+     "colonist": "colonist-3",
+     "adoptions": 471,
+     "backToBack": {},
+     "criticalLeftSlotWhileActive": {
+      "criticalNeed:hunger": 11,
+      "criticalNeed:rest": 326
+     },
+     "trigger2": {},
+     "hunger": {
+      "closed": 13,
+      "reasons": {
+       "leftWhileActive": 11,
+       "completion": 2
+      },
+      "maxLength": 39,
+      "overBound": 0,
+      "openAtEnd": 0
+     },
+     "rest": {
+      "closed": 326,
+      "reasons": {
+       "leftWhileActive": 326
+      },
+      "maxLength": 10,
+      "overBound": 0,
+      "openAtEnd": 0
+     },
+     "notGate_switchTickAfterAdoptionTotal": 383,
+     "notGate_criticalRestToWork": 324,
+     "notGate_criticalHungerToWork": 11,
+     "notGate_slotEmptiedTickAfterAdoptionTotal": 10
+    }
+   ]
+  },
+  {
+   "config": "c3-s17",
+   "side": "new",
+   "saveSha256": "6f4892c10cd96c17bb545fe2f7fa2d2c1dd0123811e60d8d8e72f7604d6556a0",
+   "referenceSaveSha256": "6f4892c10cd96c17bb545fe2f7fa2d2c1dd0123811e60d8d8e72f7604d6556a0",
+   "checks": {
+    "saveSha256Equal": true,
+    "observerTotalsEqual": true,
+    "holdsTotalsEqual": true,
+    "ran14DaysWithoutThrow": true
+   },
+   "commitDecisions": 734,
+   "adoptions": 729,
+   "commitsMinusAdoptions": 5,
+   "offersCancelledInReference": 5,
+   "perColonist": [
+    {
+     "colonist": "colonist-1",
+     "adoptions": 218,
+     "backToBack": {},
+     "criticalLeftSlotWhileActive": {},
+     "trigger2": {},
+     "hunger": {
+      "closed": 8,
+      "reasons": {
+       "completion": 8
+      },
+      "maxLength": 44,
+      "overBound": 0,
+      "openAtEnd": 0
+     },
+     "rest": {
+      "closed": 6,
+      "reasons": {
+       "completion": 6
+      },
+      "maxLength": 251,
+      "overBound": 0,
+      "openAtEnd": 0
+     },
+     "notGate_switchTickAfterAdoptionTotal": 118,
+     "notGate_criticalRestToWork": 0,
+     "notGate_criticalHungerToWork": 0,
+     "notGate_slotEmptiedTickAfterAdoptionTotal": 11
+    },
+    {
+     "colonist": "colonist-2",
+     "adoptions": 287,
+     "backToBack": {},
+     "criticalLeftSlotWhileActive": {},
+     "trigger2": {},
+     "hunger": {
+      "closed": 8,
+      "reasons": {
+       "completion": 8
+      },
+      "maxLength": 45,
+      "overBound": 0,
+      "openAtEnd": 0
+     },
+     "rest": {
+      "closed": 9,
+      "reasons": {
+       "completion": 9
+      },
+      "maxLength": 251,
+      "overBound": 0,
+      "openAtEnd": 0
+     },
+     "notGate_switchTickAfterAdoptionTotal": 192,
+     "notGate_criticalRestToWork": 0,
+     "notGate_criticalHungerToWork": 0,
+     "notGate_slotEmptiedTickAfterAdoptionTotal": 13
+    },
+    {
+     "colonist": "colonist-3",
+     "adoptions": 224,
+     "backToBack": {
+      "lowNeed:hunger -> voluntary:social:sharedDowntime:colonist-2": 1
+     },
+     "criticalLeftSlotWhileActive": {},
+     "trigger2": {},
+     "hunger": {
+      "closed": 8,
+      "reasons": {
+       "completion": 8
+      },
+      "maxLength": 45,
+      "overBound": 0,
+      "openAtEnd": 0
+     },
+     "rest": {
+      "closed": 8,
+      "reasons": {
+       "completion": 8
+      },
+      "maxLength": 257,
+      "overBound": 0,
+      "openAtEnd": 0
+     },
+     "notGate_switchTickAfterAdoptionTotal": 129,
+     "notGate_criticalRestToWork": 0,
+     "notGate_criticalHungerToWork": 0,
+     "notGate_slotEmptiedTickAfterAdoptionTotal": 12
+    }
+   ]
+  },
+  {
+   "config": "c8-s1",
+   "side": "base",
+   "saveSha256": "2fe4673ddeb6a42f9fc9997accf1cf794e95ceb457db4b1406d64a03a7bcdde1",
+   "referenceSaveSha256": "2fe4673ddeb6a42f9fc9997accf1cf794e95ceb457db4b1406d64a03a7bcdde1",
+   "checks": {
+    "saveSha256Equal": true,
+    "observerTotalsEqual": true,
+    "holdsTotalsEqual": true,
+    "ran14DaysWithoutThrow": true
+   },
+   "commitDecisions": 2580,
+   "adoptions": 2543,
+   "commitsMinusAdoptions": 37,
+   "offersCancelledInReference": 37,
+   "perColonist": [
+    {
+     "colonist": "colonist-1",
+     "adoptions": 374,
+     "backToBack": {},
+     "criticalLeftSlotWhileActive": {
+      "criticalNeed:hunger": 15,
+      "criticalNeed:rest": 234
+     },
+     "trigger2": {},
+     "hunger": {
+      "closed": 15,
+      "reasons": {
+       "leftWhileActive": 15
+      },
+      "maxLength": 7,
+      "overBound": 0,
+      "openAtEnd": 0
+     },
+     "rest": {
+      "closed": 235,
+      "reasons": {
+       "leftWhileActive": 234,
+       "completion": 1
+      },
+      "maxLength": 251,
+      "overBound": 0,
+      "openAtEnd": 0
+     },
+     "notGate_switchTickAfterAdoptionTotal": 301,
+     "notGate_criticalRestToWork": 234,
+     "notGate_criticalHungerToWork": 14,
+     "notGate_slotEmptiedTickAfterAdoptionTotal": 12
+    },
+    {
+     "colonist": "colonist-2",
+     "adoptions": 225,
+     "backToBack": {},
+     "criticalLeftSlotWhileActive": {
+      "criticalNeed:hunger": 15,
+      "criticalNeed:rest": 119
+     },
+     "trigger2": {},
+     "hunger": {
+      "closed": 15,
+      "reasons": {
+       "leftWhileActive": 15
+      },
+      "maxLength": 7,
+      "overBound": 0,
+      "openAtEnd": 0
+     },
+     "rest": {
+      "closed": 120,
+      "reasons": {
+       "leftWhileActive": 119,
+       "completion": 1
+      },
+      "maxLength": 251,
+      "overBound": 0,
+      "openAtEnd": 0
+     },
+     "notGate_switchTickAfterAdoptionTotal": 151,
+     "notGate_criticalRestToWork": 119,
+     "notGate_criticalHungerToWork": 14,
+     "notGate_slotEmptiedTickAfterAdoptionTotal": 14
+    },
+    {
+     "colonist": "colonist-3",
+     "adoptions": 396,
+     "backToBack": {},
+     "criticalLeftSlotWhileActive": {
+      "criticalNeed:hunger": 10,
+      "criticalNeed:rest": 297
+     },
+     "trigger2": {},
+     "hunger": {
+      "closed": 11,
+      "reasons": {
+       "leftWhileActive": 10,
+       "completion": 1
+      },
+      "maxLength": 39,
+      "overBound": 0,
+      "openAtEnd": 0
+     },
+     "rest": {
+      "closed": 297,
+      "reasons": {
+       "leftWhileActive": 297
+      },
+      "maxLength": 10,
+      "overBound": 0,
+      "openAtEnd": 0
+     },
+     "notGate_switchTickAfterAdoptionTotal": 320,
+     "notGate_criticalRestToWork": 296,
+     "notGate_criticalHungerToWork": 10,
+     "notGate_slotEmptiedTickAfterAdoptionTotal": 11
+    },
+    {
+     "colonist": "colonist-4",
+     "adoptions": 420,
+     "backToBack": {},
+     "criticalLeftSlotWhileActive": {
+      "criticalNeed:hunger": 19,
+      "criticalNeed:rest": 265
+     },
+     "trigger2": {},
+     "hunger": {
+      "closed": 20,
+      "reasons": {
+       "leftWhileActive": 19,
+       "completion": 1
+      },
+      "maxLength": 39,
+      "overBound": 0,
+      "openAtEnd": 0
+     },
+     "rest": {
+      "closed": 266,
+      "reasons": {
+       "leftWhileActive": 265,
+       "completion": 1
+      },
+      "maxLength": 251,
+      "overBound": 0,
+      "openAtEnd": 0
+     },
+     "notGate_switchTickAfterAdoptionTotal": 347,
+     "notGate_criticalRestToWork": 264,
+     "notGate_criticalHungerToWork": 18,
+     "notGate_slotEmptiedTickAfterAdoptionTotal": 6
+    },
+    {
+     "colonist": "colonist-5",
+     "adoptions": 134,
+     "backToBack": {},
+     "criticalLeftSlotWhileActive": {
+      "criticalNeed:hunger": 19,
+      "criticalNeed:rest": 36
+     },
+     "trigger2": {},
+     "hunger": {
+      "closed": 20,
+      "reasons": {
+       "leftWhileActive": 19,
+       "completion": 1
+      },
+      "maxLength": 39,
+      "overBound": 0,
+      "openAtEnd": 0
+     },
+     "rest": {
+      "closed": 36,
+      "reasons": {
+       "leftWhileActive": 36
+      },
+      "maxLength": 8,
+      "overBound": 0,
+      "openAtEnd": 0
+     },
+     "notGate_switchTickAfterAdoptionTotal": 70,
+     "notGate_criticalRestToWork": 35,
+     "notGate_criticalHungerToWork": 14,
+     "notGate_slotEmptiedTickAfterAdoptionTotal": 8
+    },
+    {
+     "colonist": "colonist-6",
+     "adoptions": 348,
+     "backToBack": {},
+     "criticalLeftSlotWhileActive": {
+      "criticalNeed:hunger": 14,
+      "criticalNeed:rest": 255
+     },
+     "trigger2": {},
+     "hunger": {
+      "closed": 15,
+      "reasons": {
+       "leftWhileActive": 14,
+       "completion": 1
+      },
+      "maxLength": 39,
+      "overBound": 0,
+      "openAtEnd": 0
+     },
+     "rest": {
+      "closed": 255,
+      "reasons": {
+       "leftWhileActive": 255
+      },
+      "maxLength": 10,
+      "overBound": 0,
+      "openAtEnd": 0
+     },
+     "notGate_switchTickAfterAdoptionTotal": 276,
+     "notGate_criticalRestToWork": 254,
+     "notGate_criticalHungerToWork": 14,
+     "notGate_slotEmptiedTickAfterAdoptionTotal": 7
+    },
+    {
+     "colonist": "colonist-7",
+     "adoptions": 340,
+     "backToBack": {},
+     "criticalLeftSlotWhileActive": {
+      "criticalNeed:hunger": 10,
+      "criticalNeed:rest": 253
+     },
+     "trigger2": {},
+     "hunger": {
+      "closed": 11,
+      "reasons": {
+       "leftWhileActive": 10,
+       "completion": 1
+      },
+      "maxLength": 39,
+      "overBound": 0,
+      "openAtEnd": 0
+     },
+     "rest": {
+      "closed": 253,
+      "reasons": {
+       "leftWhileActive": 253
+      },
+      "maxLength": 10,
+      "overBound": 0,
+      "openAtEnd": 0
+     },
+     "notGate_switchTickAfterAdoptionTotal": 266,
+     "notGate_criticalRestToWork": 252,
+     "notGate_criticalHungerToWork": 10,
+     "notGate_slotEmptiedTickAfterAdoptionTotal": 9
+    },
+    {
+     "colonist": "colonist-8",
+     "adoptions": 306,
+     "backToBack": {},
+     "criticalLeftSlotWhileActive": {
+      "criticalNeed:hunger": 15,
+      "criticalNeed:rest": 188
+     },
+     "trigger2": {},
+     "hunger": {
+      "closed": 15,
+      "reasons": {
+       "leftWhileActive": 15
+      },
+      "maxLength": 7,
+      "overBound": 0,
+      "openAtEnd": 0
+     },
+     "rest": {
+      "closed": 189,
+      "reasons": {
+       "leftWhileActive": 188,
+       "completion": 1
+      },
+      "maxLength": 251,
+      "overBound": 0,
+      "openAtEnd": 0
+     },
+     "notGate_switchTickAfterAdoptionTotal": 238,
+     "notGate_criticalRestToWork": 188,
+     "notGate_criticalHungerToWork": 14,
+     "notGate_slotEmptiedTickAfterAdoptionTotal": 7
+    }
+   ]
+  },
+  {
+   "config": "c8-s1",
+   "side": "new",
+   "saveSha256": "58a13453d6b596f815a3e7589e00cb4d9a40eff22ca41d49147a38a2124bcd59",
+   "referenceSaveSha256": "58a13453d6b596f815a3e7589e00cb4d9a40eff22ca41d49147a38a2124bcd59",
+   "checks": {
+    "saveSha256Equal": true,
+    "observerTotalsEqual": true,
+    "holdsTotalsEqual": true,
+    "ran14DaysWithoutThrow": true
+   },
+   "commitDecisions": 1009,
+   "adoptions": 976,
+   "commitsMinusAdoptions": 33,
+   "offersCancelledInReference": 33,
+   "perColonist": [
+    {
+     "colonist": "colonist-1",
+     "adoptions": 156,
+     "backToBack": {},
+     "criticalLeftSlotWhileActive": {},
+     "trigger2": {},
+     "hunger": {
+      "closed": 3,
+      "reasons": {
+       "completion": 2,
+       "blockage": 1
+      },
+      "maxLength": 39,
+      "overBound": 0,
+      "openAtEnd": 0
+     },
+     "rest": {
+      "closed": 7,
+      "reasons": {
+       "completion": 7
+      },
+      "maxLength": 257,
+      "overBound": 0,
+      "openAtEnd": 0
+     },
+     "notGate_switchTickAfterAdoptionTotal": 75,
+     "notGate_criticalRestToWork": 0,
+     "notGate_criticalHungerToWork": 0,
+     "notGate_slotEmptiedTickAfterAdoptionTotal": 15
+    },
+    {
+     "colonist": "colonist-2",
+     "adoptions": 91,
+     "backToBack": {},
+     "criticalLeftSlotWhileActive": {},
+     "trigger2": {},
+     "hunger": {
+      "closed": 2,
+      "reasons": {
+       "completion": 2
+      },
+      "maxLength": 39,
+      "overBound": 0,
+      "openAtEnd": 0
+     },
+     "rest": {
+      "closed": 6,
+      "reasons": {
+       "completion": 6
+      },
+      "maxLength": 257,
+      "overBound": 0,
+      "openAtEnd": 0
+     },
+     "notGate_switchTickAfterAdoptionTotal": 13,
+     "notGate_criticalRestToWork": 0,
+     "notGate_criticalHungerToWork": 0,
+     "notGate_slotEmptiedTickAfterAdoptionTotal": 15
+    },
+    {
+     "colonist": "colonist-3",
+     "adoptions": 87,
+     "backToBack": {},
+     "criticalLeftSlotWhileActive": {},
+     "trigger2": {},
+     "hunger": {
+      "closed": 3,
+      "reasons": {
+       "completion": 2,
+       "blockage": 1
+      },
+      "maxLength": 39,
+      "overBound": 0,
+      "openAtEnd": 0
+     },
+     "rest": {
+      "closed": 5,
+      "reasons": {
+       "completion": 5
+      },
+      "maxLength": 257,
+      "overBound": 0,
+      "openAtEnd": 0
+     },
+     "notGate_switchTickAfterAdoptionTotal": 12,
+     "notGate_criticalRestToWork": 0,
+     "notGate_criticalHungerToWork": 0,
+     "notGate_slotEmptiedTickAfterAdoptionTotal": 11
+    },
+    {
+     "colonist": "colonist-4",
+     "adoptions": 149,
+     "backToBack": {},
+     "criticalLeftSlotWhileActive": {},
+     "trigger2": {},
+     "hunger": {
+      "closed": 3,
+      "reasons": {
+       "completion": 3
+      },
+      "maxLength": 45,
+      "overBound": 0,
+      "openAtEnd": 0
+     },
+     "rest": {
+      "closed": 7,
+      "reasons": {
+       "completion": 7
+      },
+      "maxLength": 251,
+      "overBound": 0,
+      "openAtEnd": 0
+     },
+     "notGate_switchTickAfterAdoptionTotal": 72,
+     "notGate_criticalRestToWork": 0,
+     "notGate_criticalHungerToWork": 0,
+     "notGate_slotEmptiedTickAfterAdoptionTotal": 14
+    },
+    {
+     "colonist": "colonist-5",
+     "adoptions": 79,
+     "backToBack": {},
+     "criticalLeftSlotWhileActive": {},
+     "trigger2": {},
+     "hunger": {
+      "closed": 1,
+      "reasons": {
+       "completion": 1
+      },
+      "maxLength": 39,
+      "overBound": 0,
+      "openAtEnd": 0
+     },
+     "rest": {
+      "closed": 10,
+      "reasons": {
+       "completion": 10
+      },
+      "maxLength": 242,
+      "overBound": 0,
+      "openAtEnd": 0
+     },
+     "notGate_switchTickAfterAdoptionTotal": 16,
+     "notGate_criticalRestToWork": 0,
+     "notGate_criticalHungerToWork": 0,
+     "notGate_slotEmptiedTickAfterAdoptionTotal": 7
+    },
+    {
+     "colonist": "colonist-6",
+     "adoptions": 154,
+     "backToBack": {},
+     "criticalLeftSlotWhileActive": {},
+     "trigger2": {},
+     "hunger": {
+      "closed": 3,
+      "reasons": {
+       "completion": 3
+      },
+      "maxLength": 45,
+      "overBound": 0,
+      "openAtEnd": 0
+     },
+     "rest": {
+      "closed": 7,
+      "reasons": {
+       "completion": 7
+      },
+      "maxLength": 251,
+      "overBound": 0,
+      "openAtEnd": 0
+     },
+     "notGate_switchTickAfterAdoptionTotal": 79,
+     "notGate_criticalRestToWork": 0,
+     "notGate_criticalHungerToWork": 0,
+     "notGate_slotEmptiedTickAfterAdoptionTotal": 11
+    },
+    {
+     "colonist": "colonist-7",
+     "adoptions": 135,
+     "backToBack": {},
+     "criticalLeftSlotWhileActive": {},
+     "trigger2": {},
+     "hunger": {
+      "closed": 3,
+      "reasons": {
+       "completion": 2,
+       "blockage": 1
+      },
+      "maxLength": 39,
+      "overBound": 0,
+      "openAtEnd": 0
+     },
+     "rest": {
+      "closed": 7,
+      "reasons": {
+       "completion": 7
+      },
+      "maxLength": 257,
+      "overBound": 0,
+      "openAtEnd": 0
+     },
+     "notGate_switchTickAfterAdoptionTotal": 59,
+     "notGate_criticalRestToWork": 0,
+     "notGate_criticalHungerToWork": 0,
+     "notGate_slotEmptiedTickAfterAdoptionTotal": 10
+    },
+    {
+     "colonist": "colonist-8",
+     "adoptions": 125,
+     "backToBack": {},
+     "criticalLeftSlotWhileActive": {},
+     "trigger2": {},
+     "hunger": {
+      "closed": 3,
+      "reasons": {
+       "completion": 3
+      },
+      "maxLength": 39,
+      "overBound": 0,
+      "openAtEnd": 0
+     },
+     "rest": {
+      "closed": 6,
+      "reasons": {
+       "completion": 6
+      },
+      "maxLength": 251,
+      "overBound": 0,
+      "openAtEnd": 0
+     },
+     "notGate_switchTickAfterAdoptionTotal": 52,
+     "notGate_criticalRestToWork": 0,
+     "notGate_criticalHungerToWork": 0,
+     "notGate_slotEmptiedTickAfterAdoptionTotal": 8
+    }
+   ]
+  },
+  {
+   "config": "c8-s2",
+   "side": "base",
+   "saveSha256": "5aef73a5dd3ee052ba34b66d0ff77e5a531ef3ce715f4c0026f548f35b52bffd",
+   "referenceSaveSha256": "5aef73a5dd3ee052ba34b66d0ff77e5a531ef3ce715f4c0026f548f35b52bffd",
+   "checks": {
+    "saveSha256Equal": true,
+    "observerTotalsEqual": true,
+    "holdsTotalsEqual": true,
+    "ran14DaysWithoutThrow": true
+   },
+   "commitDecisions": 2833,
+   "adoptions": 2794,
+   "commitsMinusAdoptions": 39,
+   "offersCancelledInReference": 39,
+   "perColonist": [
+    {
+     "colonist": "colonist-1",
+     "adoptions": 431,
+     "backToBack": {},
+     "criticalLeftSlotWhileActive": {
+      "criticalNeed:hunger": 31,
+      "criticalNeed:rest": 267
+     },
+     "trigger2": {},
+     "hunger": {
+      "closed": 32,
+      "reasons": {
+       "leftWhileActive": 31,
+       "completion": 1
+      },
+      "maxLength": 39,
+      "overBound": 0,
+      "openAtEnd": 0
+     },
+     "rest": {
+      "closed": 268,
+      "reasons": {
+       "leftWhileActive": 267,
+       "completion": 1
+      },
+      "maxLength": 251,
+      "overBound": 0,
+      "openAtEnd": 0
+     },
+     "notGate_switchTickAfterAdoptionTotal": 357,
+     "notGate_criticalRestToWork": 266,
+     "notGate_criticalHungerToWork": 16,
+     "notGate_slotEmptiedTickAfterAdoptionTotal": 8
+    },
+    {
+     "colonist": "colonist-2",
+     "adoptions": 404,
+     "backToBack": {},
+     "criticalLeftSlotWhileActive": {
+      "criticalNeed:hunger": 14,
+      "criticalNeed:rest": 294
+     },
+     "trigger2": {},
+     "hunger": {
+      "closed": 15,
+      "reasons": {
+       "leftWhileActive": 14,
+       "completion": 1
+      },
+      "maxLength": 39,
+      "overBound": 0,
+      "openAtEnd": 0
+     },
+     "rest": {
+      "closed": 294,
+      "reasons": {
+       "leftWhileActive": 294
+      },
+      "maxLength": 10,
+      "overBound": 0,
+      "openAtEnd": 0
+     },
+     "notGate_switchTickAfterAdoptionTotal": 327,
+     "notGate_criticalRestToWork": 293,
+     "notGate_criticalHungerToWork": 14,
+     "notGate_slotEmptiedTickAfterAdoptionTotal": 10
+    },
+    {
+     "colonist": "colonist-3",
+     "adoptions": 395,
+     "backToBack": {},
+     "criticalLeftSlotWhileActive": {
+      "criticalNeed:hunger": 10,
+      "criticalNeed:rest": 292
+     },
+     "trigger2": {},
+     "hunger": {
+      "closed": 11,
+      "reasons": {
+       "leftWhileActive": 10,
+       "completion": 1
+      },
+      "maxLength": 39,
+      "overBound": 0,
+      "openAtEnd": 0
+     },
+     "rest": {
+      "closed": 292,
+      "reasons": {
+       "leftWhileActive": 292
+      },
+      "maxLength": 10,
+      "overBound": 0,
+      "openAtEnd": 0
+     },
+     "notGate_switchTickAfterAdoptionTotal": 317,
+     "notGate_criticalRestToWork": 291,
+     "notGate_criticalHungerToWork": 10,
+     "notGate_slotEmptiedTickAfterAdoptionTotal": 12
+    },
+    {
+     "colonist": "colonist-4",
+     "adoptions": 377,
+     "backToBack": {},
+     "criticalLeftSlotWhileActive": {
+      "criticalNeed:hunger": 30,
+      "criticalNeed:rest": 262
+     },
+     "trigger2": {},
+     "hunger": {
+      "closed": 30,
+      "reasons": {
+       "leftWhileActive": 30
+      },
+      "maxLength": 7,
+      "overBound": 0,
+      "openAtEnd": 0
+     },
+     "rest": {
+      "closed": 263,
+      "reasons": {
+       "leftWhileActive": 262,
+       "completion": 1
+      },
+      "maxLength": 251,
+      "overBound": 0,
+      "openAtEnd": 0
+     },
+     "notGate_switchTickAfterAdoptionTotal": 303,
+     "notGate_criticalRestToWork": 262,
+     "notGate_criticalHungerToWork": 15,
+     "notGate_slotEmptiedTickAfterAdoptionTotal": 10
+    },
+    {
+     "colonist": "colonist-5",
+     "adoptions": 136,
+     "backToBack": {},
+     "criticalLeftSlotWhileActive": {
+      "criticalNeed:hunger": 19,
+      "criticalNeed:rest": 36
+     },
+     "trigger2": {},
+     "hunger": {
+      "closed": 20,
+      "reasons": {
+       "leftWhileActive": 19,
+       "completion": 1
+      },
+      "maxLength": 39,
+      "overBound": 0,
+      "openAtEnd": 0
+     },
+     "rest": {
+      "closed": 36,
+      "reasons": {
+       "leftWhileActive": 36
+      },
+      "maxLength": 8,
+      "overBound": 0,
+      "openAtEnd": 0
+     },
+     "notGate_switchTickAfterAdoptionTotal": 70,
+     "notGate_criticalRestToWork": 35,
+     "notGate_criticalHungerToWork": 14,
+     "notGate_slotEmptiedTickAfterAdoptionTotal": 10
+    },
+    {
+     "colonist": "colonist-6",
+     "adoptions": 366,
+     "backToBack": {},
+     "criticalLeftSlotWhileActive": {
+      "criticalNeed:hunger": 14,
+      "criticalNeed:rest": 268
+     },
+     "trigger2": {},
+     "hunger": {
+      "closed": 15,
+      "reasons": {
+       "leftWhileActive": 14,
+       "completion": 1
+      },
+      "maxLength": 39,
+      "overBound": 0,
+      "openAtEnd": 0
+     },
+     "rest": {
+      "closed": 268,
+      "reasons": {
+       "leftWhileActive": 268
+      },
+      "maxLength": 10,
+      "overBound": 0,
+      "openAtEnd": 0
+     },
+     "notGate_switchTickAfterAdoptionTotal": 293,
+     "notGate_criticalRestToWork": 267,
+     "notGate_criticalHungerToWork": 14,
+     "notGate_slotEmptiedTickAfterAdoptionTotal": 6
+    },
+    {
+     "colonist": "colonist-7",
+     "adoptions": 350,
+     "backToBack": {},
+     "criticalLeftSlotWhileActive": {
+      "criticalNeed:hunger": 14,
+      "criticalNeed:rest": 255
+     },
+     "trigger2": {},
+     "hunger": {
+      "closed": 15,
+      "reasons": {
+       "leftWhileActive": 14,
+       "completion": 1
+      },
+      "maxLength": 39,
+      "overBound": 0,
+      "openAtEnd": 0
+     },
+     "rest": {
+      "closed": 255,
+      "reasons": {
+       "leftWhileActive": 255
+      },
+      "maxLength": 10,
+      "overBound": 0,
+      "openAtEnd": 0
+     },
+     "notGate_switchTickAfterAdoptionTotal": 276,
+     "notGate_criticalRestToWork": 254,
+     "notGate_criticalHungerToWork": 14,
+     "notGate_slotEmptiedTickAfterAdoptionTotal": 7
+    },
+    {
+     "colonist": "colonist-8",
+     "adoptions": 335,
+     "backToBack": {},
+     "criticalLeftSlotWhileActive": {
+      "criticalNeed:hunger": 14,
+      "criticalNeed:rest": 242
+     },
+     "trigger2": {},
+     "hunger": {
+      "closed": 15,
+      "reasons": {
+       "leftWhileActive": 14,
+       "completion": 1
+      },
+      "maxLength": 39,
+      "overBound": 0,
+      "openAtEnd": 0
+     },
+     "rest": {
+      "closed": 242,
+      "reasons": {
+       "leftWhileActive": 242
+      },
+      "maxLength": 10,
+      "overBound": 0,
+      "openAtEnd": 0
+     },
+     "notGate_switchTickAfterAdoptionTotal": 263,
+     "notGate_criticalRestToWork": 241,
+     "notGate_criticalHungerToWork": 14,
+     "notGate_slotEmptiedTickAfterAdoptionTotal": 5
+    }
+   ]
+  },
+  {
+   "config": "c8-s2",
+   "side": "new",
+   "saveSha256": "f9c1ab18316f9d1b1467eb80bffc774a987d00c82c744f5b50db054f62c2c2e0",
+   "referenceSaveSha256": "f9c1ab18316f9d1b1467eb80bffc774a987d00c82c744f5b50db054f62c2c2e0",
+   "checks": {
+    "saveSha256Equal": true,
+    "observerTotalsEqual": true,
+    "holdsTotalsEqual": true,
+    "ran14DaysWithoutThrow": true
+   },
+   "commitDecisions": 906,
+   "adoptions": 877,
+   "commitsMinusAdoptions": 29,
+   "offersCancelledInReference": 29,
+   "perColonist": [
+    {
+     "colonist": "colonist-1",
+     "adoptions": 120,
+     "backToBack": {},
+     "criticalLeftSlotWhileActive": {},
+     "trigger2": {},
+     "hunger": {
+      "closed": 3,
+      "reasons": {
+       "completion": 3
+      },
+      "maxLength": 45,
+      "overBound": 0,
+      "openAtEnd": 0
+     },
+     "rest": {
+      "closed": 6,
+      "reasons": {
+       "completion": 6
+      },
+      "maxLength": 251,
+      "overBound": 0,
+      "openAtEnd": 0
+     },
+     "notGate_switchTickAfterAdoptionTotal": 42,
+     "notGate_criticalRestToWork": 0,
+     "notGate_criticalHungerToWork": 0,
+     "notGate_slotEmptiedTickAfterAdoptionTotal": 15
+    },
+    {
+     "colonist": "colonist-2",
+     "adoptions": 120,
+     "backToBack": {},
+     "criticalLeftSlotWhileActive": {},
+     "trigger2": {},
+     "hunger": {
+      "closed": 3,
+      "reasons": {
+       "completion": 3
+      },
+      "maxLength": 45,
+      "overBound": 0,
+      "openAtEnd": 0
+     },
+     "rest": {
+      "closed": 6,
+      "reasons": {
+       "completion": 6
+      },
+      "maxLength": 251,
+      "overBound": 0,
+      "openAtEnd": 0
+     },
+     "notGate_switchTickAfterAdoptionTotal": 41,
+     "notGate_criticalRestToWork": 0,
+     "notGate_criticalHungerToWork": 0,
+     "notGate_slotEmptiedTickAfterAdoptionTotal": 15
+    },
+    {
+     "colonist": "colonist-3",
+     "adoptions": 146,
+     "backToBack": {},
+     "criticalLeftSlotWhileActive": {},
+     "trigger2": {},
+     "hunger": {
+      "closed": 3,
+      "reasons": {
+       "completion": 3
+      },
+      "maxLength": 45,
+      "overBound": 0,
+      "openAtEnd": 0
+     },
+     "rest": {
+      "closed": 6,
+      "reasons": {
+       "completion": 6
+      },
+      "maxLength": 251,
+      "overBound": 0,
+      "openAtEnd": 0
+     },
+     "notGate_switchTickAfterAdoptionTotal": 69,
+     "notGate_criticalRestToWork": 0,
+     "notGate_criticalHungerToWork": 0,
+     "notGate_slotEmptiedTickAfterAdoptionTotal": 12
+    },
+    {
+     "colonist": "colonist-4",
+     "adoptions": 97,
+     "backToBack": {},
+     "criticalLeftSlotWhileActive": {},
+     "trigger2": {},
+     "hunger": {
+      "closed": 3,
+      "reasons": {
+       "completion": 3
+      },
+      "maxLength": 45,
+      "overBound": 0,
+      "openAtEnd": 0
+     },
+     "rest": {
+      "closed": 6,
+      "reasons": {
+       "completion": 6
+      },
+      "maxLength": 251,
+      "overBound": 0,
+      "openAtEnd": 0
+     },
+     "notGate_switchTickAfterAdoptionTotal": 24,
+     "notGate_criticalRestToWork": 0,
+     "notGate_criticalHungerToWork": 0,
+     "notGate_slotEmptiedTickAfterAdoptionTotal": 12
+    },
+    {
+     "colonist": "colonist-5",
+     "adoptions": 83,
+     "backToBack": {},
+     "criticalLeftSlotWhileActive": {},
+     "trigger2": {},
+     "hunger": {
+      "closed": 2,
+      "reasons": {
+       "completion": 1,
+       "blockage": 1
+      },
+      "maxLength": 39,
+      "overBound": 0,
+      "openAtEnd": 0
+     },
+     "rest": {
+      "closed": 9,
+      "reasons": {
+       "completion": 9
+      },
+      "maxLength": 242,
+      "overBound": 0,
+      "openAtEnd": 0
+     },
+     "notGate_switchTickAfterAdoptionTotal": 16,
+     "notGate_criticalRestToWork": 0,
+     "notGate_criticalHungerToWork": 0,
+     "notGate_slotEmptiedTickAfterAdoptionTotal": 11
+    },
+    {
+     "colonist": "colonist-6",
+     "adoptions": 127,
+     "backToBack": {},
+     "criticalLeftSlotWhileActive": {},
+     "trigger2": {},
+     "hunger": {
+      "closed": 3,
+      "reasons": {
+       "completion": 3
+      },
+      "maxLength": 39,
+      "overBound": 0,
+      "openAtEnd": 0
+     },
+     "rest": {
+      "closed": 6,
+      "reasons": {
+       "completion": 6
+      },
+      "maxLength": 257,
+      "overBound": 0,
+      "openAtEnd": 0
+     },
+     "notGate_switchTickAfterAdoptionTotal": 51,
+     "notGate_criticalRestToWork": 0,
+     "notGate_criticalHungerToWork": 0,
+     "notGate_slotEmptiedTickAfterAdoptionTotal": 13
+    },
+    {
+     "colonist": "colonist-7",
+     "adoptions": 87,
+     "backToBack": {},
+     "criticalLeftSlotWhileActive": {},
+     "trigger2": {},
+     "hunger": {
+      "closed": 3,
+      "reasons": {
+       "completion": 3
+      },
+      "maxLength": 45,
+      "overBound": 0,
+      "openAtEnd": 0
+     },
+     "rest": {
+      "closed": 5,
+      "reasons": {
+       "completion": 5
+      },
+      "maxLength": 251,
+      "overBound": 0,
+      "openAtEnd": 0
+     },
+     "notGate_switchTickAfterAdoptionTotal": 19,
+     "notGate_criticalRestToWork": 0,
+     "notGate_criticalHungerToWork": 0,
+     "notGate_slotEmptiedTickAfterAdoptionTotal": 7
+    },
+    {
+     "colonist": "colonist-8",
+     "adoptions": 97,
+     "backToBack": {},
+     "criticalLeftSlotWhileActive": {},
+     "trigger2": {},
+     "hunger": {
+      "closed": 3,
+      "reasons": {
+       "completion": 3
+      },
+      "maxLength": 45,
+      "overBound": 0,
+      "openAtEnd": 0
+     },
+     "rest": {
+      "closed": 6,
+      "reasons": {
+       "completion": 6
+      },
+      "maxLength": 251,
+      "overBound": 0,
+      "openAtEnd": 0
+     },
+     "notGate_switchTickAfterAdoptionTotal": 24,
+     "notGate_criticalRestToWork": 0,
+     "notGate_criticalHungerToWork": 0,
+     "notGate_slotEmptiedTickAfterAdoptionTotal": 9
+    }
+   ]
+  },
+  {
+   "config": "c8-s3",
+   "side": "base",
+   "saveSha256": "7a5c9980131e94cff4a7b5b6563898c9309bfd321a1fe5a73e7bc7e450fc2946",
+   "referenceSaveSha256": "7a5c9980131e94cff4a7b5b6563898c9309bfd321a1fe5a73e7bc7e450fc2946",
+   "checks": {
+    "saveSha256Equal": true,
+    "observerTotalsEqual": true,
+    "holdsTotalsEqual": true,
+    "ran14DaysWithoutThrow": true
+   },
+   "commitDecisions": 2635,
+   "adoptions": 2599,
+   "commitsMinusAdoptions": 36,
+   "offersCancelledInReference": 36,
+   "perColonist": [
+    {
+     "colonist": "colonist-1",
+     "adoptions": 398,
+     "backToBack": {},
+     "criticalLeftSlotWhileActive": {
+      "criticalNeed:hunger": 10,
+      "criticalNeed:rest": 297
+     },
+     "trigger2": {},
+     "hunger": {
+      "closed": 11,
+      "reasons": {
+       "leftWhileActive": 10,
+       "completion": 1
+      },
+      "maxLength": 39,
+      "overBound": 0,
+      "openAtEnd": 0
+     },
+     "rest": {
+      "closed": 297,
+      "reasons": {
+       "leftWhileActive": 297
+      },
+      "maxLength": 10,
+      "overBound": 0,
+      "openAtEnd": 0
+     },
+     "notGate_switchTickAfterAdoptionTotal": 320,
+     "notGate_criticalRestToWork": 296,
+     "notGate_criticalHungerToWork": 10,
+     "notGate_slotEmptiedTickAfterAdoptionTotal": 13
+    },
+    {
+     "colonist": "colonist-2",
+     "adoptions": 355,
+     "backToBack": {},
+     "criticalLeftSlotWhileActive": {
+      "criticalNeed:hunger": 14,
+      "criticalNeed:rest": 255
+     },
+     "trigger2": {},
+     "hunger": {
+      "closed": 15,
+      "reasons": {
+       "leftWhileActive": 14,
+       "completion": 1
+      },
+      "maxLength": 39,
+      "overBound": 0,
+      "openAtEnd": 0
+     },
+     "rest": {
+      "closed": 255,
+      "reasons": {
+       "leftWhileActive": 255
+      },
+      "maxLength": 10,
+      "overBound": 0,
+      "openAtEnd": 0
+     },
+     "notGate_switchTickAfterAdoptionTotal": 276,
+     "notGate_criticalRestToWork": 254,
+     "notGate_criticalHungerToWork": 14,
+     "notGate_slotEmptiedTickAfterAdoptionTotal": 13
+    },
+    {
+     "colonist": "colonist-3",
+     "adoptions": 398,
+     "backToBack": {},
+     "criticalLeftSlotWhileActive": {
+      "criticalNeed:hunger": 30,
+      "criticalNeed:rest": 275
+     },
+     "trigger2": {},
+     "hunger": {
+      "closed": 30,
+      "reasons": {
+       "leftWhileActive": 30
+      },
+      "maxLength": 7,
+      "overBound": 0,
+      "openAtEnd": 0
+     },
+     "rest": {
+      "closed": 276,
+      "reasons": {
+       "leftWhileActive": 275,
+       "completion": 1
+      },
+      "maxLength": 251,
+      "overBound": 0,
+      "openAtEnd": 0
+     },
+     "notGate_switchTickAfterAdoptionTotal": 320,
+     "notGate_criticalRestToWork": 275,
+     "notGate_criticalHungerToWork": 15,
+     "notGate_slotEmptiedTickAfterAdoptionTotal": 14
+    },
+    {
+     "colonist": "colonist-4",
+     "adoptions": 217,
+     "backToBack": {},
+     "criticalLeftSlotWhileActive": {
+      "criticalNeed:hunger": 19,
+      "criticalNeed:rest": 110
+     },
+     "trigger2": {},
+     "hunger": {
+      "closed": 20,
+      "reasons": {
+       "leftWhileActive": 19,
+       "completion": 1
+      },
+      "maxLength": 39,
+      "overBound": 0,
+      "openAtEnd": 0
+     },
+     "rest": {
+      "closed": 111,
+      "reasons": {
+       "leftWhileActive": 110,
+       "completion": 1
+      },
+      "maxLength": 251,
+      "overBound": 0,
+      "openAtEnd": 0
+     },
+     "notGate_switchTickAfterAdoptionTotal": 147,
+     "notGate_criticalRestToWork": 109,
+     "notGate_criticalHungerToWork": 18,
+     "notGate_slotEmptiedTickAfterAdoptionTotal": 9
+    },
+    {
+     "colonist": "colonist-5",
+     "adoptions": 134,
+     "backToBack": {},
+     "criticalLeftSlotWhileActive": {
+      "criticalNeed:hunger": 19,
+      "criticalNeed:rest": 36
+     },
+     "trigger2": {},
+     "hunger": {
+      "closed": 20,
+      "reasons": {
+       "leftWhileActive": 19,
+       "completion": 1
+      },
+      "maxLength": 39,
+      "overBound": 0,
+      "openAtEnd": 0
+     },
+     "rest": {
+      "closed": 36,
+      "reasons": {
+       "leftWhileActive": 36
+      },
+      "maxLength": 8,
+      "overBound": 0,
+      "openAtEnd": 0
+     },
+     "notGate_switchTickAfterAdoptionTotal": 70,
+     "notGate_criticalRestToWork": 35,
+     "notGate_criticalHungerToWork": 14,
+     "notGate_slotEmptiedTickAfterAdoptionTotal": 6
+    },
+    {
+     "colonist": "colonist-6",
+     "adoptions": 374,
+     "backToBack": {},
+     "criticalLeftSlotWhileActive": {
+      "criticalNeed:hunger": 29,
+      "criticalNeed:rest": 252
+     },
+     "trigger2": {},
+     "hunger": {
+      "closed": 30,
+      "reasons": {
+       "leftWhileActive": 29,
+       "completion": 1
+      },
+      "maxLength": 39,
+      "overBound": 0,
+      "openAtEnd": 0
+     },
+     "rest": {
+      "closed": 252,
+      "reasons": {
+       "leftWhileActive": 252
+      },
+      "maxLength": 10,
+      "overBound": 0,
+      "openAtEnd": 0
+     },
+     "notGate_switchTickAfterAdoptionTotal": 300,
+     "notGate_criticalRestToWork": 251,
+     "notGate_criticalHungerToWork": 15,
+     "notGate_slotEmptiedTickAfterAdoptionTotal": 7
+    },
+    {
+     "colonist": "colonist-7",
+     "adoptions": 363,
+     "backToBack": {},
+     "criticalLeftSlotWhileActive": {
+      "criticalNeed:hunger": 24,
+      "criticalNeed:rest": 257
+     },
+     "trigger2": {},
+     "hunger": {
+      "closed": 25,
+      "reasons": {
+       "leftWhileActive": 24,
+       "completion": 1
+      },
+      "maxLength": 39,
+      "overBound": 0,
+      "openAtEnd": 0
+     },
+     "rest": {
+      "closed": 257,
+      "reasons": {
+       "leftWhileActive": 257
+      },
+      "maxLength": 10,
+      "overBound": 0,
+      "openAtEnd": 0
+     },
+     "notGate_switchTickAfterAdoptionTotal": 288,
+     "notGate_criticalRestToWork": 256,
+     "notGate_criticalHungerToWork": 10,
+     "notGate_slotEmptiedTickAfterAdoptionTotal": 8
+    },
+    {
+     "colonist": "colonist-8",
+     "adoptions": 360,
+     "backToBack": {},
+     "criticalLeftSlotWhileActive": {
+      "criticalNeed:hunger": 10,
+      "criticalNeed:rest": 271
+     },
+     "trigger2": {},
+     "hunger": {
+      "closed": 11,
+      "reasons": {
+       "leftWhileActive": 10,
+       "completion": 1
+      },
+      "maxLength": 39,
+      "overBound": 0,
+      "openAtEnd": 0
+     },
+     "rest": {
+      "closed": 271,
+      "reasons": {
+       "leftWhileActive": 271
+      },
+      "maxLength": 10,
+      "overBound": 0,
+      "openAtEnd": 0
+     },
+     "notGate_switchTickAfterAdoptionTotal": 286,
+     "notGate_criticalRestToWork": 270,
+     "notGate_criticalHungerToWork": 10,
+     "notGate_slotEmptiedTickAfterAdoptionTotal": 8
+    }
+   ]
+  },
+  {
+   "config": "c8-s3",
+   "side": "new",
+   "saveSha256": "e48c22df9ed76323101cc083e3980c0f4f0de851db62254bcd4b5450acc8d673",
+   "referenceSaveSha256": "e48c22df9ed76323101cc083e3980c0f4f0de851db62254bcd4b5450acc8d673",
+   "checks": {
+    "saveSha256Equal": true,
+    "observerTotalsEqual": true,
+    "holdsTotalsEqual": true,
+    "ran14DaysWithoutThrow": true
+   },
+   "commitDecisions": 977,
+   "adoptions": 939,
+   "commitsMinusAdoptions": 38,
+   "offersCancelledInReference": 38,
+   "perColonist": [
+    {
+     "colonist": "colonist-1",
+     "adoptions": 124,
+     "backToBack": {},
+     "criticalLeftSlotWhileActive": {},
+     "trigger2": {},
+     "hunger": {
+      "closed": 3,
+      "reasons": {
+       "completion": 2,
+       "blockage": 1
+      },
+      "maxLength": 39,
+      "overBound": 0,
+      "openAtEnd": 0
+     },
+     "rest": {
+      "closed": 5,
+      "reasons": {
+       "completion": 5
+      },
+      "maxLength": 257,
+      "overBound": 0,
+      "openAtEnd": 0
+     },
+     "notGate_switchTickAfterAdoptionTotal": 44,
+     "notGate_criticalRestToWork": 0,
+     "notGate_criticalHungerToWork": 0,
+     "notGate_slotEmptiedTickAfterAdoptionTotal": 16
+    },
+    {
+     "colonist": "colonist-2",
+     "adoptions": 156,
+     "backToBack": {},
+     "criticalLeftSlotWhileActive": {},
+     "trigger2": {},
+     "hunger": {
+      "closed": 3,
+      "reasons": {
+       "completion": 3
+      },
+      "maxLength": 45,
+      "overBound": 0,
+      "openAtEnd": 0
+     },
+     "rest": {
+      "closed": 6,
+      "reasons": {
+       "completion": 6
+      },
+      "maxLength": 251,
+      "overBound": 0,
+      "openAtEnd": 0
+     },
+     "notGate_switchTickAfterAdoptionTotal": 81,
+     "notGate_criticalRestToWork": 0,
+     "notGate_criticalHungerToWork": 0,
+     "notGate_slotEmptiedTickAfterAdoptionTotal": 10
+    },
+    {
+     "colonist": "colonist-3",
+     "adoptions": 141,
+     "backToBack": {},
+     "criticalLeftSlotWhileActive": {},
+     "trigger2": {},
+     "hunger": {
+      "closed": 3,
+      "reasons": {
+       "completion": 3
+      },
+      "maxLength": 39,
+      "overBound": 0,
+      "openAtEnd": 0
+     },
+     "rest": {
+      "closed": 7,
+      "reasons": {
+       "completion": 7
+      },
+      "maxLength": 257,
+      "overBound": 0,
+      "openAtEnd": 0
+     },
+     "notGate_switchTickAfterAdoptionTotal": 61,
+     "notGate_criticalRestToWork": 0,
+     "notGate_criticalHungerToWork": 0,
+     "notGate_slotEmptiedTickAfterAdoptionTotal": 16
+    },
+    {
+     "colonist": "colonist-4",
+     "adoptions": 125,
+     "backToBack": {},
+     "criticalLeftSlotWhileActive": {},
+     "trigger2": {},
+     "hunger": {
+      "closed": 3,
+      "reasons": {
+       "completion": 2,
+       "blockage": 1
+      },
+      "maxLength": 39,
+      "overBound": 0,
+      "openAtEnd": 0
+     },
+     "rest": {
+      "closed": 7,
+      "reasons": {
+       "completion": 7
+      },
+      "maxLength": 257,
+      "overBound": 0,
+      "openAtEnd": 0
+     },
+     "notGate_switchTickAfterAdoptionTotal": 43,
+     "notGate_criticalRestToWork": 0,
+     "notGate_criticalHungerToWork": 0,
+     "notGate_slotEmptiedTickAfterAdoptionTotal": 16
+    },
+    {
+     "colonist": "colonist-5",
+     "adoptions": 79,
+     "backToBack": {},
+     "criticalLeftSlotWhileActive": {},
+     "trigger2": {},
+     "hunger": {
+      "closed": 1,
+      "reasons": {
+       "completion": 1
+      },
+      "maxLength": 39,
+      "overBound": 0,
+      "openAtEnd": 0
+     },
+     "rest": {
+      "closed": 10,
+      "reasons": {
+       "completion": 10
+      },
+      "maxLength": 242,
+      "overBound": 0,
+      "openAtEnd": 0
+     },
+     "notGate_switchTickAfterAdoptionTotal": 16,
+     "notGate_criticalRestToWork": 0,
+     "notGate_criticalHungerToWork": 0,
+     "notGate_slotEmptiedTickAfterAdoptionTotal": 9
+    },
+    {
+     "colonist": "colonist-6",
+     "adoptions": 69,
+     "backToBack": {},
+     "criticalLeftSlotWhileActive": {},
+     "trigger2": {},
+     "hunger": {
+      "closed": 3,
+      "reasons": {
+       "completion": 2,
+       "blockage": 1
+      },
+      "maxLength": 39,
+      "overBound": 0,
+      "openAtEnd": 0
+     },
+     "rest": {
+      "closed": 5,
+      "reasons": {
+       "completion": 5
+      },
+      "maxLength": 257,
+      "overBound": 0,
+      "openAtEnd": 0
+     },
+     "notGate_switchTickAfterAdoptionTotal": 0,
+     "notGate_criticalRestToWork": 0,
+     "notGate_criticalHungerToWork": 0,
+     "notGate_slotEmptiedTickAfterAdoptionTotal": 8
+    },
+    {
+     "colonist": "colonist-7",
+     "adoptions": 88,
+     "backToBack": {},
+     "criticalLeftSlotWhileActive": {},
+     "trigger2": {},
+     "hunger": {
+      "closed": 3,
+      "reasons": {
+       "completion": 3
+      },
+      "maxLength": 45,
+      "overBound": 0,
+      "openAtEnd": 0
+     },
+     "rest": {
+      "closed": 5,
+      "reasons": {
+       "completion": 5
+      },
+      "maxLength": 251,
+      "overBound": 0,
+      "openAtEnd": 0
+     },
+     "notGate_switchTickAfterAdoptionTotal": 19,
+     "notGate_criticalRestToWork": 0,
+     "notGate_criticalHungerToWork": 0,
+     "notGate_slotEmptiedTickAfterAdoptionTotal": 7
+    },
+    {
+     "colonist": "colonist-8",
+     "adoptions": 157,
+     "backToBack": {},
+     "criticalLeftSlotWhileActive": {},
+     "trigger2": {},
+     "hunger": {
+      "closed": 3,
+      "reasons": {
+       "completion": 2,
+       "blockage": 1
+      },
+      "maxLength": 39,
+      "overBound": 0,
+      "openAtEnd": 0
+     },
+     "rest": {
+      "closed": 6,
+      "reasons": {
+       "completion": 6
+      },
+      "maxLength": 257,
+      "overBound": 0,
+      "openAtEnd": 0
+     },
+     "notGate_switchTickAfterAdoptionTotal": 86,
+     "notGate_criticalRestToWork": 0,
+     "notGate_criticalHungerToWork": 0,
+     "notGate_slotEmptiedTickAfterAdoptionTotal": 8
+    }
+   ]
+  },
+  {
+   "config": "c8-s17",
+   "side": "base",
+   "saveSha256": "0431231347994c7b799cc7935b088b5e0ac4e757aa6201a993c2017b5fe1a521",
+   "referenceSaveSha256": "0431231347994c7b799cc7935b088b5e0ac4e757aa6201a993c2017b5fe1a521",
+   "checks": {
+    "saveSha256Equal": true,
+    "observerTotalsEqual": true,
+    "holdsTotalsEqual": true,
+    "ran14DaysWithoutThrow": true
+   },
+   "commitDecisions": 2877,
+   "adoptions": 2835,
+   "commitsMinusAdoptions": 42,
+   "offersCancelledInReference": 42,
+   "perColonist": [
+    {
+     "colonist": "colonist-1",
+     "adoptions": 385,
+     "backToBack": {},
+     "criticalLeftSlotWhileActive": {
+      "criticalNeed:hunger": 24,
+      "criticalNeed:rest": 270
+     },
+     "trigger2": {},
+     "hunger": {
+      "closed": 25,
+      "reasons": {
+       "leftWhileActive": 24,
+       "completion": 1
+      },
+      "maxLength": 39,
+      "overBound": 0,
+      "openAtEnd": 0
+     },
+     "rest": {
+      "closed": 270,
+      "reasons": {
+       "leftWhileActive": 270
+      },
+      "maxLength": 10,
+      "overBound": 0,
+      "openAtEnd": 0
+     },
+     "notGate_switchTickAfterAdoptionTotal": 305,
+     "notGate_criticalRestToWork": 269,
+     "notGate_criticalHungerToWork": 10,
+     "notGate_slotEmptiedTickAfterAdoptionTotal": 13
+    },
+    {
+     "colonist": "colonist-2",
+     "adoptions": 418,
+     "backToBack": {},
+     "criticalLeftSlotWhileActive": {
+      "criticalNeed:hunger": 19,
+      "criticalNeed:rest": 265
+     },
+     "trigger2": {},
+     "hunger": {
+      "closed": 20,
+      "reasons": {
+       "leftWhileActive": 19,
+       "completion": 1
+      },
+      "maxLength": 39,
+      "overBound": 0,
+      "openAtEnd": 0
+     },
+     "rest": {
+      "closed": 266,
+      "reasons": {
+       "leftWhileActive": 265,
+       "completion": 1
+      },
+      "maxLength": 251,
+      "overBound": 0,
+      "openAtEnd": 0
+     },
+     "notGate_switchTickAfterAdoptionTotal": 343,
+     "notGate_criticalRestToWork": 264,
+     "notGate_criticalHungerToWork": 18,
+     "notGate_slotEmptiedTickAfterAdoptionTotal": 9
+    },
+    {
+     "colonist": "colonist-3",
+     "adoptions": 360,
+     "backToBack": {},
+     "criticalLeftSlotWhileActive": {
+      "criticalNeed:hunger": 10,
+      "criticalNeed:rest": 266
+     },
+     "trigger2": {},
+     "hunger": {
+      "closed": 11,
+      "reasons": {
+       "leftWhileActive": 10,
+       "completion": 1
+      },
+      "maxLength": 39,
+      "overBound": 0,
+      "openAtEnd": 0
+     },
+     "rest": {
+      "closed": 266,
+      "reasons": {
+       "leftWhileActive": 266
+      },
+      "maxLength": 10,
+      "overBound": 0,
+      "openAtEnd": 0
+     },
+     "notGate_switchTickAfterAdoptionTotal": 279,
+     "notGate_criticalRestToWork": 265,
+     "notGate_criticalHungerToWork": 10,
+     "notGate_slotEmptiedTickAfterAdoptionTotal": 15
+    },
+    {
+     "colonist": "colonist-4",
+     "adoptions": 387,
+     "backToBack": {},
+     "criticalLeftSlotWhileActive": {
+      "criticalNeed:hunger": 10,
+      "criticalNeed:rest": 292
+     },
+     "trigger2": {},
+     "hunger": {
+      "closed": 11,
+      "reasons": {
+       "leftWhileActive": 10,
+       "completion": 1
+      },
+      "maxLength": 39,
+      "overBound": 0,
+      "openAtEnd": 0
+     },
+     "rest": {
+      "closed": 292,
+      "reasons": {
+       "leftWhileActive": 292
+      },
+      "maxLength": 10,
+      "overBound": 0,
+      "openAtEnd": 0
+     },
+     "notGate_switchTickAfterAdoptionTotal": 313,
+     "notGate_criticalRestToWork": 291,
+     "notGate_criticalHungerToWork": 10,
+     "notGate_slotEmptiedTickAfterAdoptionTotal": 9
+    },
+    {
+     "colonist": "colonist-5",
+     "adoptions": 130,
+     "backToBack": {},
+     "criticalLeftSlotWhileActive": {
+      "criticalNeed:hunger": 12,
+      "criticalNeed:rest": 39
+     },
+     "trigger2": {},
+     "hunger": {
+      "closed": 12,
+      "reasons": {
+       "leftWhileActive": 12
+      },
+      "maxLength": 1,
+      "overBound": 0,
+      "openAtEnd": 0
+     },
+     "rest": {
+      "closed": 39,
+      "reasons": {
+       "leftWhileActive": 39
+      },
+      "maxLength": 1,
+      "overBound": 0,
+      "openAtEnd": 0
+     },
+     "notGate_switchTickAfterAdoptionTotal": 67,
+     "notGate_criticalRestToWork": 39,
+     "notGate_criticalHungerToWork": 12,
+     "notGate_slotEmptiedTickAfterAdoptionTotal": 7
+    },
+    {
+     "colonist": "colonist-6",
+     "adoptions": 374,
+     "backToBack": {},
+     "criticalLeftSlotWhileActive": {
+      "criticalNeed:hunger": 10,
+      "criticalNeed:rest": 284
+     },
+     "trigger2": {},
+     "hunger": {
+      "closed": 11,
+      "reasons": {
+       "leftWhileActive": 10,
+       "completion": 1
+      },
+      "maxLength": 39,
+      "overBound": 0,
+      "openAtEnd": 0
+     },
+     "rest": {
+      "closed": 284,
+      "reasons": {
+       "leftWhileActive": 284
+      },
+      "maxLength": 10,
+      "overBound": 0,
+      "openAtEnd": 0
+     },
+     "notGate_switchTickAfterAdoptionTotal": 303,
+     "notGate_criticalRestToWork": 283,
+     "notGate_criticalHungerToWork": 10,
+     "notGate_slotEmptiedTickAfterAdoptionTotal": 6
+    },
+    {
+     "colonist": "colonist-7",
+     "adoptions": 414,
+     "backToBack": {},
+     "criticalLeftSlotWhileActive": {
+      "criticalNeed:hunger": 25,
+      "criticalNeed:rest": 282
+     },
+     "trigger2": {},
+     "hunger": {
+      "closed": 25,
+      "reasons": {
+       "leftWhileActive": 25
+      },
+      "maxLength": 7,
+      "overBound": 0,
+      "openAtEnd": 0
+     },
+     "rest": {
+      "closed": 283,
+      "reasons": {
+       "leftWhileActive": 282,
+       "completion": 1
+      },
+      "maxLength": 251,
+      "overBound": 0,
+      "openAtEnd": 0
+     },
+     "notGate_switchTickAfterAdoptionTotal": 342,
+     "notGate_criticalRestToWork": 282,
+     "notGate_criticalHungerToWork": 10,
+     "notGate_slotEmptiedTickAfterAdoptionTotal": 6
+    },
+    {
+     "colonist": "colonist-8",
+     "adoptions": 367,
+     "backToBack": {},
+     "criticalLeftSlotWhileActive": {
+      "criticalNeed:hunger": 10,
+      "criticalNeed:rest": 279
+     },
+     "trigger2": {},
+     "hunger": {
+      "closed": 11,
+      "reasons": {
+       "leftWhileActive": 10,
+       "completion": 1
+      },
+      "maxLength": 39,
+      "overBound": 0,
+      "openAtEnd": 0
+     },
+     "rest": {
+      "closed": 279,
+      "reasons": {
+       "leftWhileActive": 279
+      },
+      "maxLength": 10,
+      "overBound": 0,
+      "openAtEnd": 0
+     },
+     "notGate_switchTickAfterAdoptionTotal": 296,
+     "notGate_criticalRestToWork": 278,
+     "notGate_criticalHungerToWork": 10,
+     "notGate_slotEmptiedTickAfterAdoptionTotal": 6
+    }
+   ]
+  },
+  {
+   "config": "c8-s17",
+   "side": "new",
+   "saveSha256": "d914f90bff9906d6e651a0f7f20a8871d24f1e75817ace89366087eb57762329",
+   "referenceSaveSha256": "d914f90bff9906d6e651a0f7f20a8871d24f1e75817ace89366087eb57762329",
+   "checks": {
+    "saveSha256Equal": true,
+    "observerTotalsEqual": true,
+    "holdsTotalsEqual": true,
+    "ran14DaysWithoutThrow": true
+   },
+   "commitDecisions": 1006,
+   "adoptions": 973,
+   "commitsMinusAdoptions": 33,
+   "offersCancelledInReference": 33,
+   "perColonist": [
+    {
+     "colonist": "colonist-1",
+     "adoptions": 98,
+     "backToBack": {},
+     "criticalLeftSlotWhileActive": {},
+     "trigger2": {},
+     "hunger": {
+      "closed": 3,
+      "reasons": {
+       "completion": 3
+      },
+      "maxLength": 39,
+      "overBound": 0,
+      "openAtEnd": 0
+     },
+     "rest": {
+      "closed": 6,
+      "reasons": {
+       "completion": 6
+      },
+      "maxLength": 257,
+      "overBound": 0,
+      "openAtEnd": 0
+     },
+     "notGate_switchTickAfterAdoptionTotal": 19,
+     "notGate_criticalRestToWork": 0,
+     "notGate_criticalHungerToWork": 0,
+     "notGate_slotEmptiedTickAfterAdoptionTotal": 16
+    },
+    {
+     "colonist": "colonist-2",
+     "adoptions": 84,
+     "backToBack": {},
+     "criticalLeftSlotWhileActive": {},
+     "trigger2": {},
+     "hunger": {
+      "closed": 3,
+      "reasons": {
+       "completion": 2,
+       "blockage": 1
+      },
+      "maxLength": 39,
+      "overBound": 0,
+      "openAtEnd": 0
+     },
+     "rest": {
+      "closed": 4,
+      "reasons": {
+       "completion": 4
+      },
+      "maxLength": 257,
+      "overBound": 0,
+      "openAtEnd": 0
+     },
+     "notGate_switchTickAfterAdoptionTotal": 7,
+     "notGate_criticalRestToWork": 0,
+     "notGate_criticalHungerToWork": 0,
+     "notGate_slotEmptiedTickAfterAdoptionTotal": 16
+    },
+    {
+     "colonist": "colonist-3",
+     "adoptions": 177,
+     "backToBack": {},
+     "criticalLeftSlotWhileActive": {},
+     "trigger2": {},
+     "hunger": {
+      "closed": 3,
+      "reasons": {
+       "completion": 3
+      },
+      "maxLength": 39,
+      "overBound": 0,
+      "openAtEnd": 0
+     },
+     "rest": {
+      "closed": 8,
+      "reasons": {
+       "completion": 8
+      },
+      "maxLength": 257,
+      "overBound": 0,
+      "openAtEnd": 0
+     },
+     "notGate_switchTickAfterAdoptionTotal": 98,
+     "notGate_criticalRestToWork": 0,
+     "notGate_criticalHungerToWork": 0,
+     "notGate_slotEmptiedTickAfterAdoptionTotal": 12
+    },
+    {
+     "colonist": "colonist-4",
+     "adoptions": 99,
+     "backToBack": {},
+     "criticalLeftSlotWhileActive": {},
+     "trigger2": {},
+     "hunger": {
+      "closed": 3,
+      "reasons": {
+       "completion": 3
+      },
+      "maxLength": 45,
+      "overBound": 0,
+      "openAtEnd": 0
+     },
+     "rest": {
+      "closed": 5,
+      "reasons": {
+       "completion": 5
+      },
+      "maxLength": 251,
+      "overBound": 0,
+      "openAtEnd": 0
+     },
+     "notGate_switchTickAfterAdoptionTotal": 24,
+     "notGate_criticalRestToWork": 0,
+     "notGate_criticalHungerToWork": 0,
+     "notGate_slotEmptiedTickAfterAdoptionTotal": 15
+    },
+    {
+     "colonist": "colonist-5",
+     "adoptions": 82,
+     "backToBack": {},
+     "criticalLeftSlotWhileActive": {},
+     "trigger2": {},
+     "hunger": {
+      "closed": 1,
+      "reasons": {
+       "completion": 1
+      },
+      "maxLength": 39,
+      "overBound": 0,
+      "openAtEnd": 0
+     },
+     "rest": {
+      "closed": 10,
+      "reasons": {
+       "completion": 10
+      },
+      "maxLength": 242,
+      "overBound": 0,
+      "openAtEnd": 0
+     },
+     "notGate_switchTickAfterAdoptionTotal": 16,
+     "notGate_criticalRestToWork": 0,
+     "notGate_criticalHungerToWork": 0,
+     "notGate_slotEmptiedTickAfterAdoptionTotal": 12
+    },
+    {
+     "colonist": "colonist-6",
+     "adoptions": 205,
+     "backToBack": {},
+     "criticalLeftSlotWhileActive": {},
+     "trigger2": {},
+     "hunger": {
+      "closed": 2,
+      "reasons": {
+       "completion": 2
+      },
+      "maxLength": 39,
+      "overBound": 0,
+      "openAtEnd": 0
+     },
+     "rest": {
+      "closed": 8,
+      "reasons": {
+       "completion": 8
+      },
+      "maxLength": 257,
+      "overBound": 0,
+      "openAtEnd": 0
+     },
+     "notGate_switchTickAfterAdoptionTotal": 129,
+     "notGate_criticalRestToWork": 0,
+     "notGate_criticalHungerToWork": 0,
+     "notGate_slotEmptiedTickAfterAdoptionTotal": 10
+    },
+    {
+     "colonist": "colonist-7",
+     "adoptions": 131,
+     "backToBack": {},
+     "criticalLeftSlotWhileActive": {},
+     "trigger2": {},
+     "hunger": {
+      "closed": 3,
+      "reasons": {
+       "completion": 2,
+       "blockage": 1
+      },
+      "maxLength": 39,
+      "overBound": 0,
+      "openAtEnd": 0
+     },
+     "rest": {
+      "closed": 6,
+      "reasons": {
+       "completion": 6
+      },
+      "maxLength": 257,
+      "overBound": 0,
+      "openAtEnd": 0
+     },
+     "notGate_switchTickAfterAdoptionTotal": 60,
+     "notGate_criticalRestToWork": 0,
+     "notGate_criticalHungerToWork": 0,
+     "notGate_slotEmptiedTickAfterAdoptionTotal": 7
+    },
+    {
+     "colonist": "colonist-8",
+     "adoptions": 97,
+     "backToBack": {},
+     "criticalLeftSlotWhileActive": {},
+     "trigger2": {},
+     "hunger": {
+      "closed": 3,
+      "reasons": {
+       "completion": 2,
+       "blockage": 1
+      },
+      "maxLength": 39,
+      "overBound": 0,
+      "openAtEnd": 0
+     },
+     "rest": {
+      "closed": 6,
+      "reasons": {
+       "completion": 6
+      },
+      "maxLength": 257,
+      "overBound": 0,
+      "openAtEnd": 0
+     },
+     "notGate_switchTickAfterAdoptionTotal": 27,
+     "notGate_criticalRestToWork": 0,
+     "notGate_criticalHungerToWork": 0,
+     "notGate_slotEmptiedTickAfterAdoptionTotal": 7
+    }
+   ]
+  }
+ ]
+}

@@ -1,0 +1,6 @@
+cmd: bash ../_evidence-199-impl/redact.sh bun test --preload ../_evidence-199-impl/rc-holdoff.preload.ts src/simulation/runOwned.test.ts src/simulation/coolOff.tick.test.ts src/main.test.ts
+cwd: <wt>/prototype
+start: 2026-12-27T23:27:40+0700
+end: 2026-12-27T23:28:21+0700
+exit: 0
+stdout+stderr: rc-holdoff-tests.txt

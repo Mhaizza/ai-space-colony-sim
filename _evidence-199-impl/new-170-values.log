@@ -1,0 +1,6 @@
+cmd: bun -e const m=await import("./src/main.ts");const r=await import("./src/colonist/relationships.ts");const roster=[{id:"c2",name:"Zeke",skills:[],baseTraits:[]},{id:"c3",name:"Ana",skills:[],baseTraits:[]}];const s=m.run(m.createInitialState(26,"c1","Maya",[],[],roster),9826).finalState;console.log(JSON.stringify({seed:26,owner:"c1",other:"c2",tick:9826,affinity:r.perspective(s.relationships,"c1","c2").affinity,lastInteractionTick:r.pairView(s.relationships,"c1","c2").lastInteractionTick}))
+cwd: <wt>/prototype
+start: 2026-12-28T10:48:11+0700
+end: 2026-12-28T10:48:11+0700
+exit: 1
+stdout+stderr: new-170-values.jsonl

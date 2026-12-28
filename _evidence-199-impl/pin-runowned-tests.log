@@ -1,0 +1,6 @@
+cmd: bash ../_evidence-199-impl/redact.sh bun test src/simulation/runOwned.test.ts
+cwd: <wt>/prototype
+start: 2026-12-27T23:32:34+0700
+end: 2026-12-27T23:32:42+0700
+exit: 1
+stdout+stderr: pin-runowned-tests.txt

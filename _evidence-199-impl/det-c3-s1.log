@@ -1,0 +1,6 @@
+cmd: bun ../_evidence-199-impl/determinism.script.ts m7 3 14 1 7 new-fcb926b
+cwd: <wt>/prototype
+start: 2026-12-28T10:43:00+0700
+end: 2026-12-28T10:43:13+0700
+exit: 0
+stdout+stderr: det-c3-s1.jsonl

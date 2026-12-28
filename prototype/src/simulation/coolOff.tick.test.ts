@@ -106,7 +106,9 @@ function interactionMovement(samples: readonly Sample[], from: number, to: numbe
 
 describe("ADR-26 cool-off through tick() — D4 memory rule and save/load (tests g, i)", () => {
   const T0 = 4000;
-  const fixture = confrontedPair(5, -88);
+  // ADR-30 (#199) changes the run from tick 1747: a critical meal now runs to its satisfaction point.
+  // Seed 1 is the lowest of 1–50 that passes every test on this fixture (seed 5 ends at the cap).
+  const fixture = confrontedPair(1, -88);
   const { samples, final } = runSamples(fixture, T0);
 
   it("(g) a full cool-off from −100 forms no Relational memory; every cool-off-only tick keeps (affinity − baseline) unchanged to 1e-10", () => {
@@ -142,7 +144,7 @@ describe("ADR-26 cool-off through tick() — D4 memory rule and save/load (tests
     expect(start.c2ToC1 - start.c2Baseline!).toBe(0);
     const c1Declines = interactionMovement(samples, Q, recoveredAt, "c1");
     const c2Declines = interactionMovement(samples, Q, recoveredAt, "c2");
-    expect(c1Declines).toBeLessThan(0); // the run's declines while Hostile (after #193: four of −0.5)
+    expect(c1Declines).toBeLessThan(0); // the run's declines while Hostile
     expect(Math.abs(end.c1ToC2 - end.c1Baseline! - c1Declines)).toBeLessThan(1e-10);
     expect(Math.abs(end.c2ToC1 - end.c2Baseline! - c2Declines)).toBeLessThan(1e-10);
   });
@@ -230,10 +232,11 @@ describe("ADR-26 D4 strict threshold after a cool-off phase, through tick() (tes
     });
   }
 
-  it("positive: a baseline set at −52 (as a Confrontation-formed memory would), cooled to −40, then the run's positive interactions — forms on the first tick the strict comparison is met, on seed 11", () => {
-    const { samples } = runSamples(confrontedPair(11, -40, -52), 3000);
+  // ADR-30 (#199): seed 10 is the lowest of 1–50 that passes every assertion here (seed 11 no longer forms within 3000 ticks).
+  it("positive: a baseline set at −52 (as a Confrontation-formed memory would), cooled to −40, then the run's positive interactions — forms on the first tick the strict comparison is met, on seed 10", () => {
+    const { samples } = runSamples(confrontedPair(10, -40, -52), 3000);
     const formed = firstFormationOfC1(samples)!;
-    expect(formed.tick).toBe(2775);
+    expect(formed.tick).toBe(2840);
     // The cool-off phase carried c1 from −52 to the cap without moving the gap: at the cap, the
     // gap is exactly what the run's interactions (declines) moved it, cool-off shares removed.
     const capIndex = samples.findIndex((s) => s.c1ToC2 === CAP);

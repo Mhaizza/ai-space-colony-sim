@@ -1,11 +1,12 @@
 # Design — A Critical-Need Goal Runs to Satisfaction Before the Parked Goal Resumes (#199)
 
-**Version:** 0.3.4 (for review; v0.3.3 + owner acceptance of ADR-30 and the ADR-28 amendment on 2026-12-27, §14 — v0.3.4 adds §14, a current-state header and short update notes, which shift later line numbers; v0.3.3 = v0.3.2 + §5.4 re-measure point 1 run on `main` `f9d11bc` after #196, §13 — v0.3.3 adds §13 and short update notes in the header, §4.4, §5.4 plan item 1 and §12, which shift later line numbers by a few lines; line numbers quoted in §9–§12 are those of their own versions; v0.3.2 = v0.3.1 + owner decision of 2026-12-26 04:15 ICT recorded in §4.4 and MPT Reviewer round 4 P3 recorded as non-blocking limits, §12 — v0.3.2 adds §4.4 and §12, so line numbers quoted in §9–§11 refer to v0.3.1 and are shifted below line 154; v0.3.0 + MPT Reviewer round 3 P3 fixes, §11; v0.2.0 + round 2 fixes, §10; round 1 fixes, §9)
+**Version:** 0.4.0 (for review; v0.3.4 + implementation and re-measure point 2 record, §15 — v0.4.0 adds §15, a new current-state header and one history line, which shift later line numbers; v0.3.4 = v0.3.3 + owner acceptance of ADR-30 and the ADR-28 amendment on 2026-12-27, §14 — v0.3.4 adds §14, a current-state header and short update notes, which shift later line numbers; v0.3.3 = v0.3.2 + §5.4 re-measure point 1 run on `main` `f9d11bc` after #196, §13 — v0.3.3 adds §13 and short update notes in the header, §4.4, §5.4 plan item 1 and §12, which shift later line numbers by a few lines; line numbers quoted in §9–§12 are those of their own versions; v0.3.2 = v0.3.1 + owner decision of 2026-12-26 04:15 ICT recorded in §4.4 and MPT Reviewer round 4 P3 recorded as non-blocking limits, §12 — v0.3.2 adds §4.4 and §12, so line numbers quoted in §9–§11 refer to v0.3.1 and are shifted below line 154; v0.3.0 + MPT Reviewer round 3 P3 fixes, §11; v0.2.0 + round 2 fixes, §10; round 1 fixes, §9)
 **Phase:** Phase 3 — Stage 3 (critical-edge oscillation)
-**Status:** Design accepted, not implemented. No `prototype/` file is changed by this document. **Current (v0.3.4, 2026-12-27):** ADR-30 (R-A) is **Accepted** and its amendment is applied to ADR-28 (§14). PR #205 is **not merged**; #199 implementation is **not started** and needs its own separate approval; R-A has **not been tested** and its work-time effect is not measured. No code is approved by this document. The two notes that follow, v0.3.2 and v0.3.3, are **history**: they state the position at their own version.
+**Status:** Design accepted; implemented in a local branch only. **Current (v0.4.0, 2026-12-28):** R-A is implemented in commit `fcb926b` on the local branch `impl/199-critical-need-resume` and re-measured (§15; F3 re-measured at Phase 4 as §6 defines it, §15.2). It is **not pushed and not merged**; Gate C2 M8 is **BLOCKED** (tsc and Vitest not run); the Q4 work-time effect is measured and **awaits the owner's decision**; no Reviewer or owner acceptance of the results is recorded. The notes that follow are **history** and state the position at their own version.
+**History, v0.3.4 (2026-12-27):** ADR-30 (R-A) is **Accepted** and its amendment is applied to ADR-28 (§14). PR #205 is **not merged**; #199 implementation is **not started** and needs its own separate approval; R-A has **not been tested** and its work-time effect is not measured. No code is approved by this document. The two notes that follow, v0.3.2 and v0.3.3, are **history**: they state the position at their own version.
 **History, v0.3.2:** the owner chose R-A (critical need only) and Q1–Q7 as proposed in §4.3 on 2026-12-26 04:15 ICT (§4.4). That is a design decision, not an implementation: R-A is **not implemented and not measured**, ADR-30 stays **Proposed** until an exact PR is separately approved, ADR-28 is not edited, M8 stays **BLOCKED**, and #196 implementation comes before #199 after a separate approval. No code is approved by this document.
 **History, v0.3.3:** #196 is merged (`main` `f9d11bc`, PR #206) and merged into this branch; §5.4 re-measure **point 1 is done** (§13): all 8 harness and 8 determinism runs on `f9d11bc` are identical to `74965bf` except wall-clock time, every Gate C2 row is met as before, and M8 is now supported by CI run 51973286220 at `f9d11bc` (tsc + Vitest success; CI evidence, not a local run). Point 2 (after #199 code) is not done; #199 code still needs its own approval.
-**Author:** MPT Developer (OpenBot), work orders D-199, D-199-R2, D-199-R3, D-199-R4, D-199-R5, D-199-POST196-BASELINE and D-199-ADR30-ACCEPT
+**Author:** MPT Developer (OpenBot), work orders D-199, D-199-R2, D-199-R3, D-199-R4, D-199-R5, D-199-POST196-BASELINE, D-199-ADR30-ACCEPT, D-199-IMPLEMENT, D-199-IMPLEMENT-R2 and D-199-IMPLEMENT-R3
 **Tracks:** GitHub issue #199, PR #205; record of the rule: ADR-30 (Accepted 2026-12-27), which amends ADR-28. Related: #193 / ADR-28 (merged as #201, where this pattern was noticed: `design/blocked-candidate-interruption.md` §5.4, §9), #176 (C2 merged as #202 — not touched here), #196 (separate design, holds ADR number 0029).
 **Authority (treated as authoritative):** ADR-01 (priority resolution; "Low: colonist continues current task but seeks satisfaction at next available opportunity"; "Critical: colonist overrides shift assignment and immediately seeks satisfaction"; tier 1 override, no exceptions), ADR-02 (condition-triggered, never clock-triggered), ADR-28 (D1 interruption and D2 suspension resolution use the same actionability predicate; D3 tier-1 exception; D6 no state, v9 unchanged, same-build replay only; amended by ADR-30 on 2026-12-27, §14), ADR-30 (Accepted 2026-12-27), `design/decision-loop.md` v0.2.0 §2 trigger 6 and §10, `design/goal-system.md` (Interrupted = suspend, not destroy; Risk 3), `design/needs-system.md` P3.
 
@@ -456,6 +457,163 @@ Four separate things:
 - **Q4:** the work-time effect of R-A is **not measured**. It must be measured in the code phase and brought back to the owner before the next decision.
 - **Q7:** no widening to lowNeed/voluntary, and no issue is opened.
 - **Base:** the measurements stay those of §13 (`f9d11bc`). `main` has since moved to `0f86605`; it was not fetched or merged for this change.
+
+## 15. Implementation and re-measure point 2 — record (v0.4.0, work orders D-199-IMPLEMENT and D-199-IMPLEMENT-R2; run)
+
+**State on 2026-12-28.**
+
+| Item | State |
+|---|---|
+| Design (ADR-30, ADR-28 amendment) | Accepted; on `main` as `99182dd` (PR #205) |
+| #199 implementation | in commit `fcb926b4a23455257a8f8eeaa72fecec9f5623fc` on the local branch `impl/199-critical-need-resume` only; **not pushed, not merged** |
+| Gate C2 | M1–M7 and M9 meet their gate or are reported (below). **M8 = BLOCKED.** Gate C2 is **not** passed in full |
+| Q4 (work-time effect) | numbers only; **the owner decides** |
+| Review of these results | none recorded: neither the Reviewer nor the owner has accepted them |
+
+**Commits.** Base `99182dd` → `3c94a9cc67c3e32b2caf28f8b20722e0920aaf88` (base measurements, before any code change) → `fcb926b…` (code, tests, `decision-loop.md` v0.3.0). Raw output, scripts and run record: `_evidence-199-impl/` (`run-log-r2.md`, `manifest-sha256.txt`).
+
+**What the code does.** Trigger 6 does not end a suspension while the current goal is a critical-need goal that is `active` with its execution `inProgress` on the same key (§4 R-A). No tuning, state field or save-version change (v9).
+
+**Method.** Seeds 1, 2, 3, 17; 3 and 8 colonists; 14 days (`c3-s1` … `c8-s17`). "Base" and "new" below are these eight runs before and after the code. *Natural* = the unmodified simulation. *Targeted* = named tests. *Synthetic* = hand-built event lists fed to the classifier. The three kinds of evidence are kept separate.
+
+### 15.1 Gate C2, new against base
+
+| # | Kind | base → new (3 colonists s1 / s2 / s3 / s17; 8 colonists s1 / s2 / s3 / s17) | Status |
+|---|---|---|---|
+| M1 (≤ 0.25) | natural | .028→0 / .028→0 / .028→.028 / 0→0; .188→.188 / .188→.208 / .188→.177 / .146→**.229** | met |
+| M1a (≤ 1) | natural | .333→0 / .333→0 / .333→.333 / 0→0; .625→.5 / .5→.625 / .375→.625 / .375→.5 | met |
+| M2 (never) | natural + targeted | 0 → 0 in 8/8 | met |
+| M3 (entry without a negative event: never) | natural | 0 → 0 in 8/8. Entries (reported): 8→0 / 10→0 / 8→6 / 0→0; 60→66 / 42→68 / 56→58 / 38→60 | met |
+| M4 | targeted (gate); synthetic 31/31; natural supplement | targeted pass; supplement: 0 violations and 0 qualifying ticks in 8/8, so natural runs add no evidence | met by tests |
+| M4b-1 (expected 0) | natural | 0 → 0 in 8/8 | reported |
+| M4b-2 | natural | 0 → 0 except 8 colonists s1 0→**1** and s17 0→**1** (total 0 → 2) | reported only |
+| M4c | targeted + 50-seed run | `coolOff.tick.test.ts` (g) pass; seeds 1–50 on the (g) fixture: 3,001–3,197 cool-off-only ticks per seed, 0 relational memories | met by tests |
+| M5 (0) | natural | 0 → 0 in 8/8 | met |
+| M6 (≥ 1) | natural | per seed at 8 colonists 18→18 / 18→20 / 18→17 / 14→22 (sum 68 → 77) | met |
+| M7 | natural | double run, round-trip, `verifyReplay`, roster order, resume at day 7: all true in 8/8; a second process gives the same final-save SHA-256 in 8/8 | met |
+| M8 | — | `bun test` 894 pass / 1 skip / 0 fail; #170 5/5. **tsc and Vitest not run** (no `node_modules`; no install allowed) | **BLOCKED** |
+| M9 | natural | 14 days, no throw, in 8/8 | met |
+
+Hostile directions at day 14 (no gate): 3 colonists 0→0 / 0→0 / 0→2 / 0→0; 8 colonists 2→6 / 2→2 / 2→4 / 0→2.
+
+M2, M4b-1 and M4b-2 classification and the M4 supplement keep the limits of §5.4: the classifier's repeat and violation branches were checked on synthetic lists; natural runs reach them only where counted above.
+
+**New final-save SHA-256** (all eight differ from base, as expected for a behaviour change): 3 colonists s1 `f125250e…34ef`, s2 `237a2347…3f70`, s3 `12ddc396…ca41`, s17 `6f4892c1…56a0`; 8 colonists s1 `58a13453…cd59`, s2 `f9c1ab18…c2e0`, s3 `e48c22df…d673`, s17 `d914f90b…2329`. Full values: `_evidence-199-impl/compare-199.json`.
+
+### 15.2 Holds (F3, natural)
+
+Two different intervals are reported. The **wide** interval is what the first measurement (`measure-v2.script.ts`) counted: from the **adoption** of the critical goal for as long as a goal stays suspended behind it. It did **not** test "no candidate outranks it", so it is not the F3 interval of §6. The **§6** interval was measured later (D-199-IMPLEMENT-R3) at Phase 4, after completion/blockage, on the arguments `tick.ts` passes to `suspensionResolves`: a goal is suspended, no candidate outranks it (`outranksActionably` false) and `holdsSuspension` is true. The same 8 runs were repeated with wrappers only (`f3-phase4.preload.ts`, no source change); all metric fields except label and wall time, and all final-save SHA-256 values, equal the first measurement.
+
+**Wide intervals (from adoption).** Every closed one in the new runs ends with `completion` (3 colonists) or `completion`/`blockage` (8 colonists); no trigger-2 interruption occurred; 0 longer than their bound; 0 open at the end of a run. Longest hunger 45 ticks, longest rest 257. The bound is computed from the need level at adoption, so it can exceed the ≈ 39 / ≈ 250 ticks of §4 (which count from the critical threshold): up to 45 for hunger (base and new) and, for rest, up to 260 in the base runs and 257 in the new runs.
+
+**§6 intervals (8 new runs together).**
+
+| Count | hunger | rest |
+|---|---|---|
+| Wide intervals / §6 intervals | 180 / 180 | 296 / 296 |
+| §6 ends: `completion` | 148 | 234 |
+| §6 ends: `blockage` | 11 | 0 |
+| §6 ends: paused (a candidate now outranks) | 21 | 62 |
+| §6 ends: trigger 2 / open / other | 0 / 0 / 0 | 0 / 0 / 0 |
+| Longest §6 interval (ticks) | 39 | 250 |
+| §6 intervals longer than their bound | 0 | 0 |
+
+- The tightest §6 interval is 1 tick under its own bound.
+- **Before counting starts:** 49 hunger and 21 rest goals begin with a candidate of the same need still outranking the suspended goal, for at most 6 ticks. These ticks are not part of a §6 interval.
+- **Paused:** 21 hunger and 62 rest goals later have a candidate of the other need outranking the suspended goal (longest pause 27 ticks behind hunger, 244 behind rest). A pause suspends the count; it is not a stuck hold. All 83 end with `completion` of the holding goal.
+- A wide interval is 1 tick (the adoption tick, before Phase 4 sees the goal) plus its parts above. Each interval is listed in `_evidence-199-impl/f3-phase4-summary.json`.
+
+### 15.3 §5.3 observer, per colonist
+
+`observer-per-colonist.script.ts` (16 runs; output `observer-per-colonist.json`). Base here is the same commit with the hold turned off (`rc-holdoff.preload.ts`); its final-save SHA-256 equals the base measured on `99182dd`, and every new run equals the new measurement. Per-colonist sums equal the earlier colony-wide counts in 16/16 runs. Values are the range (minimum–maximum) across colonists, over all four seeds.
+
+| Count per colonist, 14 days | 3 col. base | 3 col. new | 8 col. base | 8 col. new |
+|---|---|---|---|---|
+| Adoptions | 356–498 | 102–287 | 130–431 | 69–205 |
+| (1) Back-to-back adoptions | 0 | 0–1 | 0 | 0 |
+| (2) Critical-need goal left the slot while `active` | 203–337 | 0 | 51–308 | 0 |
+| Not a gate: critical rest → work on the tick after adoption | 179–324 | 0 | 35–296 | 0 |
+
+**Limits of the counter — read before using count (1).**
+- `resumeGoal` (`goals.ts`) keeps the original `adoptedAtTick`, so a resumed goal is **not** an adoption. A base value of 0 is correct by the definition of (1) but does **not** mean the base had no rapid switching.
+- For the same reason the §5.3 example `criticalNeed:rest → shiftAssignment:work` cannot appear in (1). It is visible only in the extra, non-gate counter (last row).
+- In the new runs that extra counter still shows switches on the tick after an adoption (for example `lowNeed:rest → voluntary:social:comfort:*`). They are returns to an earlier goal; their cause was not investigated. R-A covers critical-need goals only.
+- A commit cancelled in the same tick by the offer double-booking guard is not in the slot at the end of the tick, so the observer cannot see it. In 16/16 runs, commit decisions minus adoptions equals the number of cancelled offers.
+
+The only back-to-back adoption in the new runs is in 3 colonists, seed 17: `lowNeed:hunger → voluntary:social:sharedDowntime:colonist-2`.
+
+### 15.4 Social offers (natural, 14 days)
+
+Created / accepted / friction declines / no-friction declines / **expired** / cancelled, base → new. Expiry behind a suspension: 0 in all 16.
+
+| Run | base | new |
+|---|---|---|
+| 3 / s1 | 53 / 13 / 31 / 0 / 0 / 9 | 66 / 21 / 38 / 0 / 0 / 7 |
+| 3 / s2 | 52 / 4 / 41 / 0 / 0 / 7 | 60 / 8 / 44 / 0 / 0 / 8 |
+| 3 / s3 | 52 / 5 / 36 / 0 / 0 / 11 | 67 / 6 / 48 / 0 / 0 / 13 |
+| 3 / s17 | 51 / 8 / 38 / 0 / 0 / 5 | 54 / 13 / 36 / 0 / 0 / 5 |
+| 8 / s1 | 127 / 16 / 74 / 0 / 0 / 37 | 144 / 20 / 91 / 0 / 0 / 33 |
+| 8 / s2 | 123 / 16 / 68 / 0 / 0 / 39 | 141 / 18 / 94 / 0 / 0 / 29 |
+| 8 / s3 | 129 / 15 / 78 / 0 / 0 / 36 | 142 / 14 / 90 / 0 / 0 / 38 |
+| 8 / s17 | 132 / 19 / 71 / 0 / 0 / 42 | 147 / 19 / 95 / 0 / 0 / 33 |
+
+### 15.5 Food-out and the §5.2 table
+
+Food-out tick (lower = food runs out sooner) and the main §5.2 columns, base → new, per colonist per day.
+
+| Run | food-out tick | fed: critical-rest commits | fed: work interruptions | restAtBunk completions | food-out days: critical-rest commits |
+|---|---|---|---|---|---|
+| 3 / s1 | 13397 → 12514 | 15.37 → .50 | 17.78 → 1.00 | 1.00 → 1.13 | 27.50 → .47 |
+| 3 / s2 | 12746 → 12555 | 16.58 → .58 | 18.29 → .96 | 1.00 → 1.13 | 24.13 → .47 |
+| 3 / s3 | 13620 → 12539 | 15.48 → .46 | 17.41 → .88 | 1.00 → 1.21 | 15.83 → .53 |
+| 3 / s17 | 12833 → 12676 | 17.29 → .54 | 19.33 → .96 | 1.00 → 1.13 | 25.27 → .53 |
+| 8 / s1 | 4947 → 4932 | 8.58 → .29 | 12.04 → .67 | 1.00 → 1.04 | 18.06 → .54 |
+| 8 / s2 | 5075 → 4974 | 6.13 → .29 | 10.04 → .63 | 1.00 → 1.21 | 21.86 → .51 |
+| 8 / s3 | 5069 → 4939 | 6.38 → .29 | 10.08 → .63 | 1.00 → 1.04 | 19.76 → .47 |
+| 8 / s17 | 5061 → 4940 | 7.79 → .29 | 11.13 → .63 | 1.00 → 1.04 | 21.94 → .50 |
+
+All §5.2 columns: `compare-199.json`, key `table52`.
+
+### 15.6 Q4 — work time (numbers only; the owner decides)
+
+Mean work ticks per colonist per work shift, base → new. A shift is 480 ticks; the first shift has 479 observed ticks (observation starts at tick 1) and the other 13 have 480. "Minimum" is the lowest single shift.
+
+| Run | fed: mean | fed: minimum | fed: critical rest ticks | food-out: mean |
+|---|---|---|---|---|
+| 3 / s1 | 443.4 → 398.1 | 323 → 276 | 26.9 → 61.9 | 453.5 → 418.0 |
+| 3 / s2 | 439.5 → 389.0 | 323 → 276 | 25.8 → 74.1 | 456.9 → 431.0 |
+| 3 / s3 | 437.0 → 409.2 | 323 → 315 | 33.5 → 53.3 | 465.0 → 426.0 |
+| 3 / s17 | 444.4 → 393.4 | 323 → 295 | 25.9 → 66.5 | 455.7 → 413.0 |
+| 8 / s1 | 443.7 → 424.2 | 327 → 301 | 26.8 → 38.1 | 462.7 → 424.6 |
+| 8 / s2 | 453.0 → 420.4 | 327 → 276 | 14.9 → 41.3 | 459.0 → 431.4 |
+| 8 / s3 | 453.6 → 424.1 | 327 → 276 | 14.6 → 38.4 | 461.1 → 433.2 |
+| 8 / s17 | 454.3 → 426.6 | 327 → 276 | 15.7 → 33.8 | 459.0 → 428.4 |
+
+Stated plainly:
+- Work time **goes down**: about 20–51 ticks per shift while fed, about 26–43 after food-out.
+- Food runs out **sooner in all 8 configurations** (§15.5).
+- M1 at 8 colonists, seed 17, rises from .146 to .229, close to the .25 limit.
+- M4b-2 goes from 0 to 2 in total (reported only, no gate).
+
+Per-colonist values: `compare-199.json`, key `q4`.
+
+### 15.7 #170, re-pins and tests
+
+**#170 (`design/blocked-candidate-interruption.md` §6.3), seed 26.** The earlier scene no longer occurs; seed 26 has another scene (c1 about c2; formed at tick 9826, decision at 10071) that meets all four requirements:
+1. **Real interaction on its own:** the requirement-1 tests in `main.test.ts` pass (the formation tick has an interaction, every movement is an interaction, no atrophy, affinity ≥ −40, total ≥ the significance threshold 15; the numeric total is not recorded).
+2. **Counterfactual flip:** changing only the one diverging row changes the decision (`conversation:c2` with the memory, `comfort:c3` without).
+3. **Save/load:** byte-identical.
+4. **Nothing hand-authored:** default roster and tuning; the seed was found by search.
+
+Seeds 1–50 that qualify: 16, 19, 26, 34, 37, 48. 5/5 tests pass.
+
+**Re-pins** (cause shown first with the hold turned off; details `r2-cause-and-pins.md`): `coolOff.tick.test.ts` (g)/(i) seed 5 → 1, (j) seed 11 → 10 and tick 2775 → 2840; `runOwned.test.ts` save SHA-256, size and loaded counts; #170 identifiers in `main.test.ts`. No assertion was removed or loosened. The second half of S2 in `blockedInterruption.test.ts` now asserts the #199 behaviour; `criticalNeedResume.test.ts` is new; one comment in `coolOff.tick.test.ts` was corrected.
+
+**Tests on `fcb926b` (`bun test`):** targeted C2 56/0; `criticalNeedResume` + `blockedInterruption` + `runOwned` 68/0; #170 5/0; full 894 pass / 1 skip / 0 fail (895 tests, 33 files); workflow-pack validator valid (21 files, 164 checks).
+
+### 15.8 Not run, not done
+
+tsc; Vitest; CI for these commits; 28-day runs; an independent review of the results; push, pull request, merge, closing #199. Q7 stands: no widening to lowNeed or voluntary goals.
 
 ## Appendix A — harness script (run from `wt-design-199/prototype`)
 

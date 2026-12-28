@@ -599,11 +599,11 @@ describe("#196 save/load resume (§6 test 3), 3 colonists", () => {
 });
 
 describe("#196 save/load resume, 8 colonists x 10 days, seed 1, at day 3 and day 7 (D-196-IMPL-R2 P3-b)", () => {
-  // Pinned from the archived baseline (_evidence-196/baseline-74965bf.jsonl, 8x10 seed 1) and from the
-  // implementation evidence (_evidence-196-impl/resume-impl.jsonl): the loaded log lengths at day 3 and 7.
-  const BASE_SHA256 = "3410ff3ebe9539c3a9222d5dc0187e351e856d097ae55b868f482a7c984fd4c3";
-  const BASE_BYTES = 23180860;
-  const LOADED: Record<number, readonly [number, number]> = { 3: [53490, 580], 7: [133066, 1260] };
+  // Pinned from the run under ADR-30 (#199), two separate processes with equal results
+  // (_evidence-199-impl/pin-runowned-p1.jsonl and -p2.jsonl): the final save and the loaded log lengths at day 3 and 7.
+  const BASE_SHA256 = "54c126c27789f740e24c123318c1b795c466c835334c6a3fc40924c1cd143dc1";
+  const BASE_BYTES = 20111029;
+  const LOADED: Record<number, readonly [number, number]> = { 3: [49285, 319], 7: [124598, 621] };
   const days = 10;
   const bytes = (text: string): number => new TextEncoder().encode(text).length;
 

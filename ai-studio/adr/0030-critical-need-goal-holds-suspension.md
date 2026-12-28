@@ -1,11 +1,11 @@
 # ADR-30 - A Critical-Need Goal Holds the Suspension Until It Completes or Is Blocked
 
-**Status:** Accepted (Human acceptance 2026-12-27 06:50 ICT, issue #199, PR #205; see Decision log). Accepted as a **design only**: not merged, not implemented, and this behaviour has not been tested. No code is approved by this acceptance.
+**Status:** Accepted (Human acceptance 2026-12-27 06:50 ICT, issue #199, PR #205; see Decision log). The acceptance was of the design only and approved no code. **Current (2026-12-28):** the design is on `main` (`99182dd`, PR #205); the behaviour is implemented, under a separate approval, in commit `fcb926b` on the local branch `impl/199-critical-need-resume` only — **not pushed, not merged**. It was run and measured (design §15); Gate C2 M8 is **BLOCKED** (tsc and Vitest not run), the work-time effect awaits the owner's decision, and no Reviewer or owner acceptance of the results is recorded.
 **Date:** 2026-12-25
 **Phase:** Phase 3 - Stage 3 (critical-edge oscillation)
 **Deciders:** Project owner, Technical Architect
-**Tracks:** GitHub issue #199. Design: `design/critical-need-resume.md` v0.3.4 (this branch; owner decisions in its §4.4 and §14).
-**Amends:** `design/decision-loop.md` §2 trigger 6 and §10 (Tier 3, v0.2.0 → v0.3.0) — **pending the code PR; `decision-loop.md` is not edited yet**. **ADR-28 (Accepted):** the literal text of its Required Invariant 1 (ADR-28 line 52) and its D5 sentence "Trigger 6 uses the same test" conflicted with D1 below (see D5); the ADR-28 revision entry ("ADR-28 revision entry" below) was **applied on 2026-12-27**. ADR-28 D1, D3, D4 and D6 are unchanged; D2's candidate test is unchanged.
+**Tracks:** GitHub issue #199. Design: `design/critical-need-resume.md` v0.4.0 (owner decisions in its §4.4 and §14; implementation results in §15).
+**Amends:** `design/decision-loop.md` §2 trigger 6 and §10 (Tier 3, v0.2.0 → v0.3.0) — **made in the local implementation commit `fcb926b` (`decision-loop.md` v0.3.0); not merged**. **ADR-28 (Accepted):** the literal text of its Required Invariant 1 (ADR-28 line 52) and its D5 sentence "Trigger 6 uses the same test" conflicted with D1 below (see D5); the ADR-28 revision entry ("ADR-28 revision entry" below) was **applied on 2026-12-27**. ADR-28 D1, D3, D4 and D6 are unchanged; D2's candidate test is unchanged.
 **Governed by:** ADR-01 (priority resolution; "Critical: colonist overrides shift assignment and immediately seeks satisfaction"; tier 1 overrides everything), ADR-02 (condition-triggered only), ADR-28 (actionable interruption and suspension resolution, tier-1 exception, no state), `design/decision-loop.md` §10 (need goals complete past their satisfaction point), `design/goal-system.md` (Interrupted = suspend, not destroy; Risk 3).
 
 **Numbering:** 0029 is held for #196 by the work order. 0030 was checked free on `main` `74965bf` and on every remote branch on 2026-12-25 (design §7).
@@ -68,6 +68,10 @@ State on 2026-12-27:
 - **Done:** Human decision on Q1–Q7 (2026-12-26); Status Accepted and the ADR-28 revision entry applied (2026-12-27). Review rounds by the MPT Reviewer are recorded in design §9–§12; this ADR does not record a separate ChatGPT verdict.
 - **Not done:** independent review of this acceptance change; merge of PR #205; the code PR (its own separate approval), with the decision-loop amendment; any test of this behaviour.
 
+State on 2026-12-28:
+- **Done:** PR #205 is merged (`99182dd`); the behaviour and the decision-loop amendment are committed on the local branch `impl/199-critical-need-resume` (`fcb926b`) with tests and measurements (design §15).
+- **Not done:** push, code PR, merge, closing #199; tsc and Vitest (M8 **BLOCKED**); 28-day runs; review of the results; the owner's decision on the work-time effect (Q4).
+
 ## Decision log
 
 - **2026-12-26 04:15 ICT, project owner (relayed by Jarvis to MPT Manager; work order D-199-R5):** "#199 เลือก R-A critical need only, Q1–Q7 ตามข้อเสนอ: ไม่ขยาย R-B/เพิ่ม tuning/state, measure work-time effect before decision, ADR30 stays Proposed until exact PR separately approved; record proposed ADR28 amendment but do not edit Accepted ADR28 or accept ADR30 yet; separate lowNeed issue only if later authorized." Also: "#196 ต้องทำ implementation ก่อน #199 หลังอนุมัติแยกอีกครั้ง."
@@ -83,3 +87,9 @@ State on 2026-12-27:
   - The work-time effect (Q4) is still not measured; it is measured in the code phase and brought back to the owner before the next decision.
   - lowNeed/voluntary stays out of scope; no issue is opened (Q7).
   - Since the 2026-12-26 entry, #196 is implemented and merged (`f9d11bc`) and design §5.4 re-measure point 1 is done, with M8 supported by CI evidence (design §13).
+- **2026-12-28, implementation record (work orders D-199-IMPLEMENT and D-199-IMPLEMENT-R2; approvals relayed by MPT Manager; not a new design decision):**
+  - R-A is implemented in `fcb926b4a23455257a8f8eeaa72fecec9f5623fc` on the local branch `impl/199-critical-need-resume`, after base measurements in `3c94a9cc67c3e32b2caf28f8b20722e0920aaf88`. **Not pushed, not merged.** D1–D5, Scope and Options are unchanged.
+  - Measured (design §15): M1–M7 and M9 meet their gate or are reported; **M8 BLOCKED** (tsc and Vitest not run), so Gate C2 is not passed in full. #170 seed 26 meets all four requirements with a new scene.
+  - Q4: work time goes down, food runs out sooner in all eight configurations, M1 at 8 colonists seed 17 rises .146 → .229 (limit .25), M4b-2 total 0 → 2 (reported only). **The owner decides**; no decision is recorded.
+  - No Reviewer or owner acceptance of these results is recorded.
+  - The 2026-12-26 and 2026-12-27 lines that say not implemented or not tested are history.

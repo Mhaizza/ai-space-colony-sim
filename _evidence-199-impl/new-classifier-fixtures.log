@@ -1,0 +1,6 @@
+cmd: bun ../_evidence-199/c2-classifier-fixtures.script.ts fixtures
+cwd: <wt>/prototype
+start: 2026-12-28T10:44:57+0700
+end: 2026-12-28T10:44:57+0700
+exit: 0
+stdout+stderr: new-classifier-fixtures.jsonl

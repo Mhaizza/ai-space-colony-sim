@@ -16,6 +16,7 @@ import { next } from "../core/prng.js";
 import type { ColonistState } from "../colonist/colonist.js";
 import type { WorldSnapshot } from "../world/snapshot.js";
 import { candidateActionability } from "../task/tasks.js";
+import type { Execution } from "../task/execution.js";
 import { createRelationshipStore, type RelationshipStore } from "../colonist/relationships.js";
 import { commitGoal, generateCandidates, type Goal, type GoalCandidate } from "./goals.js";
 import { composeWeight, type ComposedWeight } from "./weights.js";
@@ -122,6 +123,32 @@ export function outranksActionably(
       (c.tier === 1 ||
         candidateActionability(c.source, c.relatedNeed, c.relatedColonistId, c.relatedSocialTaskId, skills, snapshot).found),
   );
+}
+
+/**
+ * ADR-30 (#199): decision-loop §2 trigger 6, whether the condition behind a suspension has resolved
+ * (true) or the suspension holds (false). A critical-need goal that is active with its execution in
+ * progress holds it: the goal runs to its satisfaction point instead of ending when its need merely
+ * leaves the critical band. In every other case (no current goal, completed, blocked, no execution,
+ * another source) the ADR-28 test applies unchanged. Trigger 2 (interruption) is not decided here.
+ * Pure; no PRNG, no state.
+ */
+export function suspensionResolves(
+  currentGoal: Goal | null,
+  execution: Execution | null,
+  suspendedGoal: Goal,
+  candidates: readonly GoalCandidate[],
+  skills: readonly string[],
+  snapshot: WorldSnapshot,
+): boolean {
+  const holds =
+    currentGoal !== null &&
+    currentGoal.source === "criticalNeed" &&
+    currentGoal.status === "active" &&
+    execution !== null &&
+    execution.status === "inProgress" &&
+    execution.goalKey === currentGoal.key;
+  return !holds && !outranksActionably(candidates, suspendedGoal.tier, skills, snapshot);
 }
 
 interface WinningTier {

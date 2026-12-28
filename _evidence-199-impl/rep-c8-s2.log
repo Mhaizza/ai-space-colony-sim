@@ -1,0 +1,6 @@
+cmd: bun ../_evidence-199-impl/measure-v2.script.ts c2 8 14 2 new-fcb926b
+cwd: <wt>/prototype
+start: 2026-12-28T10:38:15+0700
+end: 2026-12-28T10:39:18+0700
+exit: 0
+stdout+stderr: rep-c8-s2.jsonl
