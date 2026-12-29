@@ -241,7 +241,7 @@ The conceptual AI architecture is complete, integrated, verified, and frozen. Ev
 ## 10. Kanban Update
 
 **Card:** [Phase 2] Architecture Freeze
-**Status:** Review — Human Approval Required (freeze documents are Tier 3; human approval makes the freeze official)
+**Status:** Merged to `main` 2026-07-09 (`ed11938`, direct commit, no PR). No separate Human approval record found; later approved documents treat the freeze as in force (`design/ai-behavior-specification.md` v0.2.0, Approved 2026-07-10, takes this freeze as authority and checks against its 30 locked decisions), and Phase 3 proceeded on it.
 
 **Completed:**
 - ✅ design/phase-2-architecture-freeze.md — the authoritative Phase 2 → Phase 3 hand-off: executive summary, six-system architecture summary, end-to-end flow with every transition explained, full dependency graph, 30 locked decisions with sources and reasons, all deferred decisions grouped by owner (ADR-17 / ADR-18 / ADR-19 / prototype / engineering / UI), remaining-risk register, readiness verdict, freeze decision log
@@ -257,4 +257,4 @@ The conceptual AI architecture is complete, integrated, verified, and frozen. Ev
 - [Phase 3] Resolve AQ-2 before relationship implementation
 - [Phase 3] ADR-19 — Colonist Arrival System (candidate; receives DQ-T2)
 
-**Verdict:** READY FOR PHASE 3 — pending Human approval of this freeze.
+**Verdict:** READY FOR PHASE 3. Phase 3 proceeded on this freeze (see Status above).

@@ -1,0 +1,587 @@
+{
+ "check": "D-199-POST196-BASELINE point 1: f9d11bc vs 74965bf",
+ "bun": "1.5.0",
+ "harnessLines": 8,
+ "determinismLines": 8,
+ "harness": [
+  {
+   "config": "3c s1 14d",
+   "saveSha256": "d08940b65947d329bde11eac2eba54b3121f7deb3152fdaf234104a9d31d5a43",
+   "equalToR3ExceptWallMsBase": true,
+   "diffVsR3": [],
+   "equalToR2CommonFields": true,
+   "diffVsR2": [],
+   "fieldsNotInBoth_R2": [
+    "harness",
+    "C2.M2_detail"
+   ],
+   "saveSha256EqualsAppendixABaseline": true,
+   "wallMs": [
+    11628,
+    8297
+   ]
+  },
+  {
+   "config": "3c s2 14d",
+   "saveSha256": "cf7df946e3e23bc4431112956b46793463fd853474b1c75f3444a2815e510697",
+   "equalToR3ExceptWallMsBase": true,
+   "diffVsR3": [],
+   "equalToR2CommonFields": true,
+   "diffVsR2": [],
+   "fieldsNotInBoth_R2": [
+    "harness",
+    "C2.M2_detail"
+   ],
+   "saveSha256EqualsAppendixABaseline": true,
+   "wallMs": [
+    7462,
+    6604
+   ]
+  },
+  {
+   "config": "3c s3 14d",
+   "saveSha256": "18b544fe66c41333dac7f697d4279bc3e807e91cfeb8de3095ea734ca7085ab4",
+   "equalToR3ExceptWallMsBase": true,
+   "diffVsR3": [],
+   "equalToR2CommonFields": true,
+   "diffVsR2": [],
+   "fieldsNotInBoth_R2": [
+    "harness",
+    "C2.M2_detail"
+   ],
+   "saveSha256EqualsAppendixABaseline": true,
+   "wallMs": [
+    7147,
+    6013
+   ]
+  },
+  {
+   "config": "3c s17 14d",
+   "saveSha256": "5672dad7c266390478465591ce23e82b9fcea8dc898413d5abadd8bbe975006d",
+   "equalToR3ExceptWallMsBase": true,
+   "diffVsR3": [],
+   "equalToR2CommonFields": true,
+   "diffVsR2": [],
+   "fieldsNotInBoth_R2": [
+    "harness",
+    "C2.M2_detail"
+   ],
+   "saveSha256EqualsAppendixABaseline": true,
+   "wallMs": [
+    7697,
+    7197
+   ]
+  },
+  {
+   "config": "8c s1 14d",
+   "saveSha256": "2fe4673ddeb6a42f9fc9997accf1cf794e95ceb457db4b1406d64a03a7bcdde1",
+   "equalToR3ExceptWallMsBase": true,
+   "diffVsR3": [],
+   "equalToR2CommonFields": true,
+   "diffVsR2": [],
+   "fieldsNotInBoth_R2": [
+    "harness",
+    "C2.M2_detail"
+   ],
+   "saveSha256EqualsAppendixABaseline": true,
+   "wallMs": [
+    89003,
+    61204
+   ]
+  },
+  {
+   "config": "8c s2 14d",
+   "saveSha256": "5aef73a5dd3ee052ba34b66d0ff77e5a531ef3ce715f4c0026f548f35b52bffd",
+   "equalToR3ExceptWallMsBase": true,
+   "diffVsR3": [],
+   "equalToR2CommonFields": true,
+   "diffVsR2": [],
+   "fieldsNotInBoth_R2": [
+    "harness",
+    "C2.M2_detail"
+   ],
+   "saveSha256EqualsAppendixABaseline": true,
+   "wallMs": [
+    62666,
+    70352
+   ]
+  },
+  {
+   "config": "8c s3 14d",
+   "saveSha256": "7a5c9980131e94cff4a7b5b6563898c9309bfd321a1fe5a73e7bc7e450fc2946",
+   "equalToR3ExceptWallMsBase": true,
+   "diffVsR3": [],
+   "equalToR2CommonFields": true,
+   "diffVsR2": [],
+   "fieldsNotInBoth_R2": [
+    "harness",
+    "C2.M2_detail"
+   ],
+   "saveSha256EqualsAppendixABaseline": true,
+   "wallMs": [
+    69982,
+    66040
+   ]
+  },
+  {
+   "config": "8c s17 14d",
+   "saveSha256": "0431231347994c7b799cc7935b088b5e0ac4e757aa6201a993c2017b5fe1a521",
+   "equalToR3ExceptWallMsBase": true,
+   "diffVsR3": [],
+   "equalToR2CommonFields": true,
+   "diffVsR2": [],
+   "fieldsNotInBoth_R2": [
+    "harness",
+    "C2.M2_detail"
+   ],
+   "saveSha256EqualsAppendixABaseline": true,
+   "wallMs": [
+    61790,
+    70350
+   ]
+  }
+ ],
+ "determinism": [
+  {
+   "config": "3c s1 14d",
+   "equalExceptWallMsBase": true,
+   "diff": [],
+   "finalSaveBytes": 13419815,
+   "replay": {
+    "kind": "match",
+    "eventRecordsCompared": 110443,
+    "decisionRecordsCompared": 1324
+   },
+   "wallMs": [
+    8024,
+    34875
+   ]
+  },
+  {
+   "config": "3c s2 14d",
+   "equalExceptWallMsBase": true,
+   "diff": [],
+   "finalSaveBytes": 12916561,
+   "replay": {
+    "kind": "match",
+    "eventRecordsCompared": 106602,
+    "decisionRecordsCompared": 1272
+   },
+   "wallMs": [
+    6752,
+    24098
+   ]
+  },
+  {
+   "config": "3c s3 14d",
+   "equalExceptWallMsBase": true,
+   "diff": [],
+   "finalSaveBytes": 12570234,
+   "replay": {
+    "kind": "match",
+    "eventRecordsCompared": 105400,
+    "decisionRecordsCompared": 1153
+   },
+   "wallMs": [
+    5607,
+    20105
+   ]
+  },
+  {
+   "config": "3c s17 14d",
+   "equalExceptWallMsBase": true,
+   "diff": [],
+   "finalSaveBytes": 13247365,
+   "replay": {
+    "kind": "match",
+    "eventRecordsCompared": 109079,
+    "decisionRecordsCompared": 1314
+   },
+   "wallMs": [
+    5750,
+    29355
+   ]
+  },
+  {
+   "config": "8c s1 14d",
+   "equalExceptWallMsBase": true,
+   "diff": [],
+   "finalSaveBytes": 32989864,
+   "replay": {
+    "kind": "match",
+    "eventRecordsCompared": 272609,
+    "decisionRecordsCompared": 2597
+   },
+   "wallMs": [
+    15113,
+    241940
+   ]
+  },
+  {
+   "config": "8c s2 14d",
+   "equalExceptWallMsBase": true,
+   "diff": [],
+   "finalSaveBytes": 33905497,
+   "replay": {
+    "kind": "match",
+    "eventRecordsCompared": 277175,
+    "decisionRecordsCompared": 2850
+   },
+   "wallMs": [
+    15957,
+    235943
+   ]
+  },
+  {
+   "config": "8c s3 14d",
+   "equalExceptWallMsBase": true,
+   "diff": [],
+   "finalSaveBytes": 32921495,
+   "replay": {
+    "kind": "match",
+    "eventRecordsCompared": 271444,
+    "decisionRecordsCompared": 2652
+   },
+   "wallMs": [
+    16401,
+    236009
+   ]
+  },
+  {
+   "config": "8c s17 14d",
+   "equalExceptWallMsBase": true,
+   "diff": [],
+   "finalSaveBytes": 33810957,
+   "replay": {
+    "kind": "match",
+    "eventRecordsCompared": 275366,
+    "decisionRecordsCompared": 2894
+   },
+   "wallMs": [
+    14708,
+    233864
+   ]
+  }
+ ],
+ "criteria": {
+  "colonists3": [
+   {
+    "seed": 1,
+    "M1": 0.027777777777777776,
+    "M1ok": true,
+    "M1a": 0.3333333333333333,
+    "M1aok": true,
+    "M2_harness": 0,
+    "M3_entries": 8,
+    "M3_withoutNegEvent": 0,
+    "M4_qualifyingTicks": 0,
+    "M4_violations": 0,
+    "M4b_firstOnPair": 1,
+    "M4b1": 0,
+    "M4b2": 0,
+    "M5": 0,
+    "M6_confrontations": 1,
+    "M7_fiveChecks": true,
+    "M9_noThrow14d": true,
+    "offers": {
+     "created": 53,
+     "accepted": 13,
+     "declinedFriction": 31,
+     "declinedNoFriction": 0,
+     "expired": 0,
+     "expiredInitiatorSuspendedSameOffer": 0,
+     "cancelled": 9
+    }
+   },
+   {
+    "seed": 2,
+    "M1": 0.027777777777777776,
+    "M1ok": true,
+    "M1a": 0.3333333333333333,
+    "M1aok": true,
+    "M2_harness": 0,
+    "M3_entries": 10,
+    "M3_withoutNegEvent": 0,
+    "M4_qualifyingTicks": 0,
+    "M4_violations": 0,
+    "M4b_firstOnPair": 1,
+    "M4b1": 0,
+    "M4b2": 0,
+    "M5": 0,
+    "M6_confrontations": 1,
+    "M7_fiveChecks": true,
+    "M9_noThrow14d": true,
+    "offers": {
+     "created": 52,
+     "accepted": 4,
+     "declinedFriction": 41,
+     "declinedNoFriction": 0,
+     "expired": 0,
+     "expiredInitiatorSuspendedSameOffer": 0,
+     "cancelled": 7
+    }
+   },
+   {
+    "seed": 3,
+    "M1": 0.027777777777777776,
+    "M1ok": true,
+    "M1a": 0.3333333333333333,
+    "M1aok": true,
+    "M2_harness": 0,
+    "M3_entries": 8,
+    "M3_withoutNegEvent": 0,
+    "M4_qualifyingTicks": 0,
+    "M4_violations": 0,
+    "M4b_firstOnPair": 1,
+    "M4b1": 0,
+    "M4b2": 0,
+    "M5": 0,
+    "M6_confrontations": 1,
+    "M7_fiveChecks": true,
+    "M9_noThrow14d": true,
+    "offers": {
+     "created": 52,
+     "accepted": 5,
+     "declinedFriction": 36,
+     "declinedNoFriction": 0,
+     "expired": 0,
+     "expiredInitiatorSuspendedSameOffer": 0,
+     "cancelled": 11
+    }
+   },
+   {
+    "seed": 17,
+    "M1": 0,
+    "M1ok": true,
+    "M1a": 0,
+    "M1aok": true,
+    "M2_harness": 0,
+    "M3_entries": 0,
+    "M3_withoutNegEvent": 0,
+    "M4_qualifyingTicks": 0,
+    "M4_violations": 0,
+    "M4b_firstOnPair": 0,
+    "M4b1": 0,
+    "M4b2": 0,
+    "M5": 0,
+    "M6_confrontations": 0,
+    "M7_fiveChecks": true,
+    "M9_noThrow14d": true,
+    "offers": {
+     "created": 51,
+     "accepted": 8,
+     "declinedFriction": 38,
+     "declinedNoFriction": 0,
+     "expired": 0,
+     "expiredInitiatorSuspendedSameOffer": 0,
+     "cancelled": 5
+    }
+   }
+  ],
+  "colonists8": [
+   {
+    "seed": 1,
+    "M1": 0.1875,
+    "M1ok": true,
+    "M1a": 0.625,
+    "M1aok": true,
+    "M2_harness": 0,
+    "M3_entries": 60,
+    "M3_withoutNegEvent": 0,
+    "M4_qualifyingTicks": 0,
+    "M4_violations": 0,
+    "M4b_firstOnPair": 18,
+    "M4b1": 0,
+    "M4b2": 0,
+    "M5": 0,
+    "M6_confrontations": 18,
+    "M7_fiveChecks": true,
+    "M9_noThrow14d": true,
+    "offers": {
+     "created": 127,
+     "accepted": 16,
+     "declinedFriction": 74,
+     "declinedNoFriction": 0,
+     "expired": 0,
+     "expiredInitiatorSuspendedSameOffer": 0,
+     "cancelled": 37
+    }
+   },
+   {
+    "seed": 2,
+    "M1": 0.1875,
+    "M1ok": true,
+    "M1a": 0.5,
+    "M1aok": true,
+    "M2_harness": 0,
+    "M3_entries": 42,
+    "M3_withoutNegEvent": 0,
+    "M4_qualifyingTicks": 0,
+    "M4_violations": 0,
+    "M4b_firstOnPair": 18,
+    "M4b1": 0,
+    "M4b2": 0,
+    "M5": 0,
+    "M6_confrontations": 18,
+    "M7_fiveChecks": true,
+    "M9_noThrow14d": true,
+    "offers": {
+     "created": 123,
+     "accepted": 16,
+     "declinedFriction": 68,
+     "declinedNoFriction": 0,
+     "expired": 0,
+     "expiredInitiatorSuspendedSameOffer": 0,
+     "cancelled": 39
+    }
+   },
+   {
+    "seed": 3,
+    "M1": 0.1875,
+    "M1ok": true,
+    "M1a": 0.375,
+    "M1aok": true,
+    "M2_harness": 0,
+    "M3_entries": 56,
+    "M3_withoutNegEvent": 0,
+    "M4_qualifyingTicks": 0,
+    "M4_violations": 0,
+    "M4b_firstOnPair": 18,
+    "M4b1": 0,
+    "M4b2": 0,
+    "M5": 0,
+    "M6_confrontations": 18,
+    "M7_fiveChecks": true,
+    "M9_noThrow14d": true,
+    "offers": {
+     "created": 129,
+     "accepted": 15,
+     "declinedFriction": 78,
+     "declinedNoFriction": 0,
+     "expired": 0,
+     "expiredInitiatorSuspendedSameOffer": 0,
+     "cancelled": 36
+    }
+   },
+   {
+    "seed": 17,
+    "M1": 0.14583333333333334,
+    "M1ok": true,
+    "M1a": 0.375,
+    "M1aok": true,
+    "M2_harness": 0,
+    "M3_entries": 38,
+    "M3_withoutNegEvent": 0,
+    "M4_qualifyingTicks": 0,
+    "M4_violations": 0,
+    "M4b_firstOnPair": 14,
+    "M4b1": 0,
+    "M4b2": 0,
+    "M5": 0,
+    "M6_confrontations": 14,
+    "M7_fiveChecks": true,
+    "M9_noThrow14d": true,
+    "offers": {
+     "created": 132,
+     "accepted": 19,
+     "declinedFriction": 71,
+     "declinedNoFriction": 0,
+     "expired": 0,
+     "expiredInitiatorSuspendedSameOffer": 0,
+     "cancelled": 42
+    }
+   }
+  ],
+  "status": {
+   "M1": true,
+   "M1a": true,
+   "M2_harness": true,
+   "M3": true,
+   "M4_harness_violations0": true,
+   "M4b1_reported": [
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0
+   ],
+   "M4b2_reported": [
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0
+   ],
+   "M5": true,
+   "M6": true,
+   "M6_sum8": 68,
+   "M7": true,
+   "M9": true,
+   "offersExpired": [
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0
+   ],
+   "offersExpiredBehindSuspension": [
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0,
+    0
+   ]
+  }
+ },
+ "tests": {
+  "r5-bun-test-170-f9d11bc.txt": {
+   "pass": 5,
+   "skip": null,
+   "fail": 0,
+   "filteredOut": 25
+  },
+  "r5-bun-test-c2-targeted-f9d11bc.txt": {
+   "pass": 56,
+   "skip": null,
+   "fail": 0,
+   "filteredOut": null
+  },
+  "r5-bun-test-full-f9d11bc.txt": {
+   "pass": 881,
+   "skip": 1,
+   "fail": 0,
+   "filteredOut": null
+  }
+ },
+ "syntheticFixturesSummary": {
+  "data": "synthetic",
+  "summary": true,
+  "constants": {
+   "W": 4320,
+   "M4_WINDOW": 3720,
+   "HOSTILE": -40,
+   "EPS": 1e-9
+  },
+  "cases": 31,
+  "passed": 31,
+  "failed": 0,
+  "byKind": {
+   "positive": 8,
+   "negative": 9,
+   "boundary": 14
+  }
+ },
+ "differencesOrUnmet": 0
+}

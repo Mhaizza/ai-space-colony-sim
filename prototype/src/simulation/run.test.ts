@@ -142,4 +142,21 @@ describe("purity", () => {
     run(initial, 100);
     expect(initial).toEqual(snapshot);
   });
+
+  it("does not mutate a mid-run state's non-empty logs, and re-running from it reproduces the same run (#180)", () => {
+    // The #180 append change must keep each state's logs its own: a state already holding
+    // records is never grown by a later tick, and forking a second run from it is identical.
+    const roster = [{ id: "c2", name: "Ade", skills: [], baseTraits: ["gregarious"] as TraitId[] }];
+    const mid = run(createInitialState(3, "c1", "Maya", [], [], roster), 300).finalState;
+    expect(mid.eventLog.length).toBeGreaterThan(0);
+    expect(mid.decisionLog.length).toBeGreaterThan(0);
+    const snapshot = JSON.parse(JSON.stringify(mid));
+    const first = run(mid, 300).finalState;
+    const second = run(mid, 300).finalState;
+    expect(mid).toEqual(snapshot);
+    expect(second.eventLog).toEqual(first.eventLog);
+    expect(second.decisionLog).toEqual(first.decisionLog);
+    expect(first.eventLog.length).toBeGreaterThan(mid.eventLog.length);
+    expect(first.eventLog.slice(0, mid.eventLog.length)).toEqual(mid.eventLog);
+  });
 });

@@ -1,0 +1,26 @@
+diff --git a/c2-harness-r3.script.ts b/c2-harness-r3-post196.script.ts
+index c644625..4bc8759 100644
+--- a/c2-harness-r3.script.ts
++++ b/c2-harness-r3-post196.script.ts
+@@ -75,7 +75,7 @@ for (const inner of Object.values(state.relationships.pairs)) for (const rec of
+ const save = serialize(state);
+ const sum = (f: (x: (typeof perDay)[number]) => number) => perDay.reduce((s, x) => s + f(x), 0);
+ console.log(JSON.stringify({
+-  base: "74965bf", harness: "r3", colonists, seed, days, finalTick: state.clock.tick, crashed, foodOutTick,
++  base: "f9d11bc", harness: "r3", colonists, seed, days, finalTick: state.clock.tick, crashed, foodOutTick,
+   saveSha256: createHash("sha256").update(save).digest("hex"), wallMs: Date.now() - t0,
+   constants: { W, Q, r, M4_WINDOW, hostileBelow: HOSTILE },
+   C2: {
+diff --git a/determinism.script.ts b/determinism-post196.script.ts
+index bd66b69..e90d53c 100644
+--- a/determinism.script.ts
++++ b/determinism-post196.script.ts
+@@ -12,7 +12,7 @@ const [colonists, days, seed, loadAtDay] = argv.slice(at + 1, at + 5).map(Number
+ const t0 = Date.now();
+ const r = checkColonyDeterminism(seed, colonists, days, loadAtDay);
+ console.log(JSON.stringify({
+-  base: "74965bf", colonists, seed, days, loadAtDay,
++  base: "f9d11bc", colonists, seed, days, loadAtDay,
+   doubleRunIdentical: r.doubleRunIdentical,
+   saveRoundTripStable: r.saveRoundTripStable,
+   replay: r.replay,

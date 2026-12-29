@@ -4,7 +4,7 @@
 
 import type { ModuleId } from "../config/constants.js";
 import { CONFLICT_TUNING, STRESS_TUNING } from "../config/tuning.js";
-import { perspective, type RelationshipStore } from "../colonist/relationships.js";
+import { pairView, perspective, type RelationshipStore } from "../colonist/relationships.js";
 import { next, type PrngState } from "../core/prng.js";
 
 /** Severity keyed to the applicable combined-stress threshold (design D2). */
@@ -101,14 +101,53 @@ export function evaluateConflictConjunction(
 }
 
 /**
+ * The tick of the pair's newest `directConflict` entry in its persisted bounded history
+ * (ADR-20 D6), or null when it has none (#176 C1, design/confrontation-runaway-fix.md §6.2).
+ * Derived, never persisted: a Confrontation's |−12| delta is above the history significance
+ * threshold, so every Confrontation enters history, and inside the refractory window nothing
+ * else can evict it (guarded by the §6.2 constants test).
+ */
+export function lastConfrontationTick(
+  relationships: RelationshipStore,
+  colonistAId: string,
+  colonistBId: string,
+): number | null {
+  let newest: number | null = null;
+  for (const entry of pairView(relationships, colonistAId, colonistBId).history) {
+    if (entry.changeSource === "directConflict" && (newest === null || entry.tick > newest)) newest = entry.tick;
+  }
+  return newest;
+}
+
+/**
+ * True while the pair is inside its Confrontation refractory window: fewer than
+ * `confrontationRefractoryTicks` (W) have passed since its newest `directConflict` history entry
+ * (#176 C1 §6.2; protocol D4 v0.3.0). A pair that never confronted is never refractory.
+ */
+export function isConfrontationRefractory(
+  relationships: RelationshipStore,
+  colonistAId: string,
+  colonistBId: string,
+  tick: number,
+  refractoryTicks: number = CONFLICT_TUNING.confrontationRefractoryTicks,
+): boolean {
+  const last = lastConfrontationTick(relationships, colonistAId, colonistBId);
+  return last !== null && tick - last < refractoryTicks;
+}
+
+/**
  * Enumerates every conjunction-eligible pair in canonical ascending (min, max) order
  * (design D10 / ADR-20 D5), draws one `confrontationTrigger` value per eligible pair only
  * (design D4), and returns the firing set. Observations must already be in canonical id order.
+ *
+ * #176 C1: a pair inside its refractory window (`isConfrontationRefractory` at `tick`) is not
+ * eligible — it is left out of `eligible` and consumes no draw (protocol D4 draw discipline).
  */
 export function detectConfrontations(
   observations: readonly ConflictObservation[],
   relationships: RelationshipStore,
   prng: PrngState,
+  tick: number,
   fireProbability: number = CONFLICT_TUNING.conflictFireProbability,
 ): ConflictDetectionResult {
   const eligible: EligibleConflictPair[] = [];
@@ -119,6 +158,7 @@ export function detectConfrontations(
     for (let j = i + 1; j < observations.length; j++) {
       const pair = evaluateConflictConjunction(observations[i]!, observations[j]!, relationships);
       if (pair === null) continue;
+      if (isConfrontationRefractory(relationships, pair.colonistAId, pair.colonistBId, tick)) continue;
       eligible.push(pair);
       const draw = next(state);
       state = draw.state;

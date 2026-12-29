@@ -45,6 +45,7 @@ import { decayNeeds, isCritical, isLow, isSatisfied, restoreNeedByAmount } from 
 import { considerConditionFormation, considerDeprivationFormation, considerRelationalFormation } from "../colonist/memory.js";
 import {
   applyAtrophy,
+  applyCoolOff,
   applyInteraction,
   assertSafeColonistId,
   canonicalPairId,
@@ -67,7 +68,7 @@ import {
   suspendGoal,
   type Goal,
 } from "../decision/goals.js";
-import { decideFromCandidates, type DecisionOutcome } from "../decision/decide.js";
+import { decideFromCandidates, outranksActionably, suspensionResolves, type DecisionOutcome } from "../decision/decide.js";
 import { isTaskComplete, resolveTask, taskDefinition, type TaskId, type TaskResolution } from "../task/tasks.js";
 import {
   createPendingOffer,
@@ -94,7 +95,7 @@ import {
   resumeExecution,
   type Execution,
 } from "../task/execution.js";
-import { appendTickRecords, type DecisionLog, type EventLog } from "../records/logs.js";
+import { appendTickRecords, appendTickRecordsOwned, type DecisionLog, type EventLog, type RunOwnedLogs } from "../records/logs.js";
 
 /**
  * The complete, explicit simulation state — everything tick() reads or writes across calls.
@@ -381,9 +382,24 @@ function validateColonistRuntime(
  * Also the one place this tick's events are committed to the append-only logs (Build Step 9):
  * `state.eventLog`/`state.decisionLog` passed in are the PRIOR logs, unappended — this appends
  * `events` on top via logs.ts (which owns what a record is), keyed to `state.clock.tick`.
+ *
+ * #196 B-run: with `owned` (only ever passed by run() through tickOwned), the PRIOR logs must be
+ * run()'s own arrays, and the records are appended to them in place (appendTickRecordsOwned);
+ * the public tick() passes null and keeps the copy-on-append contract of appendTickRecords.
  */
-function finish(state: SimulationState, events: readonly TickEvent[]): TickResult {
-  const { eventLog, decisionLog } = appendTickRecords(state.eventLog, state.decisionLog, state.clock.tick, events);
+function finish(state: SimulationState, events: readonly TickEvent[], owned: RunOwnedLogs | null): TickResult {
+  let eventLog: EventLog;
+  let decisionLog: DecisionLog;
+  if (owned === null) {
+    ({ eventLog, decisionLog } = appendTickRecords(state.eventLog, state.decisionLog, state.clock.tick, events));
+  } else {
+    if (state.eventLog !== owned.eventLog || state.decisionLog !== owned.decisionLog) {
+      throw new Error("tickOwned: the state's logs are not the run-owned arrays");
+    }
+    appendTickRecordsOwned(owned, state.clock.tick, events);
+    eventLog = owned.eventLog;
+    decisionLog = owned.decisionLog;
+  }
   const withLogs: SimulationState = {
     ...state,
     eventLog,
@@ -567,7 +583,49 @@ function resumeSuspended(
  * mini-tick. "World evolution" (phase 2) is a no-op in Stage 1/2: nothing in the minimal
  * station changes on its own — only execution consequences change it.
  */
+/**
+ * The F1 guard's slot logic (#183 / #184), as a pure function so every branch stays unit-tested
+ * even where `tick()` can no longer reach it (ADR-28 removes the in-tick same-key re-commit that
+ * used to create the duplicate; pre-#193 v9 saves can still hold one). When an offer-backed goal
+ * is abandoned (expiry, decline, double-booking), clear the goal with key `goalKey` from EVERY
+ * slot it backs, not just the first match: the current slot only when no execution is running
+ * there, the suspended slot only when no execution is parked there. A goal WITH an execution is
+ * not backed by this offer (an offer-backed goal begins executing only on acceptance), so it stays
+ * — clearing it would strand its execution. Behaviour identical to the inline version it replaces.
+ */
+export function abandonOfferBackedGoalSlots(
+  colonist: ColonistRuntime["colonist"],
+  execution: Execution | null,
+  suspendedExecution: Execution | null,
+  goalKey: string,
+): ColonistRuntime["colonist"] {
+  let result = colonist;
+  if (result.currentGoal?.key === goalKey && execution === null) {
+    abandonGoal(result.currentGoal); // legality check — active/blocked → abandoned
+    result = withCurrentGoal(result, null);
+  }
+  if (result.suspendedGoal?.key === goalKey && suspendedExecution === null) {
+    abandonGoal(result.suspendedGoal);
+    result = withSuspendedGoal(result, null); // offer-backed suspension has no parked execution
+  }
+  return result;
+}
+
 export function tick(state: SimulationState, deltaTicks: number): TickResult {
+  return stepTick(state, deltaTicks, null);
+}
+
+/**
+ * INTERNAL to run() (#196 B-run): one tick() step whose records are appended in place to
+ * run()'s own arrays. `state.eventLog`/`state.decisionLog` must BE `owned.eventLog`/`owned.decisionLog`
+ * (checked in finish). The returned state shares those arrays, so it must never leave run()
+ * except as run()'s final state. Every other caller uses the public, copy-on-append tick().
+ */
+export function tickOwned(state: SimulationState, deltaTicks: number, owned: RunOwnedLogs): TickResult {
+  return stepTick(state, deltaTicks, owned);
+}
+
+function stepTick(state: SimulationState, deltaTicks: number, owned: RunOwnedLogs | null): TickResult {
   if (deltaTicks !== BASE_TICKS_PER_STEP) {
     throw new Error(
       `tick() only accepts deltaTicks === BASE_TICKS_PER_STEP (${BASE_TICKS_PER_STEP}); got ${deltaTicks}. ` +
@@ -658,9 +716,15 @@ export function tick(state: SimulationState, deltaTicks: number): TickResult {
       excludedPairs.push(canonicalPairId(id, activeSocialPartner));
     }
   }
-  const atrophyResult = applyAtrophy(relationships, deltaTicks, excludedPairs);
+  const atrophyResult = applyAtrophy(relationships, clock.tick, deltaTicks, excludedPairs);
   relationships = atrophyResult.store;
   relationshipConsequences.push(...atrophyResult.consequences);
+  // ADR-26 D3: M10's cool-off runs after atrophy in Phase 3, over the same excludedPairs.
+  // Atrophy only moves directions at or above −40 and the cool-off only those below it, so the
+  // order changes no value today; it is fixed so a future change to either cannot make it matter.
+  const coolOffResult = applyCoolOff(relationships, clock.tick, deltaTicks, excludedPairs);
+  relationships = coolOffResult.store;
+  relationshipConsequences.push(...coolOffResult.consequences);
 
   // Bootstrap (review-fix carried over from Stage 1, now per colonist): fires once per colonist,
   // ONLY on the simulation's genuine first tick (state.hasBootstrapped === false) — every
@@ -747,7 +811,10 @@ export function tick(state: SimulationState, deltaTicks: number): TickResult {
   // STRUCTURAL-only snapshot: every social (voluntary, tier-5) candidate is the lowest priority
   // tier that exists, so it can never satisfy `tier < currentGoal.tier` — `nearbyColonists`
   // content is therefore provably irrelevant to whether an interruption or suspension-resolution
-  // fires. The REAL candidates (content-accurate, from the shared basis) are generated
+  // fires. ADR-28 (#193): a higher-tier candidate counts only if it is tier 1 or actionable;
+  // actionability of tiers 1–4 reads only module function, foodStock, policy and skills — all
+  // present in this structural snapshot — so the answer equals Phase 5's Filter stage for every
+  // candidate that can outrank. The REAL candidates (content-accurate, from the shared basis) are generated
   // separately in Phase 5 for the actual decision — this phase does not cache/reuse them.
   // Unconditional per colonist — it must run even when another trigger already fired, because it
   // determines whether the current goal needs to be *properly suspended* (goal-system's suspend
@@ -760,7 +827,8 @@ export function tick(state: SimulationState, deltaTicks: number): TickResult {
 
     let interrupted = false;
     if (rt.colonist.currentGoal !== null && rt.colonist.currentGoal.status === "active") {
-      const outranksCurrent = tierCandidates.some((c) => c.tier < rt.colonist.currentGoal!.tier);
+      // ADR-28: only an actionable (or tier-1) higher-tier candidate interrupts (#193).
+      const outranksCurrent = outranksActionably(tierCandidates, rt.colonist.currentGoal.tier, rt.colonist.identity.skills, structuralSnapshot);
       if (outranksCurrent) {
         events.push({
           kind: "higherPriorityCondition",
@@ -778,8 +846,19 @@ export function tick(state: SimulationState, deltaTicks: number): TickResult {
     // resolve is resolved in favor of the new interruption.
     let resumed = false;
     if (!interrupted && rt.colonist.suspendedGoal !== null) {
-      const outranksSuspended = tierCandidates.some((c) => c.tier < rt.colonist.suspendedGoal!.tier);
-      if (!outranksSuspended) {
+      // ADR-28: the same candidate predicate as the interruption check, so the two cannot diverge.
+      // ADR-30: a critical-need goal whose execution is in progress holds the suspension. `rt` is
+      // read after the completion/blockage pass, so a goal that just completed or blocked does not.
+      if (
+        suspensionResolves(
+          rt.colonist.currentGoal,
+          rt.execution,
+          rt.colonist.suspendedGoal,
+          tierCandidates,
+          rt.colonist.identity.skills,
+          structuralSnapshot,
+        )
+      ) {
         events.push({ kind: "suspensionResolved", goalKey: rt.colonist.suspendedGoal.key });
         setTriggered(id);
         resumed = true;
@@ -798,7 +877,7 @@ export function tick(state: SimulationState, deltaTicks: number): TickResult {
       moduleId: o.moduleId,
       stressLevel: runtimes.get(o.id)!.colonist.stress.level,
     }));
-    const detected = detectConfrontations(conflictObservations, relationships, prng);
+    const detected = detectConfrontations(conflictObservations, relationships, prng, clock.tick);
     prng = detected.prng;
     for (const fire of detected.fired) {
       const interaction = applyInteraction(relationships, {
@@ -994,14 +1073,19 @@ export function tick(state: SimulationState, deltaTicks: number): TickResult {
       socialOffers = resolveOffer(socialOffers, offer.id, status, clock.tick, reason);
       events.push({ kind: "socialOfferResolved", offerId: offer.id, status, reason });
     };
+    // Abandons the offer's goal in EVERY slot it backs, not just the first match (Issue #176
+    // finding F1, #183): when Phase 5 suspends an interrupted offer-backed goal and the same
+    // tick's decision re-commits the identical intent (reusing this still-pending offer), the
+    // initiator holds the key in both slots. Clearing only the current copy would strand the
+    // suspended one with no pending offer — the one-sided suspension validateSimulationState
+    // rejects.
+    // A goal WITH an execution (running in the current slot, or parked in the suspended slot) is
+    // not backed by this offer: an offer-backed goal begins executing only on acceptance, so that
+    // goal's own offer was accepted earlier — e.g. a parked execution Phase 5 resumed this very
+    // tick under the same key this newer offer derives. It stays where it is; clearing it would
+    // strand its execution (the mirror-image one-sided pair).
     const abandonInitiatorGoal = (): void => {
-      if (colonist.currentGoal?.key === goalKey) {
-        abandonGoal(colonist.currentGoal); // legality check — active/blocked → abandoned
-        colonist = withCurrentGoal(colonist, null);
-      } else if (colonist.suspendedGoal?.key === goalKey) {
-        abandonGoal(colonist.suspendedGoal);
-        colonist = withSuspendedGoal(colonist, null); // offer-backed suspension has no parked execution
-      }
+      colonist = abandonOfferBackedGoalSlots(colonist, execution, runtimes.get(offer.initiatorId)!.suspendedExecution, goalKey);
     };
     const declineWithFriction = (reason: OfferResolutionReason): void => {
       resolved("declined", reason);
@@ -1285,6 +1369,19 @@ export function tick(state: SimulationState, deltaTicks: number): TickResult {
       const otherId = ownerIsMin ? max : min;
       const ownAffinityDelta = ownerIsMin ? consequence.minTowardMaxDelta : consequence.maxTowardMinDelta;
       const currentAffinity = ownerIsMin ? consequence.resultingMinTowardMaxAffinity : consequence.resultingMaxTowardMinAffinity;
+      if (consequence.kind === "coolOff") {
+        // ADR-26 D4: the cool-off is time passing, not an event — it never reaches
+        // considerRelationalFormation. It shifts this owner's baseline by its own actual delta,
+        // so (affinity − baseline) is unchanged (up to double rounding). First sighting seeds the
+        // baseline at the resulting affinity, so the step counts for nothing (unlike an ordinary
+        // consequence, whose first sighting seeds just before its movement so the movement counts).
+        const prior = relationshipAffinityBaselines[otherId];
+        relationshipAffinityBaselines = {
+          ...relationshipAffinityBaselines,
+          [otherId]: prior === undefined ? currentAffinity : prior + ownAffinityDelta,
+        };
+        continue;
+      }
       // First sighting of this partner: seed the baseline as of just before this tick's own
       // movement, so cumulative drift is measured from there onward, not lost.
       const baseline = relationshipAffinityBaselines[otherId] ?? currentAffinity - ownAffinityDelta;
@@ -1318,5 +1415,6 @@ export function tick(state: SimulationState, deltaTicks: number): TickResult {
       socialOffers,
     },
     events,
+    owned,
   );
 }

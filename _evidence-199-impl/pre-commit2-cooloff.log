@@ -1,0 +1,6 @@
+cmd: bun test src/simulation/coolOff.tick.test.ts
+cwd: <wt>/prototype
+start: 2026-12-28T10:31:39+0700
+end: 2026-12-28T10:31:41+0700
+exit: 0
+stdout+stderr: pre-commit2-cooloff.txt

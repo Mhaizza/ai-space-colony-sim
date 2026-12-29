@@ -11,11 +11,12 @@ import { createPrng } from "../core/prng.js";
 import { deserialize, serialize } from "../core/serialization.js";
 import { createDefaultPolicy } from "../world/policy.js";
 import { createWorld, setModuleFunctional } from "../world/world.js";
-import { CONFLICT_TUNING, SOCIAL_OFFER_TUNING, TASK_TUNING } from "../config/tuning.js";
-import { createColonist, withCurrentGoal, withNeeds, withSuspendedGoal } from "../colonist/colonist.js";
+import { CONFLICT_TUNING, MEMORY_TUNING, RELATIONSHIP_TUNING, SOCIAL_OFFER_TUNING, STRESS_TUNING, TASK_TUNING } from "../config/tuning.js";
+import { TICKS_PER_DAY } from "../config/constants.js";
+import { createColonist, withCurrentGoal, withNeeds, withStress, withSuspendedGoal } from "../colonist/colonist.js";
 import type { TraitId } from "../colonist/traits.js";
 import { createNeeds } from "../colonist/needs.js";
-import { createFreshMemoryBaselines, tick, validateSimulationState, type ColonistRuntime, type SimulationState } from "./tick.js";
+import { createFreshMemoryBaselines, tick, validateSimulationState, type ColonistRuntime, type SimulationState, type TickEvent } from "./tick.js";
 import { run } from "./run.js";
 import { verifyReplay } from "../replay/replay.js";
 import { commitGoal, suspendGoal } from "../decision/goals.js";
@@ -24,6 +25,7 @@ import { taskDefinition } from "../task/tasks.js";
 import { createDecisionLog, createEventLog } from "../records/logs.js";
 import { applyInteraction, createRelationshipStore, perspective } from "../colonist/relationships.js";
 import { createSocialOfferStore, type SocialOffer } from "../task/socialOffers.js";
+import { inspect } from "../inspection/inspector.js";
 
 const policy = createDefaultPolicy();
 
@@ -102,8 +104,9 @@ function eatingExecutionState(
   roster = [zeke],
   relationships = createRelationshipStore(),
   world = createWorld(),
+  startTick = 0, // a whole number of days keeps the tick of day at 0 (used to start past atrophy's grace window, #176 C1)
 ): SimulationState {
-  const base = stateAtTickOfDay(0, { hunger: { level: 0.35, ticksBelowLow: 10 }, social: { level: 0.45, ticksBelowLow: 0 }, purpose: { level: 0.5, ticksBelowLow: 0 } }, 13);
+  const base = stateAtTickOfDay(startTick, { hunger: { level: 0.35, ticksBelowLow: 10 }, social: { level: 0.45, ticksBelowLow: 0 }, purpose: { level: 0.5, ticksBelowLow: 0 } }, 13);
   const goal = commitGoal({ source: "criticalNeed", tier: 1, key: "criticalNeed:hunger", baseUrgency: 1, relatedNeed: "hunger" }, "test hunger", base.clock.tick);
   return {
     ...withOthers(withRuntime(base, {
@@ -393,7 +396,8 @@ describe("shared meal overlay (Stage 2 Slice 4)", () => {
       bTowardADelta: 0,
     }).store;
     const depleted = { ...createWorld(), foodStock: 0 };
-    const initial = eatingExecutionState([zeke], withAffinity, depleted);
+    // #176 C1: atrophy needs the pair's last interaction (tick 0) to be at least a grace window old.
+    const initial = eatingExecutionState([zeke], withAffinity, depleted, Math.ceil(RELATIONSHIP_TUNING.atrophyGraceTicks / TICKS_PER_DAY) * TICKS_PER_DAY);
     const final = tick(initial, 1).state;
 
     expect(perspective(final.relationships, "c1", "zeke").affinity).toBeLessThan(perspective(withAffinity, "c1", "zeke").affinity);
@@ -570,6 +574,171 @@ describe("social offer/response protocol (Stage 2 Slice 5 — design D1–D9, AD
     expect(offer.reason).toBe("timeout");
     expect(result.state.colonists[0]!.colonist.suspendedGoal).toBeNull(); // the goal must not later resume into direct execution
     expect(result.state.relationships.pairs).toEqual({}); // expiry applies no relationship effect
+  });
+
+  // Issue #176 finding F1 (#183 / #184). Before #193 / ADR-28, a low Purpose need made a tier-4
+  // candidate that outranked the tier-5 offer-backed goal (Phase 4 interrupted it) while always
+  // blocked (Purpose has no serving task), so Phase 5 suspended the goal and re-committed the same
+  // intent: the initiator held the offer's goal key in BOTH slots, and Phase 6's abandonment had
+  // to clear both. ADR-28 stops a blocked candidate from interrupting, so these fixtures no longer
+  // reach that path through tick(); they now pin the normal path. The guard itself
+  // (abandonOfferBackedGoalSlots) keeps its tests below: pure-function tests for every branch, and
+  // pre-#193 v9 saves that still hold the duplicate (design/blocked-candidate-interruption.md §6.1).
+  function lowPurposeOfferState(seed: number, offerOverrides: Partial<SocialOffer>): SimulationState {
+    const base = pendingOfferState(seed, offerOverrides);
+    const c1 = base.colonists[0]!.colonist;
+    return withRuntime(base, {
+      colonist: withNeeds(c1, { ...c1.needs, purpose: { level: 0.2, ticksBelowLow: 10 } } as ColonistRuntime["colonist"]["needs"]),
+    });
+  }
+
+  /** Adds yara holding an earlier (lower-id) pending sharedDowntime offer to zeke, so c1's offer (id 1) is double-booked. */
+  function withEarlierOfferToZeke(state: SimulationState): SimulationState {
+    const yaraGoal = commitGoal(
+      {
+        source: "voluntary",
+        tier: 5,
+        key: "voluntary:social:sharedDowntime:zeke",
+        baseUrgency: 0.2,
+        relatedColonistId: "zeke",
+        relatedSocialTaskId: "sharedDowntime",
+      },
+      "test fixture earlier offer",
+      freeStart,
+    );
+    const withYara = withOthers(state, [{ id: "yara", name: "Yara", skills: [], baseTraits: [] }]);
+    const yaraOffer: SocialOffer = {
+      id: 0,
+      initiatorId: "yara",
+      responderId: "zeke",
+      action: "sharedDowntime", // a different action, so its derived goal key differs from c1's
+      createdAtTick: freeStart,
+      respondableAtTick: freeStart + 6,
+      expiresAtTick: freeStart + 12,
+      status: "pending",
+      resolvedAtTick: null,
+      reason: null,
+    };
+    return {
+      ...withYara,
+      colonists: withYara.colonists.map((rt) =>
+        rt.colonist.identity.id === "yara" ? { ...rt, colonist: withCurrentGoal(rt.colonist, yaraGoal) } : rt,
+      ),
+      socialOffers: { offers: [yaraOffer, ...state.socialOffers.offers], nextOfferSequence: 2 },
+    };
+  }
+
+  /** ADR-28: the blocked low-Purpose candidate interrupts nothing, so no same-key re-commit happens. */
+  function expectNoInterruptionOrRecommit(events: readonly TickEvent[]): void {
+    expect(events.some((e) => e.kind === "higherPriorityCondition")).toBe(false);
+    expect(events.some((e) => e.kind === "decision")).toBe(false);
+  }
+
+  it("F1 fixture under ADR-28: a blocked low Purpose no longer interrupts the offer's goal; the offer expires on the normal path and clears the goal", () => {
+    const state = lowPurposeOfferState(1, { expiresAtTick: freeStart + 1 });
+
+    const result = tick(state, 1);
+
+    expectNoInterruptionOrRecommit(result.events);
+    const offer = result.state.socialOffers.offers[0]!;
+    expect(offer.status).toBe("expired");
+    expect(offer.reason).toBe("timeout");
+    expect(result.state.colonists[0]!.colonist.currentGoal).toBeNull();
+    expect(result.state.colonists[0]!.colonist.suspendedGoal).toBeNull();
+    expect(result.state.colonists[0]!.suspendedExecution).toBeNull();
+    validateSimulationState(result.state);
+  });
+
+  it("F1 fixture under ADR-28: the double-booked offer is cancelled on the normal path and clears the goal", () => {
+    const state = withEarlierOfferToZeke(lowPurposeOfferState(6, { id: 1 }));
+
+    const result = tick(state, 1);
+
+    expectNoInterruptionOrRecommit(result.events);
+    const offer = result.state.socialOffers.offers.find((o) => o.id === 1)!;
+    expect(offer.status).toBe("cancelled");
+    expect(offer.reason).toBe("responderUnavailable");
+    expect(result.state.colonists[0]!.colonist.currentGoal).toBeNull();
+    expect(result.state.colonists[0]!.colonist.suspendedGoal).toBeNull();
+    validateSimulationState(result.state);
+  });
+
+  /** c1 is mid-conversation with zeke (its offer was accepted earlier), with a low Purpose need and no pending offer of its own. */
+  function lowPurposeConversationInProgress(seed: number): SimulationState {
+    const base = lowPurposeOfferState(seed, {});
+    const c1 = base.colonists[0]!;
+    return {
+      ...withRuntime(base, { execution: beginExecution(taskDefinition("conversation"), c1.colonist.currentGoal!, freeStart - 2) }),
+      socialOffers: { offers: [], nextOfferSequence: 1 },
+    };
+  }
+
+  it("F1 fixture under ADR-28: a running conversation is not interrupted by a blocked low Purpose and keeps running", () => {
+    const state = withEarlierOfferToZeke(lowPurposeConversationInProgress(6));
+
+    const result = tick(state, 1);
+
+    expectNoInterruptionOrRecommit(result.events);
+    const c1 = result.state.colonists[0]!;
+    expect(c1.colonist.currentGoal?.key).toBe("voluntary:social:conversation:zeke");
+    expect(c1.execution?.taskId).toBe("conversation");
+    expect(c1.execution?.status).toBe("inProgress");
+    expect(c1.colonist.suspendedGoal).toBeNull();
+    expect(c1.suspendedExecution).toBeNull();
+    expect(result.state.socialOffers.offers.filter((o) => o.initiatorId === "c1")).toEqual([]); // no new offer was created
+    validateSimulationState(result.state);
+  });
+
+  /**
+   * c1 holds a NEW pending offer for conversation:zeke in its current slot while the same key is
+   * suspended with a parked conversation execution (its earlier offer was accepted). Nothing
+   * outranks the suspended goal, so this tick's Phase 4/5 resume it: the parked execution moves
+   * back into the current slot under the same key the new offer derives.
+   */
+  function resumedConversationWithNewOffer(offerOverrides: Partial<SocialOffer>): SimulationState {
+    const base = pendingOfferState(7, offerOverrides);
+    const c1 = base.colonists[0]!;
+    const goal = c1.colonist.currentGoal!;
+    const parked = interruptExecution(beginExecution(taskDefinition("conversation"), goal, freeStart - 5));
+    return withRuntime(base, {
+      colonist: withSuspendedGoal(c1.colonist, suspendGoal(goal)),
+      suspendedExecution: parked,
+    });
+  }
+
+  function expectResumedConversationRunning(result: ReturnType<typeof tick>): void {
+    expect(result.events).toContainEqual({ kind: "suspensionResolved", goalKey: "voluntary:social:conversation:zeke" });
+    const c1 = result.state.colonists[0]!;
+    expect(c1.colonist.currentGoal?.key).toBe("voluntary:social:conversation:zeke");
+    expect(c1.colonist.currentGoal?.status).toBe("active");
+    expect(c1.execution?.taskId).toBe("conversation");
+    expect(c1.execution?.status).toBe("inProgress");
+    expect(c1.colonist.suspendedGoal).toBeNull();
+    expect(c1.suspendedExecution).toBeNull();
+  }
+
+  it("F1 guard: a new offer expiring the tick its key's parked execution resumes leaves the resumed execution running", () => {
+    const state = resumedConversationWithNewOffer({ expiresAtTick: freeStart + 1 });
+    expect(() => validateSimulationState(state)).not.toThrow();
+
+    const result = tick(state, 1);
+
+    const offer = result.state.socialOffers.offers[0]!;
+    expect(offer.status).toBe("expired");
+    expect(offer.reason).toBe("timeout");
+    expectResumedConversationRunning(result);
+  });
+
+  it("F1 guard: a new offer double-booked the tick its key's parked execution resumes leaves the resumed execution running", () => {
+    const state = withEarlierOfferToZeke(resumedConversationWithNewOffer({ id: 1 }));
+    expect(() => validateSimulationState(state)).not.toThrow();
+
+    const result = tick(state, 1);
+
+    const offer = result.state.socialOffers.offers.find((o) => o.initiatorId === "c1")!;
+    expect(offer.status).toBe("cancelled");
+    expect(offer.reason).toBe("responderUnavailable");
+    expectResumedConversationRunning(result);
   });
 
   it("identical seed and state reproduce the same offer-response sequence (Issue #120 determinism criterion)", () => {
@@ -1349,11 +1518,12 @@ describe("suspended-pair invariant (review fix 2, 2026-07-10)", () => {
 });
 
 describe("relational memory formation via real ticks (Stage 2 build step 8, ADR-20 D7)", () => {
-  // atrophyPerTick is 0.02/tick (relationships.ts); relationshipChangeSignificance is 15
-  // (config/tuning.ts) — cumulative drift needs ~750 ticks past the first-sighting tick to
-  // cross it. Starting affinity of 50 stays well clear of clamping the whole way.
-  const SIGNIFICANT_TICKS = 800;
-  const NON_SIGNIFICANT_TICKS = 100; // 100 * 0.02 = 2, well below the 15 threshold
+  // atrophyPerTick is 0.02/tick; relationshipChangeSignificance is 15 (config/tuning.ts) —
+  // cumulative drift needs ~750 ticks past the first-sighting tick to cross it. #176 C1: atrophy
+  // starts only once the pair's last interaction (tick 0) is atrophyGraceTicks old, so both runs
+  // cover the grace window first. Starting affinity of 50 stays clear of the −40 floor throughout.
+  const SIGNIFICANT_TICKS = RELATIONSHIP_TUNING.atrophyGraceTicks + 800;
+  const NON_SIGNIFICANT_TICKS = RELATIONSHIP_TUNING.atrophyGraceTicks + 100; // 100 atrophy ticks * 0.02 = 2, well below the 15 threshold
 
   function seededState(): SimulationState {
     const colonist = withNeeds(createColonist("c1", "Maya"), createNeeds());
@@ -1590,7 +1760,7 @@ describe("Stage 2 Slice 8 — Confrontation / In Conflict (design §14)", () => 
       colonistAId: "c1",
       colonistBId: "zeke",
       tick: 0,
-      changeSource: "directConflict",
+      changeSource: "forcedProximityMutualStress", // #176 C1: Hostile with no Confrontation history, so the pair is not refractory
       initiatorId: null,
       responderId: null,
       aTowardBDelta: -50,
@@ -1669,7 +1839,7 @@ describe("Stage 2 Slice 8 — Confrontation / In Conflict (design §14)", () => 
       colonistAId: "c1",
       colonistBId: "zeke",
       tick: 0,
-      changeSource: "directConflict",
+      changeSource: "forcedProximityMutualStress", // #176 C1: Hostile with no Confrontation history, so the pair is not refractory
       initiatorId: null,
       responderId: null,
       aTowardBDelta: -80,
@@ -1698,5 +1868,423 @@ describe("Stage 2 Slice 8 — Confrontation / In Conflict (design §14)", () => 
     expect(a.events).toEqual(b.events);
     expect(a.state.prng).toEqual(b.state.prng);
     expect(a.state.colonists.map((r) => r.inConflictUntilTick)).toEqual(b.state.colonists.map((r) => r.inConflictUntilTick));
+  });
+});
+
+// --- Stage 2 Slice 9 — cross-slice validation sweep (design/stage-2-validation-plan.md §10).
+// Test-only; no prototype/src production module is added or changed by this slice.
+
+const runtimeOf = (state: SimulationState, id: string): ColonistRuntime =>
+  state.colonists.find((r) => r.colonist.identity.id === id)!;
+
+/** Steps one tick at a time and keeps every intermediate result — per-tick deltas must be visible. */
+function stepTicks(initial: SimulationState, ticks: number): readonly ReturnType<typeof tick>[] {
+  const results: ReturnType<typeof tick>[] = [];
+  let state = initial;
+  for (let i = 0; i < ticks; i++) {
+    const result = tick(state, 1);
+    results.push(result);
+    state = result.state;
+  }
+  return results;
+}
+
+/**
+ * Mid-run state: c1 holds a committed Comfort goal toward zeke plus its pending offer, created
+ * "last tick" — the same hand-built shape the Slice 5 block's `pendingOfferState` uses for
+ * Conversation. Comfort's responder eligibility is `ambientState === "stressed"` (ADR-24 D2),
+ * deliberately outside INTERRUPTIBLE_AMBIENT_STATES, so zeke carries genuine stress well above the
+ * threshold; an unstressed zeke declines with responderNotInterruptible and the scenario never
+ * starts. zeke also holds his own valid idlePresence pair so his decision loop stays out of these
+ * tests, and his stress baseline matches his actual stress so no spurious Condition memory forms.
+ */
+function pendingComfortState(seed = 7, offerOverrides: Partial<SocialOffer> = {}, c1Purpose = 0.5): SimulationState {
+  const freeStart = policy.workTicks + policy.restTicks;
+  const base = stateAtTickOfDay(freeStart, { social: { level: 0.45, ticksBelowLow: 0 }, purpose: { level: c1Purpose, ticksBelowLow: 0 } }, seed);
+  const tickNow = base.clock.tick;
+  const goal = commitGoal(
+    {
+      source: "voluntary",
+      tier: 5,
+      key: "voluntary:social:comfort:zeke",
+      baseUrgency: 0.2,
+      relatedColonistId: "zeke",
+      relatedSocialTaskId: "comfort",
+    },
+    "test comfort motivation",
+    tickNow,
+  );
+  const offer: SocialOffer = {
+    id: 0,
+    initiatorId: "c1",
+    responderId: "zeke",
+    action: "comfort",
+    createdAtTick: tickNow,
+    respondableAtTick: tickNow + 1,
+    expiresAtTick: tickNow + 4,
+    status: "pending",
+    resolvedAtTick: null,
+    reason: null,
+    ...offerOverrides,
+  };
+  const zekeGoal = commitGoal({ source: "voluntary", tier: 5, key: "voluntary:idle", baseUrgency: 0.2 }, "test fixture idle", tickNow);
+  // zeke's Social starts below the 1.0 ceiling on purpose: a saturated need would swallow
+  // Comfort's own credit in the clamp and make the crediting assertions vacuously pass.
+  const zekeNeeds = { ...createNeeds(), social: { level: 0.45, ticksBelowLow: 0 }, purpose: { level: 0.5, ticksBelowLow: 0 } } as ReturnType<typeof createNeeds>;
+  const zekeRuntime: ColonistRuntime = {
+    colonist: withStress(withNeeds(withCurrentGoal(createColonist("zeke", "Zeke"), zekeGoal), zekeNeeds), { level: 0.9 }),
+    execution: beginExecution(taskDefinition("idlePresence"), zekeGoal, tickNow),
+    suspendedExecution: null,
+    ...createFreshMemoryBaselines(),
+    stressBaseline: 0.9,
+  };
+  const withGoal = withRuntime(base, { colonist: withCurrentGoal(base.colonists[0]!.colonist, goal) });
+  return {
+    ...withGoal,
+    colonists: [...withGoal.colonists, zekeRuntime].sort((a, b) => (a.colonist.identity.id < b.colonist.identity.id ? -1 : 1)),
+    hasBootstrapped: true,
+    socialOffers: { offers: [offer], nextOfferSequence: 1 },
+  };
+}
+
+/** The same fixture with an unstressed responder — Comfort's stressed-only eligibility then fails. */
+function withCalmResponder(state: SimulationState): SimulationState {
+  return {
+    ...state,
+    colonists: state.colonists.map((rt) =>
+      rt.colonist.identity.id === "zeke" ? { ...rt, colonist: withStress(rt.colonist, { level: 0 }), stressBaseline: 0 } : rt,
+    ),
+  };
+}
+
+describe("Stage 2 Slice 9 — accepted Comfort real-run consequences (validation plan §10)", () => {
+  const reliefEvents = (result: ReturnType<typeof tick>) =>
+    result.events.filter(
+      (e) => e.kind === "stressEvaluated" && e.contributions.some((c) => c.id === "positiveSocialProximity" && c.rawDelta < 0),
+    );
+
+  it("accepts the offer and begins a real comfort execution through the existing offer lifecycle", () => {
+    // seed 7's first draw ≈ 0.0117 < 0.65 (Comfort's own acquainted band) → accepted.
+    const result = tick(pendingComfortState(), 1);
+    const offer = result.state.socialOffers.offers[0]!;
+    expect(offer.status).toBe("accepted");
+    expect(offer.action).toBe("comfort");
+    expect(offer.reason).toBeNull();
+    expect(runtimeOf(result.state, "c1").execution?.taskId).toBe("comfort");
+    expect(result.events.some((e) => e.kind === "executionBegun" && e.taskId === "comfort")).toBe(true);
+  });
+
+  it("applies positiveSocialProximity relief to the recipient only, decomposable in a stressEvaluated event", () => {
+    const steps = stepTicks(pendingComfortState(), 3);
+    // The Comfort participation basis is built from tick-start state (design D12), so the tick
+    // that ACCEPTS the offer cannot yet grant relief — it starts on the first full execution tick.
+    expect(reliefEvents(steps[0]!)).toHaveLength(0);
+    for (const step of [steps[1]!, steps[2]!]) {
+      const withRelief = reliefEvents(step);
+      expect(withRelief).toHaveLength(1); // exactly one of the two colonists — the recipient, not both
+      expect(withRelief[0]!.kind === "stressEvaluated" && withRelief[0]!.contributions).toContainEqual({
+        id: "positiveSocialProximity",
+        rawDelta: -STRESS_TUNING.positiveSocialProximityReliefPerTick,
+      });
+    }
+    // The single relieved colonist is the recipient: zeke's stress falls faster once Comfort is
+    // running than it did on the pre-acceptance tick, on otherwise identical need conditions.
+    const zekeStress = (step: ReturnType<typeof tick>) => runtimeOf(step.state, "zeke").colonist.stress.level;
+    expect(zekeStress(steps[1]!) - zekeStress(steps[2]!)).toBeGreaterThan(0.9 - zekeStress(steps[0]!));
+  });
+
+  it("credits Social to BOTH participants per Comfort's own D7 table, and never credits Purpose", () => {
+    // comfort-assist-protocol v0.4.0 §9 / stage-2-validation-plan.md v0.3.1 §10: an accepted
+    // Comfort credits comfortSocialRestorePerTick to both participants; the "no Social" sentence
+    // in earlier plan drafts was §9's Non-effects row (declined/cancelled/expired only).
+    const social = (state: SimulationState, id: string) => runtimeOf(state, id).colonist.needs.social.level;
+    const purpose = (state: SimulationState, id: string) => runtimeOf(state, id).colonist.needs.purpose.level;
+
+    // Two one-tick runs from the same fixture, differing only in whether the Comfort is accepted:
+    // the calm-responder control fails Comfort's stressed-only eligibility, so it declines and no
+    // Comfort executes. Isolating a single tick keeps both sides free of re-decision noise, and
+    // the difference between them is exactly the credit under test — need decay cancels out.
+    const accepted = pendingComfortState();
+    const declined = withCalmResponder(pendingComfortState());
+    const afterAccepted = tick(accepted, 1);
+    const afterDeclined = tick(declined, 1);
+    expect(afterAccepted.state.socialOffers.offers[0]!.status).toBe("accepted");
+    expect(afterDeclined.state.socialOffers.offers[0]!.status).toBe("declined");
+
+    for (const id of ["c1", "zeke"]) {
+      const withComfort = social(afterAccepted.state, id) - social(accepted, id);
+      const withoutComfort = social(afterDeclined.state, id) - social(declined, id);
+      expect(withoutComfort).toBeLessThan(0); // decay alone
+      expect(withComfort - withoutComfort).toBeCloseTo(TASK_TUNING.comfortSocialRestorePerTick, 9);
+      // Purpose is never credited (ADR-17 D6 / ADR-18 D7): the accepted−declined delta is ~0,
+      // matching the Social pattern — not merely "net Purpose fell" (which decay alone satisfies).
+      const purposeWith = purpose(afterAccepted.state, id) - purpose(accepted, id);
+      const purposeWithout = purpose(afterDeclined.state, id) - purpose(declined, id);
+      expect(purposeWith - purposeWithout).toBeCloseTo(0, 9);
+    }
+  });
+
+  it("a declined Comfort credits no Social and applies decline friction (§9 non-effects / declineWithFriction)", () => {
+    // seed 1's first draw ≈ 0.6271 — below Conversation's 0.55 band it would decline; against
+    // Comfort's higher acquainted band (0.65) it still lands under, so the decline is forced by
+    // making the responder ineligible instead: an unstressed zeke is not a valid Comfort target.
+    const base = withCalmResponder(pendingComfortState(1));
+    const socialBefore = { c1: runtimeOf(base, "c1").colonist.needs.social.level, zeke: runtimeOf(base, "zeke").colonist.needs.social.level };
+    const result = tick(base, 1);
+    const offer = result.state.socialOffers.offers[0]!;
+    expect(offer.status).toBe("declined");
+    expect(offer.reason).toBe("responderNotInterruptible");
+    expect(runtimeOf(result.state, "c1").execution?.taskId).not.toBe("comfort");
+    expect(runtimeOf(result.state, "c1").colonist.needs.social.level).toBeLessThan(socialBefore.c1);
+    expect(runtimeOf(result.state, "zeke").colonist.needs.social.level).toBeLessThan(socialBefore.zeke);
+    // Decline friction only — never Comfort's positive mutualSupportCrisis delta.
+    expect(perspective(result.state.relationships, "c1", "zeke").affinity).toBeLessThan(0);
+    expect(perspective(result.state.relationships, "zeke", "c1").affinity).toBeLessThan(0);
+  });
+
+  it("a cancelled Comfort restores no Social and moves affinity zero (initiatorUnavailable)", () => {
+    // Distinct from declineWithFriction: tick.ts's cancelled path never calls applyInteraction.
+    const base = pendingComfortState(7);
+    const withoutGoal = {
+      ...base,
+      colonists: base.colonists.map((rt) =>
+        rt.colonist.identity.id === "c1" ? { ...rt, colonist: withCurrentGoal(rt.colonist, null) } : rt,
+      ),
+    };
+    const socialBefore = {
+      c1: runtimeOf(withoutGoal, "c1").colonist.needs.social.level,
+      zeke: runtimeOf(withoutGoal, "zeke").colonist.needs.social.level,
+    };
+    const affinityBefore = {
+      c1: perspective(withoutGoal.relationships, "c1", "zeke").affinity,
+      zeke: perspective(withoutGoal.relationships, "zeke", "c1").affinity,
+    };
+    const result = tick(withoutGoal, 1);
+    const offer = result.state.socialOffers.offers[0]!;
+    expect(offer.status).toBe("cancelled");
+    expect(offer.reason).toBe("initiatorUnavailable");
+    expect(runtimeOf(result.state, "c1").execution?.taskId).not.toBe("comfort");
+    expect(runtimeOf(result.state, "c1").colonist.needs.social.level).toBeLessThan(socialBefore.c1);
+    expect(runtimeOf(result.state, "zeke").colonist.needs.social.level).toBeLessThan(socialBefore.zeke);
+    expect(perspective(result.state.relationships, "c1", "zeke").affinity).toBe(affinityBefore.c1);
+    expect(perspective(result.state.relationships, "zeke", "c1").affinity).toBe(affinityBefore.zeke);
+  });
+
+  it("an expired Comfort restores no Social and moves affinity zero (timeout)", () => {
+    // Distinct from declineWithFriction: tick.ts's expired path never calls applyInteraction.
+    const base = pendingComfortState(7);
+    const suspended = suspendGoal(base.colonists.find((r) => r.colonist.identity.id === "c1")!.colonist.currentGoal!);
+    const state: SimulationState = {
+      ...base,
+      colonists: base.colonists.map((rt) =>
+        rt.colonist.identity.id === "c1"
+          ? { ...rt, colonist: withSuspendedGoal(withCurrentGoal(rt.colonist, null), suspended) }
+          : rt,
+      ),
+      socialOffers: {
+        offers: [{ ...base.socialOffers.offers[0]!, expiresAtTick: base.clock.tick + 1 }],
+        nextOfferSequence: 1,
+      },
+    };
+    const socialBefore = {
+      c1: runtimeOf(state, "c1").colonist.needs.social.level,
+      zeke: runtimeOf(state, "zeke").colonist.needs.social.level,
+    };
+    const affinityBefore = {
+      c1: perspective(state.relationships, "c1", "zeke").affinity,
+      zeke: perspective(state.relationships, "zeke", "c1").affinity,
+    };
+    const result = tick(state, 1);
+    const offer = result.state.socialOffers.offers[0]!;
+    expect(offer.status).toBe("expired");
+    expect(offer.reason).toBe("timeout");
+    expect(runtimeOf(result.state, "c1").colonist.suspendedGoal).toBeNull();
+    expect(runtimeOf(result.state, "c1").colonist.needs.social.level).toBeLessThan(socialBefore.c1);
+    expect(runtimeOf(result.state, "zeke").colonist.needs.social.level).toBeLessThan(socialBefore.zeke);
+    expect(perspective(result.state.relationships, "c1", "zeke").affinity).toBe(affinityBefore.c1);
+    expect(perspective(result.state.relationships, "zeke", "c1").affinity).toBe(affinityBefore.zeke);
+  });
+
+  it("a Comfort sustained through the free period reaches ADR-16 relational-memory significance (#193 / ADR-28)", () => {
+    // §10 asks that an accepted Comfort form a relational memory "when ADR-16's significance
+    // criteria are met". Stage 2 (Slice 9) recorded that it did not: the Comfort ended after 333
+    // ticks at affinity 13.32. design/blocked-candidate-interruption.md §6.2 showed why: c1's
+    // Purpose starts at 0.5, decays 0.0003/tick and crosses its low threshold (0.4) after ~333
+    // ticks, and the blocked tier-4 lowNeed:purpose candidate (no serving task) then interrupted the
+    // tier-5 Comfort. Under ADR-28 a blocked candidate interrupts nothing, so the Comfort runs the
+    // whole free period: comfortAffinityDeltaPerTick 0.04 × 479 ticks ≈ 19.16 ≥ 15. No tuning change.
+    const steps = stepTicks(pendingComfortState(), policy.freeTicks);
+    const comfortTicks = steps.filter((s) => runtimeOf(s.state, "c1").execution?.taskId === "comfort").length;
+    expect(comfortTicks).toBe(policy.freeTicks - 1); // every tick after acceptance
+    expect(steps.some((s) => s.events.some((e) => e.kind === "higherPriorityCondition"))).toBe(false);
+
+    const affinity = perspective(steps[steps.length - 1]!.state.relationships, "c1", "zeke").affinity;
+    expect(affinity).toBeGreaterThan(0); // positive and both-directional, as D7's table requires
+    expect(perspective(steps[steps.length - 1]!.state.relationships, "zeke", "c1").affinity).toBeGreaterThan(0);
+    expect(affinity).toBeGreaterThanOrEqual(MEMORY_TUNING.relationshipChangeSignificance);
+    expect(affinity).toBeCloseTo(19.16, 6); // = the pre-#193 build's own Purpose-0.9 result (design §6.2)
+    expect(steps.some((s) => s.events.some((e) => e.kind === "memoryFormed" && e.memoryType === "relational"))).toBe(true);
+  });
+
+  it("counterfactual: the same Comfort with c1's Purpose starting high (never low) gives the identical result, so Purpose no longer decides it (#193 §6.2)", () => {
+    // On main before ADR-28 this pair differed (Purpose 0.5: 333 ticks / 13.32 / no memory;
+    // Purpose 0.9: 479 / 19.16 / memory). Under ADR-28 the Purpose variable has no effect.
+    const summary = (purpose: number) => {
+      const steps = stepTicks(pendingComfortState(7, {}, purpose), policy.freeTicks);
+      return {
+        comfortTicks: steps.filter((s) => runtimeOf(s.state, "c1").execution?.taskId === "comfort").length,
+        affinity: perspective(steps[steps.length - 1]!.state.relationships, "c1", "zeke").affinity,
+        relationalMemory: steps.some((s) => s.events.some((e) => e.kind === "memoryFormed" && e.memoryType === "relational")),
+      };
+    };
+    expect(summary(0.5)).toEqual(summary(0.9));
+  });
+
+  it("completes the accepted Comfort at the free-period boundary with a completion event and cleared comfort goal/execution", () => {
+    // Park an already-accepted Comfort on the last free tick so hunger decay cannot preempt it,
+    // then cross the free→work boundary and assert completion — not merely that comfort stayed
+    // active for most of a long free-period sample.
+    const accepted = tick(pendingComfortState(), 1).state;
+    expect(runtimeOf(accepted, "c1").execution?.taskId).toBe("comfort");
+    const lastFreeTick = policy.workTicks + policy.restTicks + policy.freeTicks - 1;
+    const poised: SimulationState = { ...accepted, clock: advance(createClock(), lastFreeTick) };
+    const result = tick(poised, 1);
+    expect(result.events).toContainEqual({
+      kind: "completion",
+      goalKey: "voluntary:social:comfort:zeke",
+      taskId: "comfort",
+    });
+    expect(runtimeOf(result.state, "c1").execution?.taskId).not.toBe("comfort");
+    expect(runtimeOf(result.state, "c1").colonist.currentGoal?.key).not.toBe("voluntary:social:comfort:zeke");
+  });
+
+  it("rejects a second Comfort claim on the same recipient through a real tick (ADR-24 Invariant 12)", () => {
+    // Admission side: with c1's Comfort already in progress, a second pending Comfort offer
+    // naming zeke is declined by Phase 6's D11.5(a) claimed-recipient guard, and the produced
+    // state still satisfies the invariant.
+    const accepted = tick(pendingComfortState(), 1).state;
+    const maya = { id: "ada", name: "Ada", skills: [] as readonly string[], baseTraits: [] as readonly TraitId[] };
+    const withThird = withOthers(accepted, [maya]);
+    const thirdGoal = commitGoal(
+      { source: "voluntary", tier: 5, key: "voluntary:social:comfort:zeke", baseUrgency: 0.2, relatedColonistId: "zeke", relatedSocialTaskId: "comfort" },
+      "second comforter",
+      accepted.clock.tick,
+    );
+    const contested: SimulationState = {
+      ...withThird,
+      colonists: withThird.colonists.map((rt) =>
+        rt.colonist.identity.id === "ada" ? { ...rt, colonist: withCurrentGoal(rt.colonist, thirdGoal) } : rt,
+      ),
+      socialOffers: {
+        offers: [
+          ...accepted.socialOffers.offers,
+          {
+            id: accepted.socialOffers.nextOfferSequence,
+            initiatorId: "ada",
+            responderId: "zeke",
+            action: "comfort",
+            createdAtTick: accepted.clock.tick,
+            respondableAtTick: accepted.clock.tick + 1,
+            expiresAtTick: accepted.clock.tick + 4,
+            status: "pending",
+            resolvedAtTick: null,
+            reason: null,
+          },
+        ],
+        nextOfferSequence: accepted.socialOffers.nextOfferSequence + 1,
+      },
+    };
+    const result = tick(contested, 1);
+    const second = result.state.socialOffers.offers.find((o) => o.initiatorId === "ada")!;
+    expect(second.status).toBe("declined");
+    expect(second.reason).toBe("responderNotInterruptible");
+    expect(() => validateSimulationState(result.state)).not.toThrow();
+
+    // State side: a hand-forced double claim is rejected at tick()'s own input boundary, not
+    // only by the direct unit call in comfortParticipation.test.ts.
+    const doubleClaim: SimulationState = {
+      ...contested,
+      colonists: contested.colonists.map((rt) =>
+        rt.colonist.identity.id === "ada"
+          ? { ...rt, execution: beginExecution(taskDefinition("comfort"), thirdGoal, contested.clock.tick) }
+          : rt,
+      ),
+    };
+    expect(() => tick(doubleClaim, 1)).toThrow(/ADR-24 Invariant 12/);
+  });
+});
+
+describe("Stage 2 Slice 9 — Socializing ambient is reachable through real execution (validation plan §10)", () => {
+  const ambientOf = (state: SimulationState, id: string) =>
+    inspect(state).colonists.find((c) => c.identity.id === id)!.ambientState;
+
+  /**
+   * The accepted-offer fixture pattern from the Slice 5 block, rebuilt at this scope: a committed
+   * conversation goal toward zeke with its pending, respondable-next-tick offer. seed 7's first
+   * draw ≈ 0.0117 clears the acquainted acceptance band, so the tick under test genuinely begins
+   * the execution rather than hand-installing one.
+   */
+  function pendingConversationState(): SimulationState {
+    const freeStart = policy.workTicks + policy.restTicks;
+    const base = stateAtTickOfDay(freeStart, { social: { level: 0.45, ticksBelowLow: 0 }, purpose: { level: 0.5, ticksBelowLow: 0 } }, 7);
+    const tickNow = base.clock.tick;
+    const goal = commitGoal(
+      { source: "voluntary", tier: 5, key: "voluntary:social:conversation:zeke", baseUrgency: 0.2, relatedColonistId: "zeke", relatedSocialTaskId: "conversation" },
+      "test offer motivation",
+      tickNow,
+    );
+    const zekeGoal = commitGoal({ source: "voluntary", tier: 5, key: "voluntary:idle", baseUrgency: 0.2 }, "test fixture idle", tickNow);
+    const zekeRuntime: ColonistRuntime = {
+      colonist: withCurrentGoal(createColonist("zeke", "Zeke"), zekeGoal),
+      execution: beginExecution(taskDefinition("idlePresence"), zekeGoal, tickNow),
+      suspendedExecution: null,
+      ...createFreshMemoryBaselines(),
+    };
+    const withGoal = withRuntime(base, { colonist: withCurrentGoal(base.colonists[0]!.colonist, goal) });
+    return {
+      ...withGoal,
+      colonists: [...withGoal.colonists, zekeRuntime].sort((a, b) => (a.colonist.identity.id < b.colonist.identity.id ? -1 : 1)),
+      hasBootstrapped: true,
+      socialOffers: {
+        offers: [
+          {
+            id: 0,
+            initiatorId: "c1",
+            responderId: "zeke",
+            action: "conversation",
+            createdAtTick: tickNow,
+            respondableAtTick: tickNow + 1,
+            expiresAtTick: tickNow + 4,
+            status: "pending",
+            resolvedAtTick: null,
+            reason: null,
+          },
+        ],
+        nextOfferSequence: 1,
+      },
+    };
+  }
+
+  it("an accepted Conversation offer leaves the initiator reading as socializing in the inspector", () => {
+    const result = tick(pendingConversationState(), 1);
+    expect(result.state.socialOffers.offers[0]!.status).toBe("accepted");
+    expect(runtimeOf(result.state, "c1").execution?.taskId).toBe("conversation");
+    expect(ambientOf(result.state, "c1")).toBe("socializing");
+  });
+
+  it("an in-progress Shared Downtime execution reads as socializing after a real tick", () => {
+    const result = tick(socialExecutionState("sharedDowntime"), 1);
+    expect(runtimeOf(result.state, "c1").execution?.taskId).toBe("sharedDowntime");
+    expect(ambientOf(result.state, "c1")).toBe("socializing");
+  });
+
+  it("an executing comforter reads as socializing; the stressed recipient still reads as stressed", () => {
+    // ambientStateFor gives the stress overlay precedence over the task mapping, so Comfort's
+    // recipient — stressed by construction, that is Comfort's own eligibility rule — keeps
+    // reading "stressed". The comforter is the participant whose socializing state is observable.
+    const state = tick(pendingComfortState(), 1).state;
+    expect(runtimeOf(state, "c1").execution?.taskId).toBe("comfort");
+    expect(ambientOf(state, "c1")).toBe("socializing");
+    expect(ambientOf(state, "zeke")).toBe("stressed");
   });
 });

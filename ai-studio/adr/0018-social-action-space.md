@@ -2,6 +2,7 @@
 
 **Status:** Accepted (architecture review 2026-07-09 — approved with three clarifying revisions applied: Assist voluntariness, Confrontation repair path, Shared Meal need scope)
 **Date:** 2026-07-09
+**Amended by:** ADR-26 (D6) — Hostility cool-off: a time-based return to Tense, capped at −40 (Accepted 2026-12-25, issue #176)
 **Phase:** Phase 3 — first artifact (parallel with ADR-17, per Phase 2 freeze entry condition 1; ADR-17 Accepted 2026-07-09)
 **Governed by:** design/phase-2-architecture-freeze.md v1.0.0 (locked decisions 15, 21, 24–27, 29 bind this ADR); ADR-01, ADR-05, ADR-08, ADR-10, ADR-12, ADR-14, ADR-16 (Accepted); ADR-17 (Accepted); design/needs-system.md v0.2.0; design/decision-loop.md v0.1.0; design/personality-traits.md v0.1.0; design/memory-system.md v0.2.0; design/colonist-agent-model.md v0.2.0
 **This ADR does not contain:** implementation, algorithms, formulas, numeric values, durations, proximity ranges, animation design, or UI. It decides the conceptual social action architecture — the vocabulary and rules within which those are later set.

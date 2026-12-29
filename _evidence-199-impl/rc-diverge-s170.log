@@ -1,0 +1,6 @@
+cmd: bash ../_evidence-199-impl/redact.sh bun ../_evidence-199-impl/rc-diverge.script.ts s170
+cwd: <wt>/prototype
+start: 2026-12-27T23:28:41+0700
+end: 2026-12-27T23:28:51+0700
+exit: 0
+stdout+stderr: rc-diverge-s170.jsonl

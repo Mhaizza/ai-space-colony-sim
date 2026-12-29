@@ -1,8 +1,8 @@
 # Decision Loop
 
-**Version:** 0.1.0
+**Version:** 0.3.0 (2026-12-27: §2 trigger 6 and §10 amended per ADR-30, #199; Tier 3 change. Earlier: 0.2.0, 2026-12-25: §2 triggers 2 and 6 and DQ-D5 amended per ADR-28, #193; Tier 3 change)
 **Phase:** Phase 2 — Design
-**Authority:** ADR-01 (governing priority architecture), ADR-02, ADR-05, ADR-07, ADR-08, ADR-09, ADR-10, ADR-11, ADR-12, ADR-14, ADR-15, ADR-16 (Accepted); design/colonist-agent-model.md v0.2.0, design/needs-system.md v0.2.0, design/personality-traits.md v0.1.0, design/goal-system.md v0.1.0, design/memory-system.md v0.2.0 (Approved); ai-studio/meetings/2026-07-09-decision-loop-scope.md (card scope); ai-studio/reviews/2026-07-09-adr-05-behavioral-repertoire-confirmation.md; ai-studio/reviews/2026-07-09-adr-16-visibility-clarification.md
+**Authority:** ADR-01 (governing priority architecture), ADR-02, ADR-28 (actionable interruption rule, Accepted 2026-12-25; amended by ADR-30 2026-12-27), ADR-30 (a critical need runs to its completion point, Accepted 2026-12-27), ADR-05, ADR-07, ADR-08, ADR-09, ADR-10, ADR-11, ADR-12, ADR-14, ADR-15, ADR-16 (Accepted); design/colonist-agent-model.md v0.2.0, design/needs-system.md v0.2.0, design/personality-traits.md v0.1.0, design/goal-system.md v0.1.0, design/memory-system.md v0.2.0 (Approved); ai-studio/meetings/2026-07-09-decision-loop-scope.md (card scope); ai-studio/reviews/2026-07-09-adr-05-behavioral-repertoire-confirmation.md; ai-studio/reviews/2026-07-09-adr-16-visibility-clarification.md
 **Scope:** The complete conceptual decision loop of a colonist — how state becomes behavior. Owns task resolution, stress dynamics, and weight composition per the card scope.
 **Gates:** ADR-17 gates all numeric content; ADR-18 gates all social action vocabulary. Both gates are honored throughout: this document defines structure, never values, and treats social actions as an abstract class.
 
@@ -57,11 +57,11 @@ Perceive → Generate → Filter → Select → Resolve → Commit → Execute
 **Re-decision is condition-triggered, never clock-triggered** (ADR-02). The loop re-enters only when one of these occurs:
 
 1. Task or goal completion
-2. A higher-priority condition appears (interruption — the active goal suspends, goal-system.md lifecycle)
+2. A higher-priority condition appears (interruption — the active goal suspends, goal-system.md lifecycle) — a candidate of a higher tier exists that is **actionable** (§3's definition), or is a tier-1 survival candidate (tier 1 is never filtered by actionability, ADR-01). A blocked tier 2–4 candidate does not interrupt; it becomes a trigger on the tick it becomes actionable (ADR-28).
 3. Blockage — the current task's preconditions fail
 4. A need threshold crossing (low or critical) that generates a new candidate
 5. A shift boundary condition (duration elapsed AND not in a safety-critical task — ADR-02)
-6. Resolution of the condition that caused a suspension (re-decision with the suspended goal as default candidate)
+6. Resolution of the condition that caused a suspension (re-decision with the suspended goal as default candidate) — the current goal is not a critical-need goal that is active with its execution in progress (it has completed at its satisfaction point, is blocked, or has no execution), **and** no candidate of a higher tier than the suspended goal remains that is actionable or tier 1 (the same test as trigger 2, ADR-28). A critical-need goal is never ended by its need merely leaving the critical band (ADR-30).
 
 Between triggers, the colonist continues their current task. This **commitment stickiness** is deliberate: it is the structural answer to goal-system.md Risk 3 (oscillation). A colonist does not re-litigate their commitment every tick; they re-decide when something *happens*.
 
@@ -197,7 +197,7 @@ Stress is the colonist's load — an emergent condition, not a need (needs-syste
 
 **What memory keys on** *(DQ-M2, conceptual resolution)*: a memory's influence activates when the current decision context *matches* the memory's content. Three match dimensions, one per relevant memory type:
 
-- **Person-match** — the remembered colonist is involved in or near the candidate (Relational memories → affinity-adjacent weights)
+- **Person-match** — the remembered colonist is involved in or near the candidate (Relational memories → affinity-adjacent weights) *(implemented by #170 for social voluntary candidates — those carrying the related colonist — per ADR-18 D9; see `design/relational-memory-influence.md`)*
 - **Resource/need-kind match** — the candidate concerns the remembered scarcity's domain (Deprivation memories → security-leaning weights)
 - **Situation-kind match** — current conditions resemble the remembered event's conditions: workload pattern, crisis character, environment state (Crisis and Condition memories → stress accumulation, Safety inputs, trait-modifier expression)
 
@@ -230,7 +230,7 @@ One pass of the loop produces exactly three things:
 2. **Behavior** — the task's execution as observable action: one of the seven ambient states (per the 2026-07-09 ADR-05 confirmation, a fixed vocabulary), with the movement and posture textures that carry trait, stress, and Purpose legibility.
 3. **A record, when significant** — a decision-log entry (ADR-14's significance criteria) carrying the committed motivation and the decomposed causes. Routine on-schedule behavior is not logged (ADR-14's exclusions stand).
 
-**Completion criteria per goal category** *(resolves goal-system.md DQ-G5 conceptually)*: survival goals complete when the condition resolves; need goals when the need is restored past its satisfaction point (value ADR-17); assignment goals at the shift boundary condition (ADR-02); voluntary goals are opportunity-bounded — they end when the free period does, when the opportunity passes, or at any re-decision where their motivation has faded. No goal completes on a clock value.
+**Completion criteria per goal category** *(resolves goal-system.md DQ-G5 conceptually)*: survival goals complete when the condition resolves; need goals when the need is restored past its satisfaction point (value ADR-17); assignment goals at the shift boundary condition (ADR-02); voluntary goals are opportunity-bounded — they end when the free period does, when the opportunity passes, or at any re-decision where their motivation has faded. No goal completes on a clock value. A critical-need goal that interrupted another goal completes at its satisfaction point like any need goal; the interrupted goal resumes after that completion or after the critical-need goal is blocked (ADR-30).
 
 ---
 
@@ -293,7 +293,7 @@ This document holds the numbers gate, but the composition structure exerts gravi
 **DQ-D2 — Perceptual bounds** *(→ prototype, with engineering input)*: the exact spatial definition of "nearby" — module + adjacency is the conceptual commitment; the operational boundary is not.
 **DQ-D3 — Deterministic tie-break ordering** *(→ engineering specification)*: the fixed, stable ordering criterion for exact-tie candidates. Its content is free; its determinism is not.
 **DQ-D4 — Concrete task lists per class** *(→ engineering/content design, per class gates)*: the five classes are closed; their members are content. Social-class members are wholly ADR-18.
-**DQ-D5 — Retry pacing under blockage** *(→ prototype)*: how persistently a blocked goal re-checks, and the Blocked state's onset timing.
+**DQ-D5 — Retry pacing under blockage** *(→ prototype)*: how persistently a blocked goal re-checks, and the Blocked state's onset timing. *First half answered for interruption by ADR-28 (#193, 2026-12-25): a blocked tier 2–4 candidate is re-checked every tick for actionability, without a re-decision; it re-decides when it becomes actionable. The second half (Blocked-state onset, and any player-visible signal for a starving colonist who keeps working) stays open.*
 **DQ-D6 — Place as a memory match dimension** *(→ prototype; pairs with memory-system DQ-M2's residue)*: whether location matters independently of situation-kind.
 **DQ-D7 — Materiality operationalization** *(→ prototype; carries memory-system DQ-M3)*: where the counterfactual-relevance line sits in practice.
 **DQ-D8 — Goal stack depth bound** *(→ prototype; closes goal-system DQ-G2's remainder)*: the stack's structure is resolved (§10); its size is a number, and numbers are gated.
@@ -309,6 +309,8 @@ This document holds the numbers gate, but the composition structure exerts gravi
 | Within-tier selection is weighted, seeded-stochastic (one mechanism, tiers 2–5) | ADR-10's "probability weight modifiers" and ADR-01's tier-5 "probability" language are the accepted architecture's own vocabulary; argmax would collapse tendencies into rules and make identical states perfectly predictable — scripted character by arithmetic. Principle 7 is satisfied by the save-seeded PRNG (its own canonical mechanism), not by eliminating chance | Strict argmax (traits become thresholds; colonists become deterministic automata); per-tier bespoke selection rules (violates Systems Over Scripts); unseeded randomness (violates Principle 7 outright) |
 | Colonists perceive other colonists at Tier 1 only — "a colonist knows what the player can see" | Preserves the no-internal-access boundary (colonist-agent-model), keeps agent knowledge and player knowledge symmetric (legibility: the player can always reconstruct what a colonist could know), and makes witnessing spatially meaningful for memory formation | Full mutual state access (hidden coupling; ordering dependencies; breaks architecture-philosophy §3); no social perception at all (covering behavior and conflict response become impossible without scripts) |
 | Crisis stage labels excluded from the snapshot; colonists respond to conditions | ADR-15's stages are a detection and player-signaling layer; a colonist reacting to "Stage 3" rather than to the failing oxygen system would be reading the UI — the exact inversion of Simulation First | Stage labels as colonist inputs (colonists respond to an abstraction built for the player; violates Principle 1's spirit and reintroduces clock-trigger-like indirection) |
+| Triggers 2 and 6 count only an actionable or tier-1 higher-priority candidate (ADR-28, #193, v0.2.0) | §3 already lets only an actionable candidate win a decision, so an interruption for a blocked one is a re-decision that cannot change the outcome; counting it re-decided every tick a blocked need persisted (food-out churn, #193) and kept a suspended goal parked behind a candidate no one could act on | Retry pacing (a clock-triggered re-decision, ruled out by §2); counting blocked candidates for interruption only (leaves a suspended goal parked behind a blocked one); see ADR-28 options A–D |
+| Trigger 6 does not end an active, in-progress critical-need goal (ADR-30, #199, v0.3.0) | A critical need that left the critical band was resumed away from after a few ticks, so the colonist ate or slept in fragments and re-entered the band; the goal now runs to its satisfaction point, or until blocked | See ADR-30 for the options evaluated |
 | Re-decision is condition-triggered from a closed six-trigger list; commitment persists between triggers | ADR-02's condition-triggered architecture applied to cognition; stickiness is the structural anti-oscillation answer (goal-system Risk 3); a closed trigger list keeps re-decision auditable | Continuous per-tick re-decision (oscillation; performance; commitments become meaningless); clock-scheduled re-decision (violates ADR-02) |
 | Modifiers bound, never veto (composition constraint 2) | A modifier that can zero or guarantee an outcome is a script with extra steps; ADR-12's own language is probabilistic ("refusal probability increase"); bounded influence keeps every behavior traceable to a weighing rather than a rule | Hard vetoes (Fractured = automatic refusal — scripted); guarantee thresholds (weight past X = certain — argmax smuggled back in) |
 | Trait conflicts compose as independent opposing tilts; no arbitration meta-rule (resolves DQ-T6) | A person under tension is the truthful output of conflicting tendencies; an arbitration rule would decide *for* the colonist which trait "really" governs — flattening exactly the characters worth watching. Decomposability makes the tension legible | Dominance ordering between traits (arbitrary; unexplainable); trait-pair special cases (scripts; combinatorial content burden) |
@@ -320,7 +322,7 @@ This document holds the numbers gate, but the composition structure exerts gravi
 ## 16. Kanban Update
 
 **Card:** [Phase 2] Design Decision Loop
-**Status:** Review — Human Approval Required (Tier 3 design document; capstone of the Phase 2 conceptual set)
+**Status:** Merged to `main` 2026-07-09 (`ed11938`, direct commit, no PR) and frozen with the Phase 2 set by `design/phase-2-architecture-freeze.md` v1.0.0. No separate Human approval record found; later approved documents treat it as approved (`design/ai-behavior-specification.md` v0.2.0, Approved 2026-07-10, counts it among "the six approved Phase 2 documents").
 
 **Completed:**
 - ✅ design/decision-loop.md — complete conceptual decision loop within the card scope (ai-studio/meetings/2026-07-09-decision-loop-scope.md); all three assigned ownerships delivered (task resolution §5, stress dynamics §7, weight composition §6); both gates (ADR-17 numeric, ADR-18 social) held throughout

@@ -6,8 +6,20 @@ export const RESERVED_ROLE_SLUG = "human-owner";
 export const ROLE_SLUGS_RELATIVE_PATH = "ai-studio/roles/role-slugs.json";
 
 /**
+ * Locale-independent ordering (UTF-16 code units). `localeCompare` follows the
+ * machine's default locale, so e.g. th-TH and en-US order
+ * "gameplay-engineer" / "game-systems-designer" differently and the
+ * checked-in manifest drifted depending on where it was generated.
+ */
+export function compareRoleSlugs(left, right) {
+  if (left < right) return -1;
+  if (left > right) return 1;
+  return 0;
+}
+
+/**
  * Derive the closed RoleSlug set from governed role files plus the reserved
- * human-owner entry. Sorted for deterministic output.
+ * human-owner entry. Sorted for deterministic output on every machine.
  */
 export function collectRoleSlugs(rolesRoot) {
   const slugs = new Set([RESERVED_ROLE_SLUG]);
@@ -25,7 +37,7 @@ export function collectRoleSlugs(rolesRoot) {
   }
 
   walk(rolesRoot);
-  return [...slugs].sort((left, right) => left.localeCompare(right));
+  return [...slugs].sort(compareRoleSlugs);
 }
 
 export function formatRoleSlugsManifest(slugs) {

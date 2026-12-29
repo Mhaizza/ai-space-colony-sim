@@ -5,7 +5,22 @@
 import { describe, expect, it } from "vitest";
 import { continueRun, demoRun, runCli, verifySaveReplay } from "./main.js";
 import { createInitialState, run } from "./simulation/run.js";
-import { serialize } from "./core/serialization.js";
+import { deserialize, serialize } from "./core/serialization.js";
+import { advance, createClock } from "./core/clock.js";
+import { createPrng } from "./core/prng.js";
+import { createColonist, withCurrentGoal, withNeeds, withStress } from "./colonist/colonist.js";
+import { createNeeds } from "./colonist/needs.js";
+import { applyInteraction, createRelationshipStore, pairView, perspective } from "./colonist/relationships.js";
+import { commitGoal } from "./decision/goals.js";
+import { beginExecution } from "./task/execution.js";
+import { taskDefinition } from "./task/tasks.js";
+import { createDefaultPolicy } from "./world/policy.js";
+import { createWorld } from "./world/world.js";
+import { CONFLICT_TUNING, MEMORY_TUNING, RELATIONSHIP_TUNING, TASK_TUNING } from "./config/tuning.js";
+import { createFreshMemoryBaselines, tick, type ColonistRuntime, type SimulationState } from "./simulation/tick.js";
+import type { MemoryEntry } from "./colonist/memory.js";
+import { verifyReplay } from "./replay/replay.js";
+import { createDecisionLog, createEventLog } from "./records/logs.js";
 
 describe("deterministic run from seed", () => {
   it("the same seed and tick count produce an identical result, including the save string", () => {
@@ -133,5 +148,647 @@ describe("input rejection", () => {
     expect(() => runCli(["run", "--seed"])).toThrow();
     expect(() => runCli(["run", "seed", "1"])).toThrow();
     expect(() => runCli(["run", "--ticks", "10"])).toThrow(/--seed/);
+  });
+});
+
+// --- Stage 2 Slice 9 — cross-slice validation sweep (design/stage-2-validation-plan.md §4/§5).
+// Test-only; no prototype/src production module is added or changed by this slice.
+
+const ZEKE = { id: "zeke", name: "Zeke", skills: [] as readonly string[], baseTraits: [] as const };
+const ADA = { id: "ada", name: "Ada", skills: [] as readonly string[], baseTraits: [] as const };
+const FREE_START = createDefaultPolicy().workTicks + createDefaultPolicy().restTicks;
+
+const runtimeOf = (state: SimulationState, id: string): ColonistRuntime =>
+  state.colonists.find((r) => r.colonist.identity.id === id)!;
+
+function patchColonist(state: SimulationState, id: string, patch: Partial<ColonistRuntime>): SimulationState {
+  return {
+    ...state,
+    colonists: state.colonists.map((rt) => (rt.colonist.identity.id === id ? { ...rt, ...patch } : rt)),
+  };
+}
+
+/** Two fully simulated colonists parked at the start of the free period, ready to be posed mid-action. */
+function freeStartPair(seed: number): SimulationState {
+  const base = createInitialState(seed, "c1", "Maya", [], [], [ZEKE]);
+  const posed = patchColonist(base, "c1", {
+    colonist: withNeeds(runtimeOf(base, "c1").colonist, {
+      ...createNeeds(),
+      social: { level: 0.45, ticksBelowLow: 0 },
+      purpose: { level: 0.5, ticksBelowLow: 0 },
+    } as ReturnType<typeof createNeeds>),
+  });
+  return { ...posed, clock: advance(createClock(), FREE_START), hasBootstrapped: true };
+}
+
+/** Gives zeke his own valid, non-interfering pair so these fixtures test one action at a time. */
+function withIdleZeke(state: SimulationState, stressLevel = 0): SimulationState {
+  const t = state.clock.tick;
+  const zekeGoal = commitGoal({ source: "voluntary", tier: 5, key: "voluntary:idle", baseUrgency: 0.2 }, "fixture idle", t);
+  const zeke = runtimeOf(state, "zeke").colonist;
+  const needs = { ...createNeeds(), social: { level: 0.45, ticksBelowLow: 0 }, purpose: { level: 0.5, ticksBelowLow: 0 } } as ReturnType<typeof createNeeds>;
+  return patchColonist(state, "zeke", {
+    colonist: withStress(withNeeds(withCurrentGoal(zeke, zekeGoal), needs), { level: stressLevel }),
+    execution: beginExecution(taskDefinition("idlePresence"), zekeGoal, t),
+    stressBaseline: stressLevel,
+  });
+}
+
+/**
+ * §4 / v0.3.1 assertion shape for a save taken mid-action: continuing from a mid-run save must
+ * land where an uninterrupted run of the same total length lands. Both sides go through
+ * `continueRun`, so the only difference is the extra serialize/deserialize round trip at
+ * `splitAt`.
+ */
+function continuationParity(state: SimulationState, splitAt: number, total: number) {
+  const save = serialize(state);
+  const uninterrupted = continueRun(save, total);
+  const midpoint = continueRun(save, splitAt);
+  const continued = continueRun(midpoint.save, total - splitAt);
+  return { uninterrupted, midpoint, continued };
+}
+
+/**
+ * Plan §4 assertion shape: summary equality, decoded-state equality, replay match, and — restored
+ * now that issue #163's encoding defect is fixed — literal `continued.save === uninterrupted.save`.
+ */
+function expectSameContinuedState(parity: ReturnType<typeof continuationParity>): void {
+  expect(parity.continued.summary).toEqual(parity.uninterrupted.summary);
+  expect(deserialize(parity.continued.save)).toEqual(deserialize(parity.uninterrupted.save));
+  expect(parity.continued.replay.kind).toBe("match");
+  expect(parity.uninterrupted.replay.kind).toBe("match");
+  // §4 v0.3.1 asked for this comparison to come back once #163 was fixed: the extra
+  // serialize/deserialize round trip at `splitAt` must not change a single byte of the save.
+  expect(parity.continued.save).toBe(parity.uninterrupted.save);
+}
+
+describe("Stage 2 Slice 9 — save/load continuation from a mid-action save (validation plan §4)", () => {
+  it("continues identically from a save taken mid-pending social offer at the respondable boundary", () => {
+    // §4 save point 1: "respondable but not yet resolved". Hand-posed so clock.tick already
+    // equals respondableAtTick while status is still pending — a state a completed tick cannot
+    // leave behind (that tick would resolve the offer), which is exactly the mid-action seam.
+    const base = withIdleZeke(freeStartPair(7));
+    const t = base.clock.tick;
+    const goal = commitGoal(
+      { source: "voluntary", tier: 5, key: "voluntary:social:conversation:zeke", baseUrgency: 0.2, relatedColonistId: "zeke", relatedSocialTaskId: "conversation" },
+      "mid-offer fixture",
+      t,
+    );
+    const state: SimulationState = {
+      ...patchColonist(base, "c1", { colonist: withCurrentGoal(runtimeOf(base, "c1").colonist, goal) }),
+      socialOffers: {
+        offers: [
+          {
+            id: 0,
+            initiatorId: "c1",
+            responderId: "zeke",
+            action: "conversation",
+            createdAtTick: t - 1,
+            respondableAtTick: t,
+            expiresAtTick: t + 7,
+            status: "pending",
+            resolvedAtTick: null,
+            reason: null,
+          },
+        ],
+        nextOfferSequence: 1,
+      },
+    };
+
+    // splitAt 0: the posed state IS the mid-action save (already at the respondable boundary).
+    const parity = continuationParity(state, 0, 20);
+    const offer = parity.midpoint.summary.socialOffers[0]!;
+    expect(offer.status).toBe("pending");
+    expect(parity.midpoint.summary.tick).toBe(offer.respondableAtTick);
+    expectSameContinuedState(parity);
+  });
+
+  it("continues identically from a save taken mid-accepted-Comfort execution", () => {
+    const base = withIdleZeke(freeStartPair(7), 0.9);
+    const t = base.clock.tick;
+    const goal = commitGoal(
+      { source: "voluntary", tier: 5, key: "voluntary:social:comfort:zeke", baseUrgency: 0.2, relatedColonistId: "zeke", relatedSocialTaskId: "comfort" },
+      "mid-comfort fixture",
+      t,
+    );
+    const state: SimulationState = {
+      ...patchColonist(base, "c1", {
+        colonist: withCurrentGoal(runtimeOf(base, "c1").colonist, goal),
+        execution: beginExecution(taskDefinition("comfort"), goal, t),
+      }),
+      socialOffers: {
+        offers: [
+          {
+            id: 0,
+            initiatorId: "c1",
+            responderId: "zeke",
+            action: "comfort",
+            createdAtTick: t - 1,
+            respondableAtTick: t,
+            expiresAtTick: t + 3,
+            status: "accepted",
+            resolvedAtTick: t,
+            reason: null,
+          },
+        ],
+        nextOfferSequence: 1,
+      },
+    };
+
+    const parity = continuationParity(state, 4, 20);
+    const comforter = parity.midpoint.summary.colonists.find((c) => c.identity.id === "c1")!;
+    expect(comforter.execution?.taskId).toBe("comfort");
+    expect(comforter.execution!.elapsedTicks).toBeGreaterThan(0); // genuinely mid-execution
+    expectSameContinuedState(parity);
+  });
+
+  it("continues identically from a save taken mid-In-Conflict window", () => {
+    const base = withIdleZeke(freeStartPair(7));
+    const t = base.clock.tick;
+    const untilTick = t + 8;
+    const state = patchColonist(patchColonist(base, "c1", { inConflictUntilTick: untilTick }), "zeke", {
+      inConflictUntilTick: untilTick,
+    });
+
+    const parity = continuationParity(state, 3, 20);
+    // ADR-25: an unexpired window is live state at the save point, not a decoration.
+    expect(parity.midpoint.summary.tick).toBeLessThan(untilTick);
+    expect(parity.midpoint.summary.colonists.every((c) => c.ambientState === "inConflict")).toBe(true);
+    expectSameContinuedState(parity);
+    // The window expires on schedule after the round trip rather than being re-based on load.
+    expect(deserialize(parity.continued.save).colonists.every((r) => r.inConflictUntilTick === untilTick)).toBe(true);
+  });
+
+  it("continues identically from a save taken mid-suspended-goal", () => {
+    // Organic rather than hand-posed: run until a higher-tier need actually interrupts the
+    // voluntary goal, so the suspended pair under test is one the simulation really produced.
+    let state = freeStartPair(7);
+    state = patchColonist(state, "c1", {
+      colonist: withNeeds(runtimeOf(state, "c1").colonist, {
+        ...createNeeds(),
+        hunger: { level: 0.402, ticksBelowLow: 0 },
+      } as ReturnType<typeof createNeeds>),
+    });
+    state = { ...state, hasBootstrapped: false };
+    // The split point itself has to land inside the suspension, so it is measured rather than
+    // guessed: advance from the origin until the suspended pair exists, and split exactly there.
+    let splitAt = -1;
+    let probe = state;
+    for (let i = 1; i <= 200 && splitAt < 0; i++) {
+      probe = tick(probe, 1).state;
+      if (probe.colonists.some((r) => r.suspendedExecution !== null)) splitAt = i;
+    }
+    expect(splitAt).toBeGreaterThan(0);
+    expect(runtimeOf(probe, "c1").colonist.suspendedGoal?.status).toBe("suspended");
+
+    const parity = continuationParity(state, splitAt, splitAt + 20);
+    const saved = parity.midpoint.summary.colonists.find((c) => c.identity.id === "c1")!;
+    expect(saved.suspendedGoal?.status).toBe("suspended");
+    expect(saved.suspendedExecution?.status).toBe("interrupted");
+    expectSameContinuedState(parity);
+  });
+});
+
+describe("Stage 2 Slice 9 — issue #163: serialize() is byte-stable across a MemoryEntry round trip", () => {
+  it("a save string survives serialize→deserialize→serialize unchanged once a colonist holds memories", () => {
+    // Regression test for issue #163 (core/serialization.ts). serialize is JSON.stringify, so it
+    // records key insertion order; deserialize used to rebuild a MemoryEntry in a different key
+    // order than memory.ts uses when forming one live, so two encodings of the same state differed
+    // as strings while comparing equal as states. readMemory now rebuilds entries in memory.ts's
+    // formation order, so the round trip must reproduce the save byte for byte.
+    const base = withIdleZeke(freeStartPair(7));
+    const live = run(base, 5).finalState;
+    expect(live.colonists.some((r) => r.colonist.memory.length > 0)).toBe(true);
+
+    const save = serialize(live);
+    const roundTripped = deserialize(save);
+    expect(roundTripped).toEqual(live);
+    expect(serialize(roundTripped)).toBe(save);
+  });
+});
+
+describe("issue #186 — byte-stable save round trip at 8 colonists", () => {
+  it("an 8-colonist one-day save survives serialize→deserialize→serialize unchanged, with the live decisionLog", () => {
+    // ADR-27 Validation: the round trip must hold at 3 and 8 colonists. Same roster shape as the
+    // #186 size measurement (colonist-1..8, traits cycling after an untraited first colonist),
+    // kept to one in-game day so the suite stays fast.
+    const traits = ["driven", "resilient", "gregarious", "wary"] as const;
+    const roster = Array.from({ length: 7 }, (_, i) => ({
+      id: `colonist-${i + 2}`,
+      name: `C${i + 2}`,
+      skills: [],
+      baseTraits: [traits[(i + 1) % 4]!],
+    }));
+    const live = run(createInitialState(1, "colonist-1", "C1", [], [], roster), 1440).finalState;
+    expect(live.colonists).toHaveLength(8);
+    expect(live.decisionLog.length).toBeGreaterThan(0);
+
+    const save = serialize(live);
+    const loaded = deserialize(save);
+    expect(loaded.decisionLog).toEqual(live.decisionLog);
+    expect(serialize(loaded)).toBe(save);
+  });
+});
+
+describe("Stage 2 Slice 9 — multi-action fixed-seed replay integration (validation plan §5)", () => {
+  // Seed chosen by the same seed-hunt pattern tick.test.ts's Confrontation block already uses,
+  // and for the same reason: a fired Confrontation and social activity both have to appear in one
+  // organic multi-colonist run for the replay/determinism half of §5.
+  const SEED = 17;
+  // Just under two in-game days. #176 C1 changed this seed's trace: its only relational memory
+  // before day 6 (ada about maya, tick 1931) is evicted from ada's bounded pool by tick 2880, and
+  // the #163 guard below needs all three memory types in the final save, so the run stops at 2640.
+  const TICKS = 2640;
+  const initial = () => createInitialState(SEED, "maya", "Maya", [], [], [ZEKE, ADA]);
+
+  it("a fixed-seed three-colonist run reproduces byte-identically and verifies as a replay match", () => {
+    const first = run(initial(), TICKS);
+    const second = run(initial(), TICKS);
+
+    // Byte-identical event and decision logs across two independent runs from the same state.
+    expect(serialize(first.finalState)).toBe(serialize(second.finalState));
+    expect(first.finalState.eventLog).toEqual(second.finalState.eventLog);
+    expect(first.finalState.decisionLog).toEqual(second.finalState.decisionLog);
+    expect(first.events).toEqual(second.events);
+
+    // Terminal state matches through replay.ts's generic STATE_FIELDS diff — zero divergence.
+    expect(verifyReplay(initial(), first.finalState).kind).toBe("match");
+    // And through the save-level entry point a caller would actually use.
+    expect(verifySaveReplay(serialize(first.finalState), SEED).kind).toBe("match");
+
+    // Issue #163 guard across every memory reader: this run's final state holds deprivation,
+    // condition and relational memories, and its save must survive a load round trip unchanged.
+    const memoryTypes = new Set(first.finalState.colonists.flatMap((r) => r.colonist.memory.map((m) => m.type)));
+    expect([...memoryTypes].sort()).toEqual(["condition", "deprivation", "relational"]);
+    const save = serialize(first.finalState);
+    expect(serialize(deserialize(save))).toBe(save);
+  });
+
+/**
+   * One hand-authored initial state, then a single continuous `run()` — one seed, one clock,
+   * one event/decision log. No mid-run rewrites. Starts a few ticks before free→work so the
+   * parallel pending offers (distinct responders) accept during free time, Shared Meal is the
+   * eating overlay already in progress, and Confrontation can fire in the same trace once the
+   * hostile pair lands on the shared workstation module at work start.
+   *
+   * Offer id order is Comfort → Conversation → Shared Downtime: ascending-id acceptance draws
+   * consume the PRNG in that order. Seed 1's first three draws sit under Comfort's acquainted
+   * band (0.65) and Conversation/Shared-Downtime's (0.55); putting Comfort last (as id 2) would
+   * land on a failing draw for several nearby seeds including 7.
+   */
+  function continuousMultiActionInitial(seed: number): SimulationState {
+    const policy = createDefaultPolicy();
+    // Leave a short free window for offers to accept, then cross into work in the same run.
+    const t = FREE_START + policy.freeTicks - 4;
+    const socialGoal = (
+      initiatorId: string,
+      action: "conversation" | "sharedDowntime" | "comfort",
+      responderId: string,
+    ) =>
+      commitGoal(
+        {
+          source: "voluntary",
+          tier: 5,
+          key: `voluntary:social:${action}:${responderId}`,
+          baseUrgency: 0.2,
+          relatedColonistId: responderId,
+          relatedSocialTaskId: action,
+        },
+        `${initiatorId} ${action}`,
+        t,
+      );
+    const idle = (id: string) =>
+      commitGoal({ source: "voluntary", tier: 5, key: `voluntary:idle:${id}`, baseUrgency: 0.2 }, "idle", t);
+
+    const mk = (
+      id: string,
+      name: string,
+      goal: ReturnType<typeof commitGoal>,
+      opts: { stress?: number; executionTask?: "eatAtFoodStation" | "idlePresence" | null; hunger?: number } = {},
+    ): ColonistRuntime => {
+      const stress = opts.stress ?? 0;
+      const hunger = opts.hunger ?? 1;
+      const needs = {
+        ...createNeeds(),
+        hunger: { level: hunger, ticksBelowLow: hunger < 0.5 ? 20 : 0 },
+        social: { level: 0.45, ticksBelowLow: 0 },
+        purpose: { level: 0.5, ticksBelowLow: 0 },
+      } as ReturnType<typeof createNeeds>;
+      const colonist = withStress(withNeeds(withCurrentGoal(createColonist(id, name), goal), needs), { level: stress });
+      const execution =
+        opts.executionTask === undefined || opts.executionTask === null
+          ? null
+          : beginExecution(taskDefinition(opts.executionTask), goal, t);
+      return {
+        colonist,
+        execution,
+        suspendedExecution: null,
+        ...createFreshMemoryBaselines(),
+        stressBaseline: stress,
+      };
+    };
+
+    const adaConv = socialGoal("ada", "conversation", "maya");
+    const boDown = socialGoal("bo", "sharedDowntime", "zeke");
+    const novaComfort = socialGoal("nova", "comfort", "sam");
+    const mayaEat = commitGoal(
+      { source: "criticalNeed", tier: 1, key: "criticalNeed:hunger", baseUrgency: 1, relatedNeed: "hunger" },
+      "shared meal eat",
+      t,
+    );
+
+    // Ada/Bo start high-stress Hostile so the free→work handoff still clears the combined-stress
+    // bar once both are on workAtWorkstation (moduleId "workstation").
+    const colonists = [
+      mk("ada", "Ada", adaConv, { stress: 0.85, executionTask: null }),
+      mk("bo", "Bo", boDown, { stress: 0.85, executionTask: null }),
+      mk("maya", "Maya", mayaEat, { executionTask: "eatAtFoodStation", hunger: 0.35 }),
+      mk("nova", "Nova", novaComfort, { executionTask: null }),
+      mk("sam", "Sam", idle("sam"), { stress: 0.9, executionTask: "idlePresence" }),
+      mk("zeke", "Zeke", idle("zeke"), { executionTask: "idlePresence" }),
+    ].sort((a, b) => (a.colonist.identity.id < b.colonist.identity.id ? -1 : 1));
+
+    // Hand-authored Hostile pair with no Confrontation history (#176 C1: a `directConflict`
+    // entry here would put the pair inside its refractory window for the whole run).
+    const relationships = applyInteraction(createRelationshipStore(), {
+      colonistAId: "ada",
+      colonistBId: "bo",
+      tick: 0,
+      changeSource: "forcedProximityMutualStress",
+      initiatorId: null,
+      responderId: null,
+      aTowardBDelta: -60,
+      bTowardADelta: -60,
+    }).store;
+
+    return {
+      clock: advance(createClock(), t),
+      world: createWorld(),
+      policy,
+      colonists,
+      prng: createPrng(seed),
+      hasBootstrapped: true,
+      eventLog: createEventLog(),
+      decisionLog: createDecisionLog(),
+      relationships,
+      socialOffers: {
+        offers: [
+          {
+            id: 0,
+            initiatorId: "nova",
+            responderId: "sam",
+            action: "comfort",
+            createdAtTick: t,
+            respondableAtTick: t + 1,
+            expiresAtTick: t + 8,
+            status: "pending",
+            resolvedAtTick: null,
+            reason: null,
+          },
+          {
+            id: 1,
+            initiatorId: "ada",
+            responderId: "maya",
+            action: "conversation",
+            createdAtTick: t,
+            respondableAtTick: t + 1,
+            expiresAtTick: t + 8,
+            status: "pending",
+            resolvedAtTick: null,
+            reason: null,
+          },
+          {
+            id: 2,
+            initiatorId: "bo",
+            responderId: "zeke",
+            action: "sharedDowntime",
+            createdAtTick: t,
+            respondableAtTick: t + 1,
+            expiresAtTick: t + 8,
+            status: "pending",
+            resolvedAtTick: null,
+            reason: null,
+          },
+        ],
+        nextOfferSequence: 3,
+      },
+    };
+  }
+
+  it("one continuous fixed-seed run exercises Conversation, Shared Downtime, Shared Meal, accepted Comfort, and Confrontation", () => {
+    // Seed 1: first three draws clear Comfort (0.65) and Conversation/Shared-Downtime (0.55);
+    // the same continuous free→work handoff also fires Confrontation for the Hostile ada/bo pair.
+    const MULTI_SEED = 1;
+    const TOTAL = 4 + 240; // remaining free window in the fixture + work-period runway
+    const start = continuousMultiActionInitial(MULTI_SEED);
+
+    const first = run(start, TOTAL);
+    const second = run(continuousMultiActionInitial(MULTI_SEED), TOTAL);
+    const { events } = first;
+
+    expect(first.events).toEqual(second.events);
+    expect(first.finalState.eventLog).toEqual(second.finalState.eventLog);
+    expect(first.finalState.decisionLog).toEqual(second.finalState.decisionLog);
+    expect(verifyReplay(start, first.finalState).kind).toBe("match");
+
+    const acceptedById = new Map<number, string>();
+    // Initial offers are posed pending (ids 0/1/2); resolve events carry id+status only, so map
+    // back through the initial store before retention can evict the resolved rows.
+    const initialActions = new Map(start.socialOffers.offers.map((o) => [o.id, o.action]));
+    for (const e of events) {
+      if (e.kind === "socialOfferResolved" && e.status === "accepted") {
+        const action = initialActions.get(e.offerId);
+        if (action !== undefined) acceptedById.set(e.offerId, action);
+      }
+    }
+    expect([...acceptedById.values()].sort()).toEqual(["comfort", "conversation", "sharedDowntime"]);
+
+    expect(events.some((e) => e.kind === "executionBegun" && e.taskId === "conversation")).toBe(true);
+    expect(events.some((e) => e.kind === "executionBegun" && e.taskId === "sharedDowntime")).toBe(true);
+    expect(events.some((e) => e.kind === "executionBegun" && e.taskId === "comfort")).toBe(true);
+
+    expect(events.some((e) => e.kind === "executionProgressed" && e.taskId === "eatAtFoodStation")).toBe(true);
+    const afterOne = tick(start, 1).state;
+    expect(perspective(afterOne.relationships, "maya", "ada").affinity).toBeCloseTo(
+      TASK_TUNING.sharedMealAffinityDeltaPerTick,
+      9,
+    );
+
+    expect(events.some((e) => e.kind === "confrontationOccurred")).toBe(true);
+    expect(CONFLICT_TUNING.conflictFireProbability).toBeGreaterThan(0);
+
+    expect(events.some((e) => e.kind === "executionBegun" && e.taskId === "assist")).toBe(false);
+    expect([...acceptedById.values()] as string[]).not.toContain("assist");
+  });
+});
+
+describe("#170 — an interaction-formed relational memory changes a later choice in a real run", () => {
+  // design/relational-memory-influence.md §7 F2 / §8 (counterfactual + save/load), re-pinned for
+  // #193 / ADR-28 under the four requirements of design/blocked-candidate-interruption.md §6.3
+  // (= design/confrontation-runaway-fix.md §6.6). ADR-28 changes the run from day 2 (blocked
+  // tier-4 needs no longer interrupt tier-5 activities), so the C1-era seed-31 scenario no longer
+  // forms. Default three-colonist roster, default tuning, nothing hand-authored; found by searching
+  // seeds 1–50 over 14 days (search order route (a) first: a positive interaction-formed memory).
+  // Re-pinned for #199 / ADR-30 (a critical meal or sleep runs to its satisfaction point), which
+  // changes the run from tick 1747, so the scene formed at tick 5709 about c3 no longer forms.
+  // Seed 26 still qualifies with another scene (_evidence-199-impl/pin-170-seed26.jsonl): c1's
+  // positive memory about c2 forms at tick 9826 from interactions alone (no atrophy or cool-off
+  // share, no earlier memory about c2). At c1's decision at 10071, removing exactly that one
+  // memory one tick before flips c1's choice from talking with c2 to comforting c3: the
+  // remembered colonist is sought (ADR-18 D9 person-match).
+  const roster = [
+    { id: "c2", name: "Zeke", skills: [] as string[], baseTraits: [] as const },
+    { id: "c3", name: "Ana", skills: [] as string[], baseTraits: [] as const },
+  ];
+  const SEED = 26;
+  const OWNER = "c1";
+  const OTHER = "c2";
+  const FORMED_AT = 9826;
+  const DECISION_TICK = 10071;
+  const initial = createInitialState(SEED, "c1", "Maya", [], [], roster);
+  const atFormation = run(initial, FORMED_AT).finalState;
+  const beforeDecision = run(atFormation, DECISION_TICK - 1 - FORMED_AT).finalState;
+
+  const isTarget = (m: MemoryEntry): boolean => m.type === "relational" && m.context.otherId === OTHER && m.formedAtTick === FORMED_AT;
+  const owner = (state: SimulationState) => state.colonists.find((c) => c.colonist.identity.id === OWNER)!;
+  const ownerPool = (state: SimulationState): readonly MemoryEntry[] => owner(state).colonist.memory;
+  const target = ownerPool(beforeDecision).find(isTarget)!;
+  const withoutTarget: SimulationState = {
+    ...beforeDecision,
+    colonists: beforeDecision.colonists.map((c) =>
+      c.colonist.identity.id !== OWNER ? c : { ...c, colonist: { ...c.colonist, memory: c.colonist.memory.filter((m) => m.id !== target.id) } },
+    ),
+  };
+  const withMemory = run(beforeDecision, 1).finalState;
+  const withoutMemory = run(withoutTarget, 1).finalState;
+
+  it("requirement 1: the memory is relational, positive, about c2, the first about c2, and formed on a real interaction tick", () => {
+    expect(ownerPool(atFormation).filter(isTarget)).toHaveLength(1);
+    expect(target).toBeDefined();
+    if (target.type !== "relational") throw new Error("expected a relational memory");
+    expect(target.context.direction).toBe("positive");
+    // No earlier relational memory about c2 in c1's pool, so the per-partner baseline was never reset before.
+    expect(ownerPool(atFormation).filter((m) => m.type === "relational" && m.context.otherId === OTHER && m.formedAtTick < FORMED_AT)).toEqual([]);
+    // The formation tick carries an interaction on the pair.
+    expect(pairView(atFormation.relationships, OWNER, OTHER).lastInteractionTick).toBe(FORMED_AT);
+  });
+
+  it("requirement 1, tick by tick: every movement of c1's view of c2 up to formation is an interaction, atrophy never applies, and the interactions alone reach significance", () => {
+    // Step the real seed-26 run one tick at a time. A movement counts as an interaction only if the
+    // pair's lastInteractionTick is that tick; atrophy could apply only once the pair has gone
+    // atrophyGraceTicks without an interaction (#176 C1), which is checked to be false at every
+    // movement — so no atrophy share. ADR-26's cool-off (#176 C2) is on in this build but never
+    // shares in it either: it moves only directions below −40, and c1's view of c2 is checked to
+    // stay at or above −40 at every movement.
+    let state = initial;
+    let total = 0;
+    let movements = 0;
+    for (let t = 1; t <= FORMED_AT; t++) {
+      const before = perspective(state.relationships, OWNER, OTHER).affinity;
+      const lastBefore = pairView(state.relationships, OWNER, OTHER).lastInteractionTick;
+      state = tick(state, 1).state;
+      const after = perspective(state.relationships, OWNER, OTHER).affinity;
+      if (after === before) continue;
+      movements++;
+      expect(before).toBeGreaterThanOrEqual(RELATIONSHIP_TUNING.coolOffCapAffinity);
+      expect(pairView(state.relationships, OWNER, OTHER).lastInteractionTick).toBe(t);
+      if (lastBefore !== null) expect(t - lastBefore).toBeLessThan(RELATIONSHIP_TUNING.atrophyGraceTicks);
+      total += after - before;
+      if (t < FORMED_AT) expect(ownerPool(state).some(isTarget)).toBe(false);
+    }
+    expect(movements).toBeGreaterThan(0);
+    expect(serialize(state)).toBe(serialize(atFormation));
+    // The baseline was the pair's starting affinity (0, absent pair) and is reset to the current
+    // affinity when the memory forms; the interaction movement alone reaches the threshold.
+    expect(perspective(atFormation.relationships, OWNER, OTHER).affinity).toBeCloseTo(total, 9);
+    expect(total).toBeGreaterThanOrEqual(MEMORY_TUNING.relationshipChangeSignificance);
+    expect(owner(atFormation).relationshipAffinityBaselines[OTHER]).toBe(perspective(atFormation.relationships, OWNER, OTHER).affinity);
+  }, 60_000);
+
+  it("requirement 2: removing only that memory one tick before flips c1's later choice; every other decision row is identical", () => {
+    expect(ownerPool(beforeDecision).some(isTarget)).toBe(true); // still in the pool at the decision
+    const start = beforeDecision.decisionLog.length;
+    const a = withMemory.decisionLog.slice(start);
+    const b = withoutMemory.decisionLog.slice(start);
+    expect(a.map((r) => r.tick)).toEqual(b.map((r) => r.tick));
+    const diverging = a.map((r, i) => [r, b[i]!] as const).filter(([ra, rb]) => JSON.stringify(ra) !== JSON.stringify(rb));
+    expect(diverging).toHaveLength(1); // only c1's decision differs
+    const [ra, rb] = diverging[0]!;
+    expect(ra.tick).toBe(DECISION_TICK);
+    if (ra.outcome.kind !== "commit" || rb.outcome.kind !== "commit") throw new Error("expected commits");
+    expect(ra.outcome.goal.key).toBe("voluntary:social:conversation:c2"); // the remembered colonist is sought
+    expect(rb.outcome.goal.key).toBe("voluntary:social:comfort:c3"); // the flip
+    // Same candidates in the same order, same draw.
+    expect(ra.outcome.composedWeights.map((w) => w.key)).toEqual(rb.outcome.composedWeights.map((w) => w.key));
+    expect(ra.outcome.draws.map((d) => d.value)).toEqual(rb.outcome.draws.map((d) => d.value));
+    // Only candidates naming c2 carry the removed memory, with a positive sign; every other
+    // candidate composes to exactly the same weight in both runs.
+    ra.outcome.composedWeights.forEach((wa, i) => {
+      const wb = rb.outcome.kind === "commit" ? rb.outcome.composedWeights[i]! : wa;
+      const hit = wa.memoryContributions.find((c) => c.memoryId === target.id);
+      expect(wb.memoryContributions.some((c) => c.memoryId === target.id)).toBe(false);
+      if (wa.key.endsWith(`:${OTHER}`)) {
+        expect(hit?.influence).toBeGreaterThan(0);
+        expect(wa.composed).toBeGreaterThan(wb.composed);
+      } else {
+        expect(hit).toBeUndefined();
+        expect(wa.composed).toBe(wb.composed);
+      }
+    });
+  });
+
+  it("a negative memory whose influence has faded to zero still replays from a save as a match (no −0 in the log)", () => {
+    // ChatGPT implementation review of PR #175, P1: −1 × 0 is −0 in JavaScript, which JSON
+    // writes as 0, and the replay comparator uses Object.is — so a faded negative memory would
+    // make a same-build replay from a save report a false divergence. Inject a negative memory
+    // about c3 aged past full fade (recency 0 after 1/recencyDecayPerTick ticks) into c1's pool,
+    // replacing one entry so the pool stays at capacity, then let c1's decision at DECISION_TICK run.
+    const fadeTicks = Math.ceil(1 / MEMORY_TUNING.recencyDecayPerTick);
+    expect(fadeTicks).toBeLessThanOrEqual(2000);
+    const pool = ownerPool(beforeDecision);
+    const nextId = pool.reduce((max, m) => Math.max(max, m.id), -1) + 1;
+    const faded: MemoryEntry = {
+      id: nextId,
+      type: "relational",
+      context: { otherId: "c3", direction: "negative" },
+      formedAtTick: DECISION_TICK - 2000,
+      impact: 0.2,
+    };
+    const keep = pool.filter((m) => m.id !== target.id);
+    const injected: SimulationState = {
+      ...beforeDecision,
+      colonists: beforeDecision.colonists.map((c) =>
+        c.colonist.identity.id !== OWNER ? c : { ...c, colonist: { ...c.colonist, memory: [...keep.slice(keep.length >= pool.length ? 1 : 0), target, faded].slice(-pool.length) } },
+      ),
+    };
+    const final = run(injected, 1).finalState;
+    // Memory ids are per colonist, so pick the contributions by id, value and the c3-naming key
+    // together: only c1's faded memory contributes a zero-magnitude entry to a ":c3" candidate.
+    const fadedContributions = final.decisionLog
+      .slice(beforeDecision.decisionLog.length)
+      .flatMap((r) => (r.outcome.kind === "commit" ? r.outcome.composedWeights : []))
+      .filter((w) => w.key.endsWith(":c3"))
+      .flatMap((w) => w.memoryContributions)
+      .filter((c) => c.memoryId === faded.id && c.influence === 0); // === matches both +0 and −0
+    expect(fadedContributions.length).toBeGreaterThan(0); // the faded memory still person-matches at the decision
+    for (const c of fadedContributions) expect(Object.is(c.influence, 0)).toBe(true); // +0, never −0
+    expect(verifyReplay(injected, deserialize(serialize(final))).kind).toBe("match");
+  });
+
+  it("requirement 3: save/load after formation and before the decision keeps the memory and the choice byte-identical", () => {
+    const span = DECISION_TICK - FORMED_AT;
+    const uninterrupted = run(atFormation, span).finalState;
+    const continued = continueRun(serialize(atFormation), span);
+    expect(continued.save).toBe(serialize(uninterrupted));
+    expect(continued.replay.kind).toBe("match");
+    // The continued run ends in exactly the state the in-memory run reached, which holds c1's
+    // memory-tilted choice (talking with c2, not comforting c3) at the decision tick.
+    expect(continued.save).toBe(serialize(withMemory));
+    const reloaded = deserialize(continued.save);
+    const start = beforeDecision.decisionLog.length;
+    const flipped = withMemory.decisionLog.slice(start).find((r, i) => JSON.stringify(r) !== JSON.stringify(withoutMemory.decisionLog[start + i]))!;
+    const reloadedRecord = reloaded.decisionLog.find((r) => r.seq === flipped.seq)!;
+    expect(reloadedRecord).toEqual(flipped);
+    expect(reloadedRecord.outcome.kind === "commit" && reloadedRecord.outcome.goal.key).toBe("voluntary:social:conversation:c2");
   });
 });

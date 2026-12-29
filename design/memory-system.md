@@ -1,6 +1,6 @@
 # Memory System
 
-**Version:** 0.2.0 (architecture review clarification applied: AQ-M1 resolved — ambient invisibility with explanation-surface visibility)
+**Version:** 0.2.1 (#170: Type 1's decision-weight surface named — person-match per ADR-18 D9; see `design/relational-memory-influence.md`). 0.2.0: architecture review clarification applied: AQ-M1 resolved — ambient invisibility with explanation-surface visibility
 **Phase:** Phase 2 — Design
 **Authority:** ADR-16 (Colonist Memory Architecture, Accepted) — the governing architecture for this document; ADR-08, ADR-10, ADR-12, ADR-14 (Accepted); design/colonist-agent-model.md v0.2.0, design/needs-system.md v0.2.0, design/personality-traits.md, design/goal-system.md (Approved)
 **Scope:** Conceptual definition of the Memory System — what memory is, what kinds exist, the life of a memory, and how memory reaches the player.
@@ -36,6 +36,8 @@ Memory is one system — one pool, one retention model, one influence mechanism 
 Shared experience with a specific colonist: the mutual support during the crisis, the direct conflict, the covering behavior, the sustained friction of forced proximity. Relational memories carry a *who*.
 
 *What they tilt:* affinity drift rates toward the remembered colonist (ADR-16's example: remembered positive crisis collaboration elevates drift toward that person; ADR-12's affinity sources are the events these memories record). Relational memories are the mechanism behind colony-life.md's Crisis Bond story shape — the pair who were nothing to each other before the cascade and something after it.
+
+*Decision-weight surface (v0.2.1, #170):* relational memories reach decisions through decision-loop §8's **person-match** channel, as ADR-18 D9 (Accepted) commits: a social candidate naming the remembered colonist is tilted up by a positive memory (the remembered supporter is sought) and down by a negative one (the remembered aggressor avoided), in proportion to fading influence and inside the memory family's bounds. The affinity-drift-rate surface named above (ADR-16's example) stays a valid but **deferred** surface (DQ-R1 in `design/relational-memory-influence.md`), to be taken up only by its own card with an ADR step, since it would feed memory into M10's write path (ADR-20 D7).
 
 ### Type 2 — Deprivation Memories
 

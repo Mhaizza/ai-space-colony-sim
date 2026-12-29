@@ -11,7 +11,7 @@ import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 import { WEIGHT_TUNING } from "../config/tuning.js";
 import { createStress, type StressState } from "../colonist/stress.js";
-import { considerDeprivationFormation, createMemoryPool, type MemoryPool } from "../colonist/memory.js";
+import { considerDeprivationFormation, considerRelationalFormation, createMemoryPool, influence, type MemoryPool } from "../colonist/memory.js";
 import { createClock } from "../core/clock.js";
 import { createDefaultPolicy } from "../world/policy.js";
 import { createWorld } from "../world/world.js";
@@ -125,7 +125,7 @@ describe("memory family contribution — read-only", () => {
     expect(memoryContributions(memory, lowNeedHunger, 10)).toEqual([]);
   });
 
-  it("a candidate with no relatedNeed (e.g. shiftAssignment) never matches any memory", () => {
+  it("a candidate with neither relatedNeed nor relatedColonistId (e.g. shiftAssignment) never matches any memory", () => {
     const memory = considerDeprivationFormation(emptyMemory, 0, "hunger", 1, 0);
     expect(memoryContributions(memory, shiftAssignment, 10)).toEqual([]);
   });
@@ -144,6 +144,57 @@ describe("memory family contribution — read-only", () => {
     const snapshot = JSON.parse(JSON.stringify(memory));
     memoryContributions(memory, lowNeedHunger, 500);
     expect(memory).toEqual(snapshot); // untouched by a decision-side read
+  });
+});
+
+describe("memory family — relational person-match (#170, ADR-18 D9)", () => {
+  const positiveZeke = considerRelationalFormation(emptyMemory, 0, "zeke", 40);
+  const negativeZeke = considerRelationalFormation(emptyMemory, 0, "zeke", -40);
+
+  it("a positive relational memory about the candidate's related colonist contributes +influence", () => {
+    const contributions = memoryContributions(positiveZeke, socialWithZeke, 10);
+    expect(contributions).toEqual([{ memoryId: 0, influence: influence(positiveZeke[0]!, 10) }]);
+    expect(contributions[0]!.influence).toBeGreaterThan(0);
+    expect(composeWeight(socialWithZeke, [], positiveZeke, noStress, 10).memory).toBeGreaterThan(1);
+  });
+
+  it("a negative relational memory contributes −influence and lowers the memory factor", () => {
+    const contributions = memoryContributions(negativeZeke, socialWithZeke, 10);
+    expect(contributions).toEqual([{ memoryId: 0, influence: -influence(negativeZeke[0]!, 10) }]);
+    expect(composeWeight(socialWithZeke, [], negativeZeke, noStress, 10).memory).toBeLessThan(1);
+  });
+
+  it("a relational memory about a different colonist does not match", () => {
+    const aboutBob = considerRelationalFormation(emptyMemory, 0, "bob", -40);
+    expect(memoryContributions(aboutBob, socialWithZeke, 10)).toEqual([]);
+  });
+
+  it("candidates without relatedColonistId (idle, need-driven, shift) never match a relational memory", () => {
+    for (const candidate of [voluntary, lowNeedHunger, shiftAssignment]) {
+      expect(memoryContributions(negativeZeke, candidate, 10)).toEqual([]);
+    }
+  });
+
+  it("several memories about the same colonist sum with their signs, in pool order", () => {
+    const both = considerRelationalFormation(positiveZeke, 5, "zeke", -40);
+    const contributions = memoryContributions(both, socialWithZeke, 10);
+    expect(contributions.map((c) => c.memoryId)).toEqual([0, 1]);
+    expect(Math.sign(contributions[0]!.influence)).toBe(1);
+    expect(Math.sign(contributions[1]!.influence)).toBe(-1);
+  });
+
+  it("the relational tilt shares the memory family's clamp — never below the floor or above the cap", () => {
+    const strong = (direction: "positive" | "negative"): MemoryPool =>
+      Array.from({ length: 4 }, (_, i) => ({ id: i, type: "relational" as const, context: { otherId: "zeke", direction }, formedAtTick: 0, impact: 1 }));
+    const strongNegative = strong("negative");
+    const strongPositive = strong("positive");
+    expect(composeWeight(socialWithZeke, [], strongNegative, noStress, 0).memory).toBe(WEIGHT_TUNING.familyTiltFloor);
+    expect(composeWeight(socialWithZeke, [], strongPositive, noStress, 0).memory).toBe(WEIGHT_TUNING.familyTiltCap);
+  });
+
+  it("deprivation matching is unchanged when relational memories share the pool", () => {
+    const mixed = considerDeprivationFormation(negativeZeke, 0, "hunger", 1, 0);
+    expect(memoryContributions(mixed, lowNeedHunger, 10)).toEqual([{ memoryId: 1, influence: influence(mixed[1]!, 10) }]);
   });
 });
 

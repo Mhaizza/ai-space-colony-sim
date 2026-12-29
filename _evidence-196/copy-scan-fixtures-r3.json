@@ -1,0 +1,726 @@
+{
+ "mode": "fixtures",
+ "expectations": 77,
+ "met": 77,
+ "unmet": 0,
+ "result": "ALL EXPECTATIONS MET",
+ "results": [
+  {
+   "file": "inspector.boundary.fixture.ts",
+   "line": 11,
+   "expect": "expect-allowed slice",
+   "got": [
+    "slice:allowed"
+   ],
+   "pass": true
+  },
+  {
+   "file": "inspector.boundary.fixture.ts",
+   "line": 16,
+   "expect": "expect slice",
+   "got": [
+    "slice:FAIL"
+   ],
+   "pass": true
+  },
+  {
+   "file": "inspector.boundary.fixture.ts",
+   "line": 21,
+   "expect": "expect-none",
+   "got": [],
+   "pass": true
+  },
+  {
+   "file": "inspector.boundary.fixture.ts",
+   "summary": true,
+   "findings": 2,
+   "fail": 1,
+   "scanResult": "FAIL"
+  },
+  {
+   "file": "logs.owned-clean.fixture.ts",
+   "line": 36,
+   "expect": "expect-allowed spread",
+   "got": [
+    "spread:allowed:public-copy-test-helper"
+   ],
+   "pass": true
+  },
+  {
+   "file": "logs.owned-clean.fixture.ts",
+   "line": 41,
+   "expect": "expect-allowed alias",
+   "got": [
+    "alias:allowed:public-copy-test-helper"
+   ],
+   "pass": true
+  },
+  {
+   "file": "logs.owned-clean.fixture.ts",
+   "line": 43,
+   "expect": "expect-allowed loop",
+   "got": [
+    "loop:allowed:public-copy-test-helper"
+   ],
+   "pass": true
+  },
+  {
+   "file": "logs.owned-clean.fixture.ts",
+   "line": 51,
+   "expect": "expect-allowed spread",
+   "got": [
+    "spread:allowed:public-copy-test-helper"
+   ],
+   "pass": true
+  },
+  {
+   "file": "logs.owned-clean.fixture.ts",
+   "line": 56,
+   "expect": "expect-allowed alias",
+   "got": [
+    "alias:allowed:public-copy-test-helper"
+   ],
+   "pass": true
+  },
+  {
+   "file": "logs.owned-clean.fixture.ts",
+   "line": 58,
+   "expect": "expect-allowed loop",
+   "got": [
+    "loop:allowed:public-copy-test-helper"
+   ],
+   "pass": true
+  },
+  {
+   "file": "logs.owned-clean.fixture.ts",
+   "line": 79,
+   "expect": "expect-allowed loop",
+   "got": [
+    "loop:allowed:public-copy-on-append"
+   ],
+   "pass": true
+  },
+  {
+   "file": "logs.owned-clean.fixture.ts",
+   "line": 81,
+   "expect": "expect-allowed push",
+   "got": [
+    "push:allowed:public-copy-on-append"
+   ],
+   "pass": true
+  },
+  {
+   "file": "logs.owned-clean.fixture.ts",
+   "line": 84,
+   "expect": "expect-allowed push",
+   "got": [
+    "push:allowed:public-copy-on-append"
+   ],
+   "pass": true
+  },
+  {
+   "file": "logs.owned-clean.fixture.ts",
+   "line": 90,
+   "expect": "expect-allowed concat",
+   "got": [
+    "concat:allowed:public-copy-on-append"
+   ],
+   "pass": true
+  },
+  {
+   "file": "logs.owned-clean.fixture.ts",
+   "line": 92,
+   "expect": "expect-allowed concat",
+   "got": [
+    "concat:allowed:public-copy-on-append"
+   ],
+   "pass": true
+  },
+  {
+   "file": "logs.owned-clean.fixture.ts",
+   "line": 103,
+   "expect": "expect-allowed spread",
+   "got": [
+    "map:allowed:F3-d",
+    "spread:allowed:F3-d"
+   ],
+   "pass": true
+  },
+  {
+   "file": "logs.owned-clean.fixture.ts",
+   "line": 105,
+   "expect": "expect-allowed spread",
+   "got": [
+    "map:allowed:F3-d",
+    "spread:allowed:F3-d"
+   ],
+   "pass": true
+  },
+  {
+   "file": "logs.owned-clean.fixture.ts",
+   "line": 108,
+   "expect": "expect-allowed sort",
+   "got": [
+    "sort:allowed:F3-d"
+   ],
+   "pass": true
+  },
+  {
+   "file": "logs.owned-clean.fixture.ts",
+   "line": 120,
+   "expect": "expect-none",
+   "got": [],
+   "pass": true
+  },
+  {
+   "file": "logs.owned-clean.fixture.ts",
+   "line": 122,
+   "expect": "expect-allowed loop",
+   "got": [
+    "loop:allowed:run-owned-append (F3-b')"
+   ],
+   "pass": true
+  },
+  {
+   "file": "logs.owned-clean.fixture.ts",
+   "line": 124,
+   "expect": "expect-allowed push",
+   "got": [
+    "push:allowed:run-owned-append (F3-b')"
+   ],
+   "pass": true
+  },
+  {
+   "file": "logs.owned-clean.fixture.ts",
+   "line": 127,
+   "expect": "expect-allowed push",
+   "got": [
+    "push:allowed:run-owned-append (F3-b')"
+   ],
+   "pass": true
+  },
+  {
+   "file": "logs.owned-clean.fixture.ts",
+   "summary": true,
+   "findings": 19,
+   "fail": 0,
+   "scanResult": "PASS"
+  },
+  {
+   "file": "logs.owned-hidden-loop.fixture.ts",
+   "line": 17,
+   "expect": "expect loop",
+   "got": [
+    "loop:FAIL"
+   ],
+   "pass": true
+  },
+  {
+   "file": "logs.owned-hidden-loop.fixture.ts",
+   "line": 20,
+   "expect": "expect-allowed loop",
+   "got": [
+    "loop:allowed:run-owned-append (F3-b')"
+   ],
+   "pass": true
+  },
+  {
+   "file": "logs.owned-hidden-loop.fixture.ts",
+   "line": 22,
+   "expect": "expect-allowed push",
+   "got": [
+    "push:allowed:run-owned-append (F3-b')"
+   ],
+   "pass": true
+  },
+  {
+   "file": "logs.owned-hidden-loop.fixture.ts",
+   "line": 25,
+   "expect": "expect-allowed push",
+   "got": [
+    "push:allowed:run-owned-append (F3-b')"
+   ],
+   "pass": true
+  },
+  {
+   "file": "logs.owned-hidden-loop.fixture.ts",
+   "summary": true,
+   "findings": 4,
+   "fail": 1,
+   "scanResult": "FAIL"
+  },
+  {
+   "file": "logs.owned-hidden-slice.fixture.ts",
+   "line": 16,
+   "expect": "expect slice",
+   "got": [
+    "slice:FAIL"
+   ],
+   "pass": true
+  },
+  {
+   "file": "logs.owned-hidden-slice.fixture.ts",
+   "line": 19,
+   "expect": "expect-allowed loop",
+   "got": [
+    "loop:allowed:run-owned-append (F3-b')"
+   ],
+   "pass": true
+  },
+  {
+   "file": "logs.owned-hidden-slice.fixture.ts",
+   "line": 21,
+   "expect": "expect-allowed push",
+   "got": [
+    "push:allowed:run-owned-append (F3-b')"
+   ],
+   "pass": true
+  },
+  {
+   "file": "logs.owned-hidden-slice.fixture.ts",
+   "line": 24,
+   "expect": "expect-allowed push",
+   "got": [
+    "push:allowed:run-owned-append (F3-b')"
+   ],
+   "pass": true
+  },
+  {
+   "file": "logs.owned-hidden-slice.fixture.ts",
+   "summary": true,
+   "findings": 4,
+   "fail": 1,
+   "scanResult": "FAIL"
+  },
+  {
+   "file": "logs.positive-ops.fixture.ts",
+   "line": 19,
+   "expect": "expect toSpliced",
+   "got": [
+    "toSpliced:FAIL"
+   ],
+   "pass": true
+  },
+  {
+   "file": "logs.positive-ops.fixture.ts",
+   "line": 21,
+   "expect": "expect toSorted",
+   "got": [
+    "toSorted:FAIL"
+   ],
+   "pass": true
+  },
+  {
+   "file": "logs.positive-ops.fixture.ts",
+   "line": 23,
+   "expect": "expect toReversed",
+   "got": [
+    "toReversed:FAIL"
+   ],
+   "pass": true
+  },
+  {
+   "file": "logs.positive-ops.fixture.ts",
+   "line": 25,
+   "expect": "expect with",
+   "got": [
+    "with:FAIL"
+   ],
+   "pass": true
+  },
+  {
+   "file": "logs.positive-ops.fixture.ts",
+   "line": 27,
+   "expect": "expect Object.assign",
+   "got": [
+    "Object.assign:FAIL"
+   ],
+   "pass": true
+  },
+  {
+   "file": "logs.positive-ops.fixture.ts",
+   "line": 29,
+   "expect": "expect indirect-call",
+   "got": [
+    "indirect-call:FAIL"
+   ],
+   "pass": true
+  },
+  {
+   "file": "logs.positive-ops.fixture.ts",
+   "line": 31,
+   "expect": "expect indirect-call",
+   "got": [
+    "indirect-call:FAIL"
+   ],
+   "pass": true
+  },
+  {
+   "file": "logs.positive-ops.fixture.ts",
+   "line": 33,
+   "expect": "expect indirect-call",
+   "got": [
+    "indirect-call:FAIL"
+   ],
+   "pass": true
+  },
+  {
+   "file": "logs.positive-ops.fixture.ts",
+   "line": 35,
+   "expect": "expect Array.from",
+   "got": [
+    "Array.from:FAIL"
+   ],
+   "pass": true
+  },
+  {
+   "file": "logs.positive-ops.fixture.ts",
+   "line": 37,
+   "expect": "expect spread",
+   "got": [
+    "spread:FAIL"
+   ],
+   "pass": true
+  },
+  {
+   "file": "logs.positive-ops.fixture.ts",
+   "line": 39,
+   "expect": "expect map",
+   "got": [
+    "map:FAIL"
+   ],
+   "pass": true
+  },
+  {
+   "file": "logs.positive-ops.fixture.ts",
+   "line": 41,
+   "expect": "expect filter",
+   "got": [
+    "filter:FAIL"
+   ],
+   "pass": true
+  },
+  {
+   "file": "logs.positive-ops.fixture.ts",
+   "line": 43,
+   "expect": "expect flatMap",
+   "got": [
+    "flatMap:FAIL"
+   ],
+   "pass": true
+  },
+  {
+   "file": "logs.positive-ops.fixture.ts",
+   "line": 45,
+   "expect": "expect concat",
+   "got": [
+    "concat:FAIL"
+   ],
+   "pass": true
+  },
+  {
+   "file": "logs.positive-ops.fixture.ts",
+   "line": 47,
+   "expect": "expect structuredClone",
+   "got": [
+    "structuredClone:FAIL"
+   ],
+   "pass": true
+  },
+  {
+   "file": "logs.positive-ops.fixture.ts",
+   "line": 49,
+   "expect": "expect JSON.parse(JSON.stringify)",
+   "got": [
+    "JSON.parse(JSON.stringify):FAIL"
+   ],
+   "pass": true
+  },
+  {
+   "file": "logs.positive-ops.fixture.ts",
+   "line": 51,
+   "expect": "expect reduce",
+   "got": [
+    "reduce:FAIL",
+    "push:FAIL"
+   ],
+   "pass": true
+  },
+  {
+   "file": "logs.positive-ops.fixture.ts",
+   "line": 53,
+   "expect": "expect forEach",
+   "got": [
+    "forEach:FAIL",
+    "push:FAIL"
+   ],
+   "pass": true
+  },
+  {
+   "file": "logs.positive-ops.fixture.ts",
+   "line": 55,
+   "expect": "expect loop",
+   "got": [
+    "push:FAIL",
+    "loop:FAIL"
+   ],
+   "pass": true
+  },
+  {
+   "file": "logs.positive-ops.fixture.ts",
+   "line": 57,
+   "expect": "expect loop",
+   "got": [
+    "loop:FAIL"
+   ],
+   "pass": true
+  },
+  {
+   "file": "logs.positive-ops.fixture.ts",
+   "line": 59,
+   "expect": "expect computed-call",
+   "got": [
+    "computed-call:FAIL"
+   ],
+   "pass": true
+  },
+  {
+   "file": "logs.positive-ops.fixture.ts",
+   "line": 61,
+   "expect": "expect alias",
+   "got": [
+    "alias:FAIL"
+   ],
+   "pass": true
+  },
+  {
+   "file": "logs.positive-ops.fixture.ts",
+   "line": 63,
+   "expect": "expect slice",
+   "got": [
+    "slice:FAIL"
+   ],
+   "pass": true
+  },
+  {
+   "file": "logs.positive-ops.fixture.ts",
+   "line": 65,
+   "expect": "expect slice",
+   "got": [
+    "slice:FAIL"
+   ],
+   "pass": true
+  },
+  {
+   "file": "logs.positive-ops.fixture.ts",
+   "line": 67,
+   "expect": "expect-miss template-literal-code-is-masked",
+   "got": [],
+   "pass": true
+  },
+  {
+   "file": "logs.positive-ops.fixture.ts",
+   "line": 69,
+   "expect": "expect slice",
+   "got": [
+    "slice:FAIL"
+   ],
+   "pass": true
+  },
+  {
+   "file": "logs.positive-ops.fixture.ts",
+   "line": 71,
+   "expect": "expect-none",
+   "got": [],
+   "pass": true
+  },
+  {
+   "file": "logs.positive-ops.fixture.ts",
+   "line": 73,
+   "expect": "expect-none",
+   "got": [],
+   "pass": true
+  },
+  {
+   "file": "logs.positive-ops.fixture.ts",
+   "summary": true,
+   "findings": 28,
+   "fail": 28,
+   "scanResult": "FAIL"
+  },
+  {
+   "file": "run.negative.fixture.ts",
+   "line": 13,
+   "expect": "expect-none",
+   "got": [],
+   "pass": true
+  },
+  {
+   "file": "run.negative.fixture.ts",
+   "line": 15,
+   "expect": "expect-none",
+   "got": [],
+   "pass": true
+  },
+  {
+   "file": "run.negative.fixture.ts",
+   "line": 17,
+   "expect": "expect-none",
+   "got": [],
+   "pass": true
+  },
+  {
+   "file": "run.negative.fixture.ts",
+   "line": 19,
+   "expect": "expect-none",
+   "got": [],
+   "pass": true
+  },
+  {
+   "file": "run.negative.fixture.ts",
+   "line": 21,
+   "expect": "expect-none",
+   "got": [],
+   "pass": true
+  },
+  {
+   "file": "run.negative.fixture.ts",
+   "line": 23,
+   "expect": "expect-none",
+   "got": [],
+   "pass": true
+  },
+  {
+   "file": "run.negative.fixture.ts",
+   "line": 25,
+   "expect": "expect-none",
+   "got": [],
+   "pass": true
+  },
+  {
+   "file": "run.negative.fixture.ts",
+   "line": 27,
+   "expect": "expect-none",
+   "got": [],
+   "pass": true
+  },
+  {
+   "file": "run.negative.fixture.ts",
+   "summary": true,
+   "findings": 0,
+   "fail": 0,
+   "scanResult": "PASS"
+  },
+  {
+   "file": "run.positive.fixture.ts",
+   "line": 16,
+   "expect": "expect call-outside-run-only",
+   "got": [
+    "arg-pass:FAIL",
+    "arg-pass:FAIL",
+    "call-outside-run-only:FAIL"
+   ],
+   "pass": true
+  },
+  {
+   "file": "run.positive.fixture.ts",
+   "line": 20,
+   "expect": "expect alias",
+   "got": [
+    "alias:FAIL"
+   ],
+   "pass": true
+  },
+  {
+   "file": "run.positive.fixture.ts",
+   "line": 22,
+   "expect": "expect slice",
+   "got": [
+    "slice:FAIL"
+   ],
+   "pass": true
+  },
+  {
+   "file": "run.positive.fixture.ts",
+   "line": 24,
+   "expect": "expect alias-destructure",
+   "got": [
+    "alias-destructure:FAIL"
+   ],
+   "pass": true
+  },
+  {
+   "file": "run.positive.fixture.ts",
+   "line": 26,
+   "expect": "expect spread",
+   "got": [
+    "spread:FAIL"
+   ],
+   "pass": true
+  },
+  {
+   "file": "run.positive.fixture.ts",
+   "line": 28,
+   "expect": "expect arg-pass",
+   "got": [
+    "arg-pass:FAIL"
+   ],
+   "pass": true
+  },
+  {
+   "file": "run.positive.fixture.ts",
+   "line": 30,
+   "expect": "expect loop",
+   "got": [
+    "loop:FAIL"
+   ],
+   "pass": true
+  },
+  {
+   "file": "run.positive.fixture.ts",
+   "line": 32,
+   "expect": "expect-miss template-literal-code-is-masked",
+   "got": [],
+   "pass": true
+  },
+  {
+   "file": "run.positive.fixture.ts",
+   "line": 34,
+   "expect": "expect-miss computed-name-built-at-run-time",
+   "got": [],
+   "pass": true
+  },
+  {
+   "file": "run.positive.fixture.ts",
+   "line": 40,
+   "expect": "expect slice",
+   "got": [
+    "slice:FAIL"
+   ],
+   "pass": true
+  },
+  {
+   "file": "run.positive.fixture.ts",
+   "line": 45,
+   "expect": "expect-miss unannotated-param-body-no-type-info",
+   "got": [],
+   "pass": true
+  },
+  {
+   "file": "run.positive.fixture.ts",
+   "line": 50,
+   "expect": "expect arg-pass",
+   "got": [
+    "arg-pass:FAIL"
+   ],
+   "pass": true
+  },
+  {
+   "file": "run.positive.fixture.ts",
+   "summary": true,
+   "findings": 11,
+   "fail": 11,
+   "scanResult": "FAIL"
+  }
+ ]
+}

@@ -9,6 +9,7 @@ import { deserialize, serialize } from "../core/serialization.js";
 import { advance } from "../core/clock.js";
 import { applyInteraction, createRelationshipStore, type RelationshipStore } from "../colonist/relationships.js";
 import { compareTraces, verifyReplay } from "./replay.js";
+import { RELATIONSHIP_TUNING } from "../config/tuning.js";
 
 /** A non-empty relationship store — for tests proving the relationship slice is actually covered, not just trivially empty on both sides. */
 function sampleRelationshipStore(): RelationshipStore {
@@ -237,9 +238,10 @@ describe("terminal-state verification (final review fix)", () => {
   it("a relationship store populated identically on both sides still matches (Stage 2 build steps 5, 8)", () => {
     const initial = createInitialState(1, "c1", "Maya", ["engineering"]);
     const withRelationships: SimulationState = { ...initial, relationships: sampleRelationshipStore() };
-    const final = run(withRelationships, 100).finalState;
+    const final = run(withRelationships, RELATIONSHIP_TUNING.atrophyGraceTicks + 100).finalState;
     // Build step 8: tick.ts applies atrophy every tick, so a materialized pair (c1/zeke,
-    // interacted at tick 0) actually decays over 100 real ticks — the store is NOT unchanged.
+    // interacted at tick 0) actually decays over 100 real ticks once its grace window has passed
+    // (#176 C1) — the store is NOT unchanged.
     // What must still hold is determinism: replaying the same run reproduces the exact same
     // decayed terminal state.
     expect(final.relationships).not.toEqual(withRelationships.relationships);
@@ -249,8 +251,9 @@ describe("terminal-state verification (final review fix)", () => {
   it("replay stays deterministic once cumulative atrophy actually forms a Relational memory (Stage 2 build step 8)", () => {
     const initial = createInitialState(1, "c1", "Maya", ["engineering"]);
     const withRelationships: SimulationState = { ...initial, relationships: sampleRelationshipStore() };
-    // 800 ticks is enough for atrophyPerTick (0.02) to cumulatively cross relationshipChangeSignificance (15).
-    const final = run(withRelationships, 800).finalState;
+    // 800 atrophy ticks are enough for atrophyPerTick (0.02) to cumulatively cross relationshipChangeSignificance
+    // (15); atrophy starts once the tick-0 interaction is a grace window old (#176 C1).
+    const final = run(withRelationships, RELATIONSHIP_TUNING.atrophyGraceTicks + 800).finalState;
     expect(final.colonists[0]!.colonist.memory.some((e) => e.type === "relational")).toBe(true); // sanity: it really formed
     expect(verifyReplay(withRelationships, final).kind).toBe("match");
   });
@@ -270,7 +273,7 @@ describe("terminal-state verification (final review fix)", () => {
   it("identical logs but a modified relationshipAffinityBaselines fails at its exact path (Stage 2 build step 8)", () => {
     const initial = createInitialState(1, "c1", "Maya", ["engineering"]);
     const withRelationships: SimulationState = { ...initial, relationships: sampleRelationshipStore() };
-    const final = run(withRelationships, 800).finalState;
+    const final = run(withRelationships, RELATIONSHIP_TUNING.atrophyGraceTicks + 800).finalState;
     const rt = final.colonists[0]!;
     const baseline = rt.relationshipAffinityBaselines.zeke;
     expect(baseline).toBeDefined(); // sanity: the partner really was observed

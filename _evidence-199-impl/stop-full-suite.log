@@ -1,0 +1,6 @@
+cmd: bash -c set -o pipefail; W=$(cd .. && pwd -W); B=${W//\//\\\\}; "$@" 2>&1 | sed -e "s|$B|<wt>|g" -e "s|$W|<wt>|g" _ bun test
+cwd: <wt>/prototype
+start: 2026-12-27T08:48:00+0700
+end: 2026-12-27T08:48:28+0700
+exit: 1
+stdout+stderr: stop-full-suite.txt

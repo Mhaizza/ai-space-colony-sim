@@ -1,0 +1,33 @@
+2026-12-26T01:27:25+0700 start: bash _evidence-196/reproduce-r3.sh checks checks-r3-74965bf.json 
+2026-12-26T01:27:27+0700 end ok: wrote checks-r3-74965bf.json (1502 bytes)
+2026-12-26T01:27:28+0700 start: bash _evidence-196/reproduce-r3.sh checks checks-r3-74965bf.json 
+2026-12-26T01:27:28+0700 refused (exit 2): checks-r3-74965bf.json exists
+2026-12-26T01:27:28+0700 start: bash _evidence-196/reproduce-r3.sh scan copy-scan-base-74965bf.json 
+2026-12-26T01:27:29+0700 end ok: wrote copy-scan-base-74965bf.json (11494 bytes)
+2026-12-26T01:27:29+0700 start: bash _evidence-196/reproduce-r3.sh fixtures copy-scan-fixtures-r3.json 
+2026-12-26T01:27:29+0700 end ok: wrote copy-scan-fixtures-r3.json (13188 bytes)
+2026-12-26T01:27:34+0700 start: bash _evidence-196/reproduce-r3.sh compare failure-demo-r3.json no-such-input.jsonl no-such-input.jsonl no-such-input.jsonl
+2026-12-26T01:27:35+0700 FAILED (exit 1): compare failure-demo-r3.json; no output written
+2026-12-26T01:27:35+0700 start: bash _evidence-196/reproduce-r3.sh hidden-copy hidden-copy-probe-r3.jsonl 3 14 1 3
+2026-12-26T01:27:35+0700   hidden-copy colonists=3 days=14 seed=1 round=1
+2026-12-26T01:28:00+0700   hidden-copy colonists=3 days=14 seed=1 round=2
+2026-12-26T01:28:22+0700   hidden-copy colonists=3 days=14 seed=1 round=3
+2026-12-26T01:28:48+0700 end ok: wrote hidden-copy-probe-r3.jsonl (12961 bytes)
+2026-12-26T01:28:59+0700 start: bash _evidence-196/reproduce-r3.sh supplement-matrix baseline-supplement-74965bf.jsonl 
+2026-12-26T01:28:59+0700   normal colonists=8 days=10 seed=1
+2026-12-26T01:29:25+0700   normal colonists=8 days=10 seed=2
+2026-12-26T01:29:55+0700   normal colonists=8 days=10 seed=3
+2026-12-26T01:30:25+0700   normal colonists=3 days=14 seed=1
+2026-12-26T01:30:35+0700   normal colonists=3 days=14 seed=2
+2026-12-26T01:30:42+0700   normal colonists=3 days=14 seed=3
+2026-12-26T01:30:48+0700 end ok: wrote baseline-supplement-74965bf.jsonl (38378 bytes)
+2026-12-26T01:30:51+0700 start: bash _evidence-196/reproduce-r3.sh savebytes-matrix baseline-savebytes-74965bf.jsonl 
+2026-12-26T01:30:51+0700   savebytes colonists=8 days=10 seed=1
+2026-12-26T01:31:17+0700   savebytes colonists=8 days=10 seed=2
+2026-12-26T01:31:51+0700   savebytes colonists=8 days=10 seed=3
+2026-12-26T01:32:18+0700   savebytes colonists=3 days=14 seed=1
+2026-12-26T01:32:29+0700   savebytes colonists=3 days=14 seed=2
+2026-12-26T01:32:39+0700   savebytes colonists=3 days=14 seed=3
+2026-12-26T01:32:48+0700 end ok: wrote baseline-savebytes-74965bf.jsonl (37228 bytes)
+2026-12-26T01:32:55+0700 start: bash _evidence-196/reproduce-r3.sh compare compare-r3.json baseline-supplement-74965bf.jsonl baseline-savebytes-74965bf.jsonl baseline-74965bf.jsonl
+2026-12-26T01:32:55+0700 end ok: wrote compare-r3.json (5245 bytes)

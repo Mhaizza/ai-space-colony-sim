@@ -5,7 +5,7 @@
 // Node/Vitest resolve this builtin at runtime regardless of the missing type declarations.
 import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
-import { MEMORY_TUNING } from "../config/tuning.js";
+import { MEMORY_TUNING, RELATIONSHIP_TUNING } from "../config/tuning.js";
 import { applyAtrophy, applyInteraction, createRelationshipStore } from "./relationships.js";
 import {
   considerConditionFormation,
@@ -114,7 +114,7 @@ describe("Relational memory formation (Stage 2 build step 7, ADR-20 D7) — cons
       aTowardBDelta: 40,
       bTowardADelta: 40,
     });
-    const { consequences } = applyAtrophy(store, 10_000); // large elapsed duration to force a significant drop
+    const { consequences } = applyAtrophy(store, RELATIONSHIP_TUNING.atrophyGraceTicks, 10_000); // past the grace window; large elapsed duration drops to the floor (−80)
     expect(consequences).toHaveLength(1);
     const consequence = consequences[0]!;
     const delta = consequence.kind === "atrophy" ? consequence.minTowardMaxDelta : 0;

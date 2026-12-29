@@ -1,0 +1,27 @@
+bun test v1.5.0 (9749a871a)
+
+src\main.test.ts:
+
+# Unhandled error between tests
+-------------------------------
+652 |   const ownerPool = (state: SimulationState): readonly MemoryEntry[] => owner(state).colonist.memory;
+653 |   const target = ownerPool(beforeDecision).find(isTarget)!;
+654 |   const withoutTarget: SimulationState = {
+655 |     ...beforeDecision,
+656 |     colonists: beforeDecision.colonists.map((c) =>
+657 |       c.colonist.identity.id !== OWNER ? c : { ...c, colonist: { ...c.colonist, memory: c.colonist.memory.filter((m) => m.id !== target.id) } },
+                                                                                                                                       ^
+TypeError: undefined is not an object (evaluating 'target.id')
+      at <anonymous> (<wt>\prototype\src\main.test.ts:657:130)
+      at filter (1:11)
+      at <anonymous> (<wt>\prototype\src\main.test.ts:657:107)
+      at map (1:11)
+      at <anonymous> (<wt>\prototype\src\main.test.ts:656:41)
+-------------------------------
+
+
+ 0 pass
+ 25 filtered out
+ 0 fail
+ 1 error
+Ran 0 tests across 1 file. [1094.00ms]

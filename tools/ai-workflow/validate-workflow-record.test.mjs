@@ -15,6 +15,7 @@ import { fileURLToPath } from "node:url";
 
 import {
   collectRoleSlugs,
+  compareRoleSlugs,
   formatRoleSlugsManifest,
   generateRoleSlugsManifest,
   ROLE_SLUGS_RELATIVE_PATH,
@@ -485,7 +486,27 @@ test("manifest: generate-role-slugs output is sorted and newline-terminated", ()
     assert.ok(existsSync(result.absolutePath));
     assert.equal(result.contents, formatRoleSlugsManifest(result.slugs));
     assert.ok(result.contents.endsWith("\n"));
-    assert.deepEqual(result.slugs, [...result.slugs].sort((a, b) => a.localeCompare(b)));
+    assert.deepEqual(result.slugs, [...result.slugs].sort(compareRoleSlugs));
+  } finally {
+    rmSync(tempRoot, { recursive: true, force: true });
+  }
+});
+
+test("manifest: role slug order does not depend on the machine locale", () => {
+  // th-TH collation puts "gameplay-engineer" first; code-unit order puts
+  // "game-systems-designer" first ("-" < "p"). The manifest must not change
+  // with the locale of the machine that regenerates it.
+  const tempRoot = mkdtempSync(path.join(tmpdir(), "role-slugs-locale-"));
+  try {
+    const rolesRoot = path.join(tempRoot, "ai-studio", "roles");
+    mkdirSync(rolesRoot, { recursive: true });
+    writeFileSync(path.join(rolesRoot, "gameplay-engineer.md"), "# Gameplay\n", "utf8");
+    writeFileSync(path.join(rolesRoot, "game-systems-designer.md"), "# Systems\n", "utf8");
+    assert.deepEqual(collectRoleSlugs(rolesRoot), [
+      "game-systems-designer",
+      "gameplay-engineer",
+      "human-owner",
+    ]);
   } finally {
     rmSync(tempRoot, { recursive: true, force: true });
   }

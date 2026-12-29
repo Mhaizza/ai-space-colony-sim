@@ -1,0 +1,6 @@
+cmd: bash ../_evidence-199-impl/redact.sh bun ../_evidence-199-impl/observer-per-colonist.script.ts obs 3 14 17 new-fcb926b
+cwd: <wt>/prototype
+start: 2026-12-28T11:53:55+0700
+end: 2026-12-28T11:54:02+0700
+exit: 0
+stdout+stderr: obs-new-c3-s17.jsonl

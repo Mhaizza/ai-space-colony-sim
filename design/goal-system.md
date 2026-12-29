@@ -234,7 +234,7 @@ Labeling assignment goals "the player's primary lever" risks reading as command-
 ## Kanban Update
 
 **Card:** [Phase 2] Design Goal System
-**Status:** Review — Human Approval Required (Tier 3 design document)
+**Status:** Merged to `main` 2026-07-09 (`ed11938`, direct commit, no PR) and frozen with the Phase 2 set by `design/phase-2-architecture-freeze.md` v1.0.0. No separate Human approval record found; later approved documents treat it as approved (`design/ai-behavior-specification.md` v0.2.0, Approved 2026-07-10, counts it among "the six approved Phase 2 documents").
 
 **Completed:**
 - ✅ design/goal-system.md — conceptual Goal System within approved scope

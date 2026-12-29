@@ -1,0 +1,478 @@
+{
+ "mode": "fixtures",
+ "scanner": "copy-scan-r4",
+ "dir": "scan-fixtures-r4",
+ "expectations": 49,
+ "met": 49,
+ "unmet": 0,
+ "result": "ALL EXPECTATIONS MET",
+ "results": [
+  {
+   "file": "inspector.r4-count.fixture.ts",
+   "line": 11,
+   "expect": "expect-allowed slice",
+   "got": [
+    "slice:allowed"
+   ],
+   "pass": true
+  },
+  {
+   "file": "inspector.r4-count.fixture.ts",
+   "line": 13,
+   "expect": "expect slice",
+   "got": [
+    "slice:FAIL (over-count: occurrence 2 > allowed n=1)"
+   ],
+   "pass": true
+  },
+  {
+   "file": "inspector.r4-count.fixture.ts",
+   "summary": true,
+   "findings": 2,
+   "fail": 1,
+   "scanResult": "FAIL"
+  },
+  {
+   "file": "logs.r4-boundary.fixture.ts",
+   "line": 16,
+   "expect": "expect-none",
+   "got": [],
+   "pass": true
+  },
+  {
+   "file": "logs.r4-boundary.fixture.ts",
+   "line": 18,
+   "expect": "expect-allowed loop",
+   "got": [
+    "loop:allowed:run-owned-append (F3-b')"
+   ],
+   "pass": true
+  },
+  {
+   "file": "logs.r4-boundary.fixture.ts",
+   "line": 21,
+   "expect": "expect-allowed push",
+   "got": [
+    "push:allowed:run-owned-append (F3-b')"
+   ],
+   "pass": true
+  },
+  {
+   "file": "logs.r4-boundary.fixture.ts",
+   "line": 24,
+   "expect": "expect-allowed push",
+   "got": [
+    "push:allowed:run-owned-append (F3-b')"
+   ],
+   "pass": true
+  },
+  {
+   "file": "logs.r4-boundary.fixture.ts",
+   "line": 28,
+   "expect": "expect-none",
+   "got": [],
+   "pass": true
+  },
+  {
+   "file": "logs.r4-boundary.fixture.ts",
+   "summary": true,
+   "findings": 3,
+   "fail": 0,
+   "scanResult": "PASS"
+  },
+  {
+   "file": "logs.r4-count-extra.fixture.ts",
+   "line": 22,
+   "expect": "expect-allowed loop",
+   "got": [
+    "loop:allowed:public-copy-on-append"
+   ],
+   "pass": true
+  },
+  {
+   "file": "logs.r4-count-extra.fixture.ts",
+   "line": 24,
+   "expect": "expect-allowed push",
+   "got": [
+    "push:allowed:public-copy-on-append"
+   ],
+   "pass": true
+  },
+  {
+   "file": "logs.r4-count-extra.fixture.ts",
+   "line": 27,
+   "expect": "expect-allowed push",
+   "got": [
+    "push:allowed:public-copy-on-append"
+   ],
+   "pass": true
+  },
+  {
+   "file": "logs.r4-count-extra.fixture.ts",
+   "line": 32,
+   "expect": "expect-allowed concat",
+   "got": [
+    "concat:allowed:public-copy-on-append"
+   ],
+   "pass": true
+  },
+  {
+   "file": "logs.r4-count-extra.fixture.ts",
+   "line": 34,
+   "expect": "expect concat",
+   "got": [
+    "concat:FAIL (over-count: occurrence 2 > allowed n=1)"
+   ],
+   "pass": true
+  },
+  {
+   "file": "logs.r4-count-extra.fixture.ts",
+   "line": 38,
+   "expect": "expect-allowed concat",
+   "got": [
+    "concat:allowed:public-copy-on-append"
+   ],
+   "pass": true
+  },
+  {
+   "file": "logs.r4-count-extra.fixture.ts",
+   "summary": true,
+   "findings": 6,
+   "fail": 1,
+   "scanResult": "FAIL"
+  },
+  {
+   "file": "logs.r4-count-inloop.fixture.ts",
+   "line": 18,
+   "expect": "expect-allowed loop",
+   "got": [
+    "loop:allowed:public-copy-on-append"
+   ],
+   "pass": true
+  },
+  {
+   "file": "logs.r4-count-inloop.fixture.ts",
+   "line": 20,
+   "expect": "expect concat",
+   "got": [
+    "concat:FAIL (loop-position: inLoop=true, allowed inLoop=false)"
+   ],
+   "pass": true
+  },
+  {
+   "file": "logs.r4-count-inloop.fixture.ts",
+   "summary": true,
+   "findings": 2,
+   "fail": 1,
+   "scanResult": "FAIL"
+  },
+  {
+   "file": "logs.r4-positive.fixture.ts",
+   "line": 24,
+   "expect": "expect-none",
+   "got": [],
+   "pass": true
+  },
+  {
+   "file": "logs.r4-positive.fixture.ts",
+   "line": 26,
+   "expect": "expect loop",
+   "got": [
+    "loop:FAIL (not listed for this function)",
+    "loop-index:FAIL (not listed for this function)",
+    "loop-index:FAIL (not listed for this function)"
+   ],
+   "pass": true
+  },
+  {
+   "file": "logs.r4-positive.fixture.ts",
+   "line": 28,
+   "expect": "expect loop",
+   "got": [
+    "loop:FAIL (not listed for this function)"
+   ],
+   "pass": true
+  },
+  {
+   "file": "logs.r4-positive.fixture.ts",
+   "line": 30,
+   "expect": "expect loop",
+   "got": [
+    "loop:FAIL (not listed for this function)"
+   ],
+   "pass": true
+  },
+  {
+   "file": "logs.r4-positive.fixture.ts",
+   "line": 32,
+   "expect": "expect loop-index",
+   "got": [
+    "loop-index:FAIL (not listed for this function)",
+    "loop-index:FAIL (not listed for this function)"
+   ],
+   "pass": true
+  },
+  {
+   "file": "logs.r4-positive.fixture.ts",
+   "line": 34,
+   "expect": "expect indirect-call",
+   "got": [
+    "indirect-call:FAIL (not listed for this function)"
+   ],
+   "pass": true
+  },
+  {
+   "file": "logs.r4-positive.fixture.ts",
+   "line": 36,
+   "expect": "expect indirect-call",
+   "got": [
+    "indirect-call:FAIL (not listed for this function)"
+   ],
+   "pass": true
+  },
+  {
+   "file": "logs.r4-positive.fixture.ts",
+   "line": 38,
+   "expect": "expect loop",
+   "got": [
+    "loop:FAIL (not listed for this function)",
+    "loop-index:FAIL (not listed for this function)",
+    "loop-index:FAIL (not listed for this function)"
+   ],
+   "pass": true
+  },
+  {
+   "file": "logs.r4-positive.fixture.ts",
+   "line": 40,
+   "expect": "expect Object.entries",
+   "got": [
+    "Object.entries:FAIL (not listed for this function)"
+   ],
+   "pass": true
+  },
+  {
+   "file": "logs.r4-positive.fixture.ts",
+   "line": 42,
+   "expect": "expect Object.keys",
+   "got": [
+    "Object.keys:FAIL (not listed for this function)"
+   ],
+   "pass": true
+  },
+  {
+   "file": "logs.r4-positive.fixture.ts",
+   "line": 44,
+   "expect": "expect Reflect.ownKeys",
+   "got": [
+    "Reflect.ownKeys:FAIL (not listed for this function)"
+   ],
+   "pass": true
+  },
+  {
+   "file": "logs.r4-positive.fixture.ts",
+   "line": 46,
+   "expect": "expect-none",
+   "got": [],
+   "pass": true
+  },
+  {
+   "file": "logs.r4-positive.fixture.ts",
+   "line": 48,
+   "expect": "expect-miss recursion-through-unannotated-helper-logs-context-has-no-arg-pass-rule",
+   "got": [],
+   "pass": true
+  },
+  {
+   "file": "logs.r4-positive.fixture.ts",
+   "line": 51,
+   "expect": "expect-miss manual-iterator-next-loop",
+   "got": [],
+   "pass": true
+  },
+  {
+   "file": "logs.r4-positive.fixture.ts",
+   "line": 54,
+   "expect": "expect-miss copy-through-accessor-closure",
+   "got": [],
+   "pass": true
+  },
+  {
+   "file": "logs.r4-positive.fixture.ts",
+   "line": 56,
+   "expect": "expect-allowed loop",
+   "got": [
+    "loop:allowed:run-owned-append (F3-b')"
+   ],
+   "pass": true
+  },
+  {
+   "file": "logs.r4-positive.fixture.ts",
+   "line": 58,
+   "expect": "expect-allowed push",
+   "got": [
+    "push:allowed:run-owned-append (F3-b')"
+   ],
+   "pass": true
+  },
+  {
+   "file": "logs.r4-positive.fixture.ts",
+   "line": 61,
+   "expect": "expect-allowed push",
+   "got": [
+    "push:allowed:run-owned-append (F3-b')"
+   ],
+   "pass": true
+  },
+  {
+   "file": "logs.r4-positive.fixture.ts",
+   "summary": true,
+   "findings": 18,
+   "fail": 15,
+   "scanResult": "FAIL"
+  },
+  {
+   "file": "run.r4-positive.fixture.ts",
+   "line": 12,
+   "expect": "expect-none",
+   "got": [],
+   "pass": true
+  },
+  {
+   "file": "run.r4-positive.fixture.ts",
+   "line": 14,
+   "expect": "expect loop",
+   "got": [
+    "loop:FAIL (not listed for this function)",
+    "loop-index:FAIL (not listed for this function)"
+   ],
+   "pass": true
+  },
+  {
+   "file": "run.r4-positive.fixture.ts",
+   "line": 16,
+   "expect": "expect loop",
+   "got": [
+    "loop:FAIL (not listed for this function)"
+   ],
+   "pass": true
+  },
+  {
+   "file": "run.r4-positive.fixture.ts",
+   "line": 18,
+   "expect": "expect Object.entries",
+   "got": [
+    "Object.entries:FAIL (not listed for this function)",
+    "arg-pass:FAIL (not listed for this function)"
+   ],
+   "pass": true
+  },
+  {
+   "file": "run.r4-positive.fixture.ts",
+   "line": 20,
+   "expect": "expect indirect-call",
+   "got": [
+    "indirect-call:FAIL (not listed for this function)"
+   ],
+   "pass": true
+  },
+  {
+   "file": "run.r4-positive.fixture.ts",
+   "line": 22,
+   "expect": "expect loop-index",
+   "got": [
+    "loop-index:FAIL (not listed for this function)"
+   ],
+   "pass": true
+  },
+  {
+   "file": "run.r4-positive.fixture.ts",
+   "line": 25,
+   "expect": "expect-none",
+   "got": [],
+   "pass": true
+  },
+  {
+   "file": "run.r4-positive.fixture.ts",
+   "line": 28,
+   "expect": "expect-none",
+   "got": [],
+   "pass": true
+  },
+  {
+   "file": "run.r4-positive.fixture.ts",
+   "line": 30,
+   "expect": "expect-none",
+   "got": [],
+   "pass": true
+  },
+  {
+   "file": "run.r4-positive.fixture.ts",
+   "line": 32,
+   "expect": "expect-none",
+   "got": [],
+   "pass": true
+  },
+  {
+   "file": "run.r4-positive.fixture.ts",
+   "line": 34,
+   "expect": "expect-none",
+   "got": [],
+   "pass": true
+  },
+  {
+   "file": "run.r4-positive.fixture.ts",
+   "line": 37,
+   "expect": "expect-miss copy-through-accessor-closure",
+   "got": [],
+   "pass": true
+  },
+  {
+   "file": "run.r4-positive.fixture.ts",
+   "line": 40,
+   "expect": "expect-miss manual-iterator-next-loop",
+   "got": [],
+   "pass": true
+  },
+  {
+   "file": "run.r4-positive.fixture.ts",
+   "summary": true,
+   "findings": 7,
+   "fail": 7,
+   "scanResult": "FAIL"
+  },
+  {
+   "file": "run.r4-transitive.fixture.ts",
+   "line": 21,
+   "expect": "expect call-outside-run-only",
+   "got": [
+    "call-outside-run-only:FAIL via run -> stepHelper -> deeperHelper -> reconstructTrace"
+   ],
+   "pass": true
+  },
+  {
+   "file": "run.r4-transitive.fixture.ts",
+   "line": 26,
+   "expect": "expect-allowed call-outside-run-only",
+   "got": [
+    "call-outside-run-only:reported:F3-d"
+   ],
+   "pass": true
+  },
+  {
+   "file": "run.r4-transitive.fixture.ts",
+   "line": 41,
+   "expect": "expect-allowed call-outside-run-only",
+   "got": [
+    "call-outside-run-only:reported:F3-d"
+   ],
+   "pass": true
+  },
+  {
+   "file": "run.r4-transitive.fixture.ts",
+   "summary": true,
+   "findings": 3,
+   "fail": 1,
+   "scanResult": "FAIL"
+  }
+ ]
+}

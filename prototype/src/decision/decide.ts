@@ -16,6 +16,7 @@ import { next } from "../core/prng.js";
 import type { ColonistState } from "../colonist/colonist.js";
 import type { WorldSnapshot } from "../world/snapshot.js";
 import { candidateActionability } from "../task/tasks.js";
+import type { Execution } from "../task/execution.js";
 import { createRelationshipStore, type RelationshipStore } from "../colonist/relationships.js";
 import { commitGoal, generateCandidates, type Goal, type GoalCandidate } from "./goals.js";
 import { composeWeight, type ComposedWeight } from "./weights.js";
@@ -98,6 +99,56 @@ function partitionByActionability(
     }
   }
   return { actionable, blocked };
+}
+
+/**
+ * ADR-28 (#193): whether any candidate COUNTS as outranking a goal of tier `goalTier` — the one
+ * predicate behind both Phase 4 checks in tick.ts (decision-loop §2 trigger 2, interruption, and
+ * trigger 6, suspension resolution). A candidate counts when it is of a strictly higher priority
+ * (lower tier number) AND either is tier 1 (station survival: never filtered by actionability,
+ * exactly as filterToWinningTier above treats it — ADR-01) or is actionable by decision-loop §3's
+ * own definition (an eligible, available serving task exists). A blocked tier 2–4 candidate never
+ * counts, so it can neither re-interrupt every tick nor keep a suspended goal parked; it starts to
+ * count on the tick it becomes actionable. Pure; no PRNG, no state.
+ */
+export function outranksActionably(
+  candidates: readonly GoalCandidate[],
+  goalTier: PriorityTier,
+  skills: readonly string[],
+  snapshot: WorldSnapshot,
+): boolean {
+  return candidates.some(
+    (c) =>
+      c.tier < goalTier &&
+      (c.tier === 1 ||
+        candidateActionability(c.source, c.relatedNeed, c.relatedColonistId, c.relatedSocialTaskId, skills, snapshot).found),
+  );
+}
+
+/**
+ * ADR-30 (#199): decision-loop §2 trigger 6, whether the condition behind a suspension has resolved
+ * (true) or the suspension holds (false). A critical-need goal that is active with its execution in
+ * progress holds it: the goal runs to its satisfaction point instead of ending when its need merely
+ * leaves the critical band. In every other case (no current goal, completed, blocked, no execution,
+ * another source) the ADR-28 test applies unchanged. Trigger 2 (interruption) is not decided here.
+ * Pure; no PRNG, no state.
+ */
+export function suspensionResolves(
+  currentGoal: Goal | null,
+  execution: Execution | null,
+  suspendedGoal: Goal,
+  candidates: readonly GoalCandidate[],
+  skills: readonly string[],
+  snapshot: WorldSnapshot,
+): boolean {
+  const holds =
+    currentGoal !== null &&
+    currentGoal.source === "criticalNeed" &&
+    currentGoal.status === "active" &&
+    execution !== null &&
+    execution.status === "inProgress" &&
+    execution.goalKey === currentGoal.key;
+  return !holds && !outranksActionably(candidates, suspendedGoal.tier, skills, snapshot);
 }
 
 interface WinningTier {

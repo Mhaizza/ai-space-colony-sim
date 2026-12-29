@@ -2,7 +2,7 @@
 
 **Version:** 0.1.0 (draft for ChatGPT review + Human approval)
 **Phase:** Phase 3 — Stage 2 Slice 6
-**Status:** Draft — awaiting ChatGPT design review and Human approval (`ai-studio/workflows/feature-workflow.md` steps 4–7)
+**Status:** ChatGPT design review Approved and Human-approved 2026-07-17 (Issue #128, DQ-2 deferred); merged to `main` via PR #129 (`42598e5`). ADR-22 Accepted 2026-07-17. Implemented via PR #132 (`7b65e22`, Slice 6a) and PR #134 (`d7e01b2`, Slice 6b, #133); #128 closed.
 **Author:** Claude (design task)
 **Tracks:** GitHub issue #128
 **Authority (treated as authoritative):** `design/engineering-specification.md` v0.3.0 (EQ-1's migration definition, EQ-2's ordering discipline, EQ-3's open PRNG question, §5's seven-phase order, §8's determinism obligations, and the reconciled Stage 2 runtime boundary); ADR-20 (M10 storage — unchanged); ADR-21 (offer storage — unchanged); ADR-18 (social architecture — unchanged); `design/social-offer-response-protocol.md` v0.2.0 (the protocol this migration must preserve); `ai-studio/constitution/architecture-philosophy.md`
@@ -157,7 +157,7 @@ Three sub-slices, each independently reviewable and replay-verified:
 ## 14. Kanban Update
 
 **Card:** [Phase 3] Stage 2 Slice 6 — Autonomous Three-Colonist Runtime (EQ-1)
-**Status:** Review — design artifact complete, awaiting ChatGPT design review and Human approval per `feature-workflow.md` steps 4–7. No ADR draft and no implementation until both gates pass and ADR-22 is subsequently Accepted (§9).
+**Status:** Done — ChatGPT design review Approved and Human approval recorded on Issue #128 (2026-07-17); merged via PR #129 (`42598e5`); ADR-22 Accepted (§9); implementation merged via PR #132 (`7b65e22`) and PR #134 (`d7e01b2`); #128 closed.
 **Completed:** Produced `design/autonomous-three-colonist-runtime.md` — per-colonist `ColonistRuntime` collection shape (D1), seven-phase realization across the collection with a binding phase-boundary rule (D2), the single-observation-basis snapshot discipline that makes same-tick non-observability structural and retires the roster `"resting"` placeholder (D3), the EQ-3 single-stream decision with its documented revisit trigger (D4), Slice 5 protocol integration with the responder-commitment question explicitly flagged for the Human gate (D5), save v5 / replay / inspector implications (D6), the planned ADR-22 gate scoped to D1/D4/D6 (§9), and implementation staging (§10).
 **Changed Files:**
   CREATED  design/autonomous-three-colonist-runtime.md

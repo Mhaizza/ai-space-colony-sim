@@ -2,6 +2,7 @@
 
 **Status:** Accepted (architecture review 2026-07-12)
 **Date:** 2026-07-12
+**Amended by:** ADR-26 (D7, Phase 3 line) — third M10 write path `applyCoolOff`, run after atrophy (Accepted 2026-12-25, issue #176)
 **Phase:** Phase 3 - Stage 2 architecture gate
 **Deciders:** Project owner, Technical Architect
 **Tracks:** GitHub issue #109
